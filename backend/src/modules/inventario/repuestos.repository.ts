@@ -213,18 +213,22 @@ export async function actualizarRepuesto(
       if (locked.length === 0) notFound()
       const current = await transaction.repuesto.findUnique({
         where: { id },
-        select: { stockActual: true, unidadMedida: true },
+        select: {
+          stockActual: true,
+          unidadMedida: true,
+          _count: { select: { movimientos: true } },
+        },
       })
       if (!current) notFound()
       if (
         input.unidadMedida &&
         input.unidadMedida !== current.unidadMedida &&
-        !current.stockActual.isZero()
+        (!current.stockActual.isZero() || current._count.movimientos > 0)
       ) {
         throw new HttpError(
           409,
           'UNIT_HAS_STOCK',
-          'No se puede cambiar la unidad mientras el repuesto tenga existencias.',
+          'No se puede cambiar la unidad si hay existencias o movimientos históricos.',
         )
       }
       if (input.categoriaId)

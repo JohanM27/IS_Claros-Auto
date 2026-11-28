@@ -166,6 +166,66 @@ export type InventoryPartInput = {
   stockMinimo: string
 }
 
+export type InventoryMovementType = 'ENTRADA' | 'SALIDA'
+export type InventoryMovementReason =
+  | 'INVENTARIO_INICIAL'
+  | 'COMPRA'
+  | 'DEVOLUCION_CLIENTE'
+  | 'AJUSTE_POSITIVO'
+  | 'PRODUCTO_DANADO'
+  | 'PERDIDA'
+  | 'DEVOLUCION_COMPRA'
+  | 'AJUSTE_NEGATIVO'
+  | 'OTRO'
+export type InventoryMovement = {
+  id: string
+  repuestoId: string
+  tipoMovimiento: InventoryMovementType
+  motivo: InventoryMovementReason
+  cantidad: string
+  stockAnterior: string
+  stockPosterior: string
+  costoUnitario: string | null
+  costoTotal: string | null
+  costoEstimado: boolean
+  referencia: string | null
+  observaciones: string | null
+  usuarioId: string
+  movimientoOrigenId: string | null
+  fechaCreacion: string
+  repuesto: { sku: string; nombre: string; unidadMedida: string }
+  usuario: { userId: string; displayName: string | null }
+  movimientoOrigen: {
+    id: string
+    tipoMovimiento: InventoryMovementType
+    motivo: InventoryMovementReason
+    fechaCreacion: string
+  } | null
+}
+export type InventoryMovementFilters = {
+  q?: string
+  tipoMovimiento?: InventoryMovementType
+  motivo?: InventoryMovementReason
+  fechaDesde?: string
+  fechaHasta?: string
+  page?: number
+  pageSize?: number
+}
+export type InventoryMovementPage = {
+  data: InventoryMovement[]
+  pagination: { page: number; pageSize: number; total: number; totalPages: number }
+}
+export type InventoryMovementInput = {
+  repuestoId: string
+  motivo: InventoryMovementReason
+  cantidad: string
+  referencia: string | null
+  observaciones: string | null
+  movimientoOrigenId: string | null
+  claveIdempotencia: string
+}
+export type InventoryEntryInput = InventoryMovementInput & { costoUnitario: string | null }
+
 export function getAdminInventorySummary(accessToken: string): Promise<AdminInventorySummary> {
   return request<AdminInventorySummary>('/admin/inventario/resumen', {
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -272,6 +332,43 @@ export function setInventoryPartActive(accessToken: string, id: string, activo: 
     `/admin/inventario/repuestos/${encodeURIComponent(id)}/estado`,
     accessToken,
     { method: 'PATCH', body: JSON.stringify({ activo }) },
+  )
+}
+
+export function getInventoryMovements(accessToken: string, filters: InventoryMovementFilters = {}) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== '') query.set(key, String(value))
+  }
+  const search = query.size ? `?${query.toString()}` : ''
+  return authenticatedRequest<InventoryMovementPage>(
+    `/admin/inventario/movimientos${search}`,
+    accessToken,
+    undefined,
+    true,
+  )
+}
+
+export function getInventoryMovement(accessToken: string, id: string) {
+  return authenticatedRequest<InventoryMovement>(
+    `/admin/inventario/movimientos/${encodeURIComponent(id)}`,
+    accessToken,
+  )
+}
+
+export function createInventoryEntry(accessToken: string, input: InventoryEntryInput) {
+  return authenticatedRequest<InventoryMovement>(
+    '/admin/inventario/movimientos/entrada',
+    accessToken,
+    { method: 'POST', body: JSON.stringify(input) },
+  )
+}
+
+export function createInventoryExit(accessToken: string, input: InventoryMovementInput) {
+  return authenticatedRequest<InventoryMovement>(
+    '/admin/inventario/movimientos/salida',
+    accessToken,
+    { method: 'POST', body: JSON.stringify(input) },
   )
 }
 export type AdminAppointment = {

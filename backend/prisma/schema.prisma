@@ -26,6 +26,7 @@ model StaffProfile {
   diagnosticChanges      DiagnosticoOrdenHistory[]
   trabajosCreados        TrabajoRealizado[]        @relation("WorkTaskCreatedBy")
   trabajosEditados       TrabajoRealizado[]        @relation("WorkTaskUpdatedBy")
+  movimientosInventario  MovimientoInventario[]
 }
 
 enum UnidadMedidaRepuesto {
@@ -42,6 +43,23 @@ enum UnidadMedidaRepuesto {
   BOTELLA
 }
 
+enum TipoMovimientoInventario {
+  ENTRADA
+  SALIDA
+}
+
+enum MotivoMovimientoInventario {
+  INVENTARIO_INICIAL
+  COMPRA
+  DEVOLUCION_CLIENTE
+  AJUSTE_POSITIVO
+  PRODUCTO_DANADO
+  PERDIDA
+  DEVOLUCION_COMPRA
+  AJUSTE_NEGATIVO
+  OTRO
+}
+
 model CategoriaRepuesto {
   id                 String     @id @default(uuid()) @db.Uuid
   nombre             String     @db.VarChar(150)
@@ -56,27 +74,57 @@ model CategoriaRepuesto {
 }
 
 model Repuesto {
-  id                 String               @id @default(uuid()) @db.Uuid
-  claveIdempotencia  String?              @unique @db.Uuid
-  sku                String               @unique @db.VarChar(20)
-  codigoBarras       String?              @unique @db.VarChar(80)
-  nombre             String               @db.VarChar(180)
-  descripcion        String?              @db.VarChar(2000)
-  categoriaId        String               @db.Uuid
-  marca              String?              @db.VarChar(100)
-  numeroParte        String?              @db.VarChar(100)
-  unidadMedida       UnidadMedidaRepuesto @default(UNIDAD)
-  precioCompra       Decimal              @db.Decimal(12, 2)
-  precioVenta        Decimal              @db.Decimal(12, 2)
-  stockActual        Decimal              @default(0) @db.Decimal(12, 3)
-  stockMinimo        Decimal              @default(0) @db.Decimal(12, 3)
-  activo             Boolean              @default(true)
-  fechaCreacion      DateTime             @default(now()) @db.Timestamptz(3)
-  fechaActualizacion DateTime             @updatedAt @db.Timestamptz(3)
-  categoria          CategoriaRepuesto    @relation(fields: [categoriaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  id                 String                 @id @default(uuid()) @db.Uuid
+  claveIdempotencia  String?                @unique @db.Uuid
+  sku                String                 @unique @db.VarChar(20)
+  codigoBarras       String?                @unique @db.VarChar(80)
+  nombre             String                 @db.VarChar(180)
+  descripcion        String?                @db.VarChar(2000)
+  categoriaId        String                 @db.Uuid
+  marca              String?                @db.VarChar(100)
+  numeroParte        String?                @db.VarChar(100)
+  unidadMedida       UnidadMedidaRepuesto   @default(UNIDAD)
+  precioCompra       Decimal                @db.Decimal(12, 2)
+  precioVenta        Decimal                @db.Decimal(12, 2)
+  stockActual        Decimal                @default(0) @db.Decimal(12, 3)
+  stockMinimo        Decimal                @default(0) @db.Decimal(12, 3)
+  activo             Boolean                @default(true)
+  fechaCreacion      DateTime               @default(now()) @db.Timestamptz(3)
+  fechaActualizacion DateTime               @updatedAt @db.Timestamptz(3)
+  categoria          CategoriaRepuesto      @relation(fields: [categoriaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  movimientos        MovimientoInventario[]
 
   @@index([categoriaId, activo])
   @@index([activo, nombre])
+}
+
+model MovimientoInventario {
+  id                 String                     @id @default(uuid()) @db.Uuid
+  repuestoId         String                     @db.Uuid
+  tipoMovimiento     TipoMovimientoInventario
+  motivo             MotivoMovimientoInventario
+  cantidad           Decimal                    @db.Decimal(12, 3)
+  stockAnterior      Decimal                    @db.Decimal(12, 3)
+  stockPosterior     Decimal                    @db.Decimal(12, 3)
+  costoUnitario      Decimal?                   @db.Decimal(12, 2)
+  costoTotal         Decimal?                   @db.Decimal(14, 2)
+  costoEstimado      Boolean                    @default(false)
+  referencia         String?                    @db.VarChar(120)
+  observaciones      String?                    @db.VarChar(1000)
+  usuarioId          String                     @db.Uuid
+  movimientoOrigenId String?                    @db.Uuid
+  claveIdempotencia  String                     @unique @db.Uuid
+  huellaSolicitud    String                     @db.Char(64)
+  fechaCreacion      DateTime                   @default(now()) @db.Timestamptz(3)
+  repuesto           Repuesto                   @relation(fields: [repuestoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  usuario            StaffProfile               @relation(fields: [usuarioId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  movimientoOrigen   MovimientoInventario?      @relation("CorreccionMovimiento", fields: [movimientoOrigenId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  correcciones       MovimientoInventario[]     @relation("CorreccionMovimiento")
+
+  @@index([repuestoId, fechaCreacion(sort: Desc)])
+  @@index([tipoMovimiento, fechaCreacion(sort: Desc)])
+  @@index([motivo, fechaCreacion(sort: Desc)])
+  @@index([usuarioId, fechaCreacion(sort: Desc)])
 }
 
 model Service {

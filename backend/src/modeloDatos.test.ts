@@ -38,6 +38,13 @@ const inventoryIdempotencyMigration = readFileSync(
   ),
   'utf8',
 )
+const inventoryMovementsMigration = readFileSync(
+  new URL(
+    '../prisma/migrations/20261127100000_movimientos_inventario/migration.sql',
+    import.meta.url,
+  ),
+  'utf8',
+)
 const modelData = JSON.parse(
   readFileSync(new URL('../../docs/modelo-datos.json', import.meta.url), 'utf8'),
 ) as {
@@ -134,5 +141,21 @@ describe('modelo Prisma documentado', () => {
     expect(inventoryIdempotencyMigration).toContain(
       'CREATE UNIQUE INDEX "Repuesto_claveIdempotencia_key"',
     )
+  })
+
+  it('crea movimientos trazables con relaciones restrictivas, idempotencia y existencias coherentes', () => {
+    expect(inventoryMovementsMigration).toContain('CREATE TABLE "MovimientoInventario"')
+    expect(inventoryMovementsMigration).toContain('MovimientoInventario_repuestoId_fkey')
+    expect(inventoryMovementsMigration).toContain('MovimientoInventario_usuarioId_fkey')
+    expect(inventoryMovementsMigration).toContain('MovimientoInventario_claveIdempotencia_key')
+    expect(inventoryMovementsMigration).toContain('"cantidad" > 0')
+    expect(inventoryMovementsMigration).toContain('"stockPosterior" >= 0')
+    expect(inventoryMovementsMigration).toContain('MovimientoInventario_motivo_tipo_check')
+    expect(inventoryMovementsMigration).toContain(
+      '"costoUnitario" IS NOT NULL AND "costoTotal" IS NOT NULL',
+    )
+    expect(inventoryMovementsMigration).toContain('NOT "costoEstimado" OR')
+    expect(inventoryMovementsMigration).toContain('ENABLE ROW LEVEL SECURITY')
+    expect(inventoryMovementsMigration).not.toMatch(/proveedor|ubicaci[oó]n|bodega|estante|gaveta/i)
   })
 })
