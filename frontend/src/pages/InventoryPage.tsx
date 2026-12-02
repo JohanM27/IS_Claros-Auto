@@ -16,8 +16,11 @@ const inventorySections = [
     description: 'Organización de repuestos.',
     to: '/admin/inventario/categorias',
   },
-  { title: 'Proveedores', description: 'Directorio de proveedores.', to: null },
-  { title: 'Movimientos', description: 'Entradas, salidas e historial.', to: null },
+  {
+    title: 'Movimientos',
+    description: 'Entradas, salidas e historial de existencias.',
+    to: '/admin/inventario/movimientos',
+  },
 ]
 
 function formatInventoryValue(value: string) {
@@ -87,7 +90,7 @@ export function InventoryPage() {
         ) : (
           <>
             <p className="mb-6 text-lg text-slate-600">
-              Consulta de repuestos, categorías, proveedores y movimientos del taller.
+              Consulta y control de repuestos, categorías y movimientos del taller.
             </p>
             {currentSummary?.error && (
               <p
@@ -148,7 +151,9 @@ export function InventoryPage() {
                         <Link className="text-blue-700 underline" to={to}>
                           {title === 'Repuestos'
                             ? 'Administrar repuestos'
-                            : 'Administrar categorías'}
+                            : title === 'Categorías'
+                              ? 'Administrar categorías'
+                              : 'Ver movimientos'}
                         </Link>
                       ) : (
                         'Disponible en un siguiente avance'

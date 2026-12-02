@@ -21,6 +21,18 @@
       "PAR",
       "CAJA",
       "BOTELLA"
+    ],
+    "TipoMovimientoInventario": ["ENTRADA", "SALIDA"],
+    "MotivoMovimientoInventario": [
+      "INVENTARIO_INICIAL",
+      "COMPRA",
+      "DEVOLUCION_CLIENTE",
+      "AJUSTE_POSITIVO",
+      "PRODUCTO_DANADO",
+      "PERDIDA",
+      "DEVOLUCION_COMPRA",
+      "AJUSTE_NEGATIVO",
+      "OTRO"
     ]
   },
   "models": [
@@ -94,6 +106,11 @@
           "field": "trabajosEditados",
           "target": "TrabajoRealizado",
           "cardinality": "one-to-many"
+        },
+        {
+          "field": "movimientosInventario",
+          "target": "MovimientoInventario",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": []
@@ -141,11 +158,68 @@
           "target": "CategoriaRepuesto",
           "cardinality": "many-to-one",
           "foreignKey": "Repuesto.categoriaId"
+        },
+        {
+          "field": "movimientos",
+          "target": "MovimientoInventario",
+          "cardinality": "one-to-many",
+          "foreignKey": "MovimientoInventario.repuestoId"
         }
       ],
       "indexes": [
         ["categoriaId", "activo"],
         ["activo", "nombre"]
+      ]
+    },
+    {
+      "name": "MovimientoInventario",
+      "table": "MovimientoInventario",
+      "fields": [
+        { "name": "id", "type": "String" },
+        { "name": "repuestoId", "type": "String" },
+        { "name": "tipoMovimiento", "type": "TipoMovimientoInventario" },
+        { "name": "motivo", "type": "MotivoMovimientoInventario" },
+        { "name": "cantidad", "type": "Decimal" },
+        { "name": "stockAnterior", "type": "Decimal" },
+        { "name": "stockPosterior", "type": "Decimal" },
+        { "name": "costoUnitario", "type": "Decimal" },
+        { "name": "costoTotal", "type": "Decimal" },
+        { "name": "costoEstimado", "type": "Boolean" },
+        { "name": "referencia", "type": "String" },
+        { "name": "observaciones", "type": "String" },
+        { "name": "usuarioId", "type": "String" },
+        { "name": "movimientoOrigenId", "type": "String" },
+        { "name": "claveIdempotencia", "type": "String" },
+        { "name": "huellaSolicitud", "type": "String" },
+        { "name": "fechaCreacion", "type": "DateTime" }
+      ],
+      "relations": [
+        {
+          "field": "repuesto",
+          "target": "Repuesto",
+          "cardinality": "many-to-one",
+          "foreignKey": "MovimientoInventario.repuestoId"
+        },
+        {
+          "field": "usuario",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one",
+          "foreignKey": "MovimientoInventario.usuarioId"
+        },
+        {
+          "field": "movimientoOrigen",
+          "target": "MovimientoInventario",
+          "cardinality": "many-to-one",
+          "foreignKey": "MovimientoInventario.movimientoOrigenId"
+        },
+        { "field": "correcciones", "target": "MovimientoInventario", "cardinality": "one-to-many" }
+      ],
+      "indexes": [
+        ["claveIdempotencia"],
+        ["repuestoId", "fechaCreacion DESC"],
+        ["tipoMovimiento", "fechaCreacion DESC"],
+        ["motivo", "fechaCreacion DESC"],
+        ["usuarioId", "fechaCreacion DESC"]
       ]
     },
     {

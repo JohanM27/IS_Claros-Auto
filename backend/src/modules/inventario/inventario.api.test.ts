@@ -440,3 +440,127 @@ describe('API de categorías de inventario', () => {
     expect(response.body.error.message).not.toContain('Prisma')
   })
 })
+
+function movementsAppFor(
+  role: 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO' | null,
+  overrides: Record<string, ReturnType<typeof vi.fn>> = {},
+) {
+  const functions = {
+    listMovements: vi.fn(async (filters) => ({
+      data: [],
+      pagination: { page: filters.page, pageSize: filters.pageSize, total: 0, totalPages: 1 },
+    })),
+    getMovement: vi.fn(async () => null),
+    createMovement: vi.fn(async (tipoMovimiento, input, actorId) => ({
+      id: 'moved-1',
+      tipoMovimiento,
+      ...input,
+      usuarioId: actorId,
+    })),
+    ...overrides,
+  }
+  const app = createApp({
+    authenticateEmployee: (request, _response, next) => {
+      if (role) request.employeeIdentity = { userId, email: null, displayName: null, role }
+      next()
+    },
+    inventario: functions,
+  })
+  return { app, functions }
+}
+
+const movementInput = {
+  repuestoId: part.id,
+  motivo: 'COMPRA',
+  cantidad: '2',
+  costoUnitario: '180.00',
+  referencia: 'FAC-100',
+  observaciones: null,
+  movimientoOrigenId: null,
+  claveIdempotencia: '1218d43a-1e71-4f80-aef0-227d53d52968',
+}
+
+describe('API de movimientos de inventario', () => {
+  it('pagina y filtra los movimientos para administración', async () => {
+    const { app, functions } = movementsAppFor('ADMINISTRADOR')
+    const response = await request(app).get(
+      '/api/admin/inventario/movimientos?tipoMovimiento=ENTRADA&fechaDesde=2026-11-01&page=2&pageSize=10',
+    )
+    expect(response.status).toBe(200)
+    expect(response.headers['cache-control']).toBe('no-store')
+    expect(response.body.pagination).toEqual({ page: 2, pageSize: 10, total: 0, totalPages: 1 })
+    expect(functions.listMovements).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tipoMovimiento: 'ENTRADA',
+        fechaDesde: '2026-11-01',
+        page: 2,
+        pageSize: 10,
+      }),
+    )
+  })
+
+  it('rechaza consulta a recepcionista y usuarios sin sesión', async () => {
+    const receptionist = movementsAppFor('RECEPCIONISTA')
+    const anonymous = movementsAppFor(null)
+    expect((await request(receptionist.app).get('/api/admin/inventario/movimientos')).status).toBe(
+      403,
+    )
+    expect(receptionist.functions.listMovements).not.toHaveBeenCalled()
+    expect((await request(anonymous.app).get('/api/admin/inventario/movimientos')).status).toBe(401)
+  })
+
+  it('registra la entrada tomando el actor de la sesión, nunca del cuerpo', async () => {
+    const { app, functions } = movementsAppFor('ADMINISTRADOR')
+    const response = await request(app)
+      .post('/api/admin/inventario/movimientos/entrada')
+      .send(movementInput)
+    expect(response.status).toBe(201)
+    expect(functions.createMovement).toHaveBeenCalledWith(
+      'ENTRADA',
+      expect.objectContaining({ repuestoId: part.id, costoUnitario: '180.00' }),
+      userId,
+    )
+    expect(response.body.data.usuarioId).toBe(userId)
+  })
+
+  it('rechaza manipulación del stock/usuario/fecha y bloquea escrituras a recepción', async () => {
+    const admin = movementsAppFor('ADMINISTRADOR')
+    const forged = await request(admin.app)
+      .post('/api/admin/inventario/movimientos/entrada')
+      .send({
+        ...movementInput,
+        stockAnterior: '0',
+        usuarioId: '11111111-1111-4111-8111-111111111111',
+        fechaCreacion: '2026-01-01',
+      })
+    expect(forged.status).toBe(400)
+    expect(admin.functions.createMovement).not.toHaveBeenCalled()
+
+    const receptionist = movementsAppFor('RECEPCIONISTA')
+    expect(
+      (
+        await request(receptionist.app)
+          .post('/api/admin/inventario/movimientos/entrada')
+          .send(movementInput)
+      ).status,
+    ).toBe(403)
+    expect(receptionist.functions.createMovement).not.toHaveBeenCalled()
+  })
+
+  it('valida motivos, UUID y permisos en salidas', async () => {
+    const admin = movementsAppFor('ADMINISTRADOR')
+    const invalid = await request(admin.app)
+      .post('/api/admin/inventario/movimientos/salida')
+      .send({ ...movementInput, motivo: 'COMPRA', costoUnitario: undefined })
+    expect(invalid.status).toBe(400)
+    const denied = movementsAppFor('MECANICO')
+    expect(
+      (
+        await request(denied.app)
+          .post('/api/admin/inventario/movimientos/salida')
+          .send(movementInput)
+      ).status,
+    ).toBe(403)
+    expect(denied.functions.createMovement).not.toHaveBeenCalled()
+  })
+})
