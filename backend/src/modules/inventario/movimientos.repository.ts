@@ -7,12 +7,12 @@ import type {
   FiltrosMovimientos,
   SalidaInventarioInput,
 } from './movimientos.validation.js'
+import { permiteFracciones } from './existencias.js'
 
 type MovementInput = EntradaInventarioInput | SalidaInventarioInput
 type MovementType = 'ENTRADA' | 'SALIDA'
 const MAX_STOCK = new Prisma.Decimal('999999999.999')
 const MAX_MOVEMENT_COST = new Prisma.Decimal('999999999999.99')
-const FRACTIONAL_UNITS = new Set(['LITRO', 'GALON', 'MILILITRO', 'KILOGRAMO', 'GRAMO', 'METRO'])
 const movementSelect = {
   id: true,
   repuestoId: true,
@@ -51,9 +51,7 @@ function serialize<T extends object>(movement: T) {
   return record
 }
 
-export function permiteFracciones(unidadMedida: string) {
-  return FRACTIONAL_UNITS.has(unidadMedida)
-}
+export { permiteFracciones } from './existencias.js'
 
 export function crearHuellaMovimiento(tipoMovimiento: MovementType, input: MovementInput) {
   const entrada = 'costoUnitario' in input ? input : null

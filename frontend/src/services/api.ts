@@ -92,8 +92,15 @@ export type EmployeeIdentity = {
 export type AdminInventorySummary = {
   totalRepuestos: number
   productosActivos: number
+  productosInactivos: number
+  productosDisponibles: number
   productosStockBajo: number
   productosAgotados: number
+  distribucionCategorias: Array<{ categoriaId: string; categoria: string; productos: number }>
+  valorEstimadoCompra?: string
+  valorPotencialVenta?: string
+  diferenciaBrutaPotencial?: string
+  costosDesconocidos?: number
   valorInventario?: string
 }
 
@@ -137,6 +144,8 @@ export type InventoryPart = {
   stockActual: string
   stockMinimo: string
   activo: boolean
+  estadoDisponibilidad: 'DISPONIBLE' | 'STOCK_BAJO' | 'AGOTADO' | 'INACTIVO'
+  cantidadParaSuperarMinimo: string
   fechaCreacion: string
   fechaActualizacion: string
 }
@@ -146,12 +155,40 @@ export type InventoryPartFilters = {
   categoriaId?: string
   marca?: string
   estado?: 'TODOS' | 'ACTIVOS' | 'INACTIVOS'
+  disponibilidad?: 'TODOS' | 'DISPONIBLE' | 'STOCK_BAJO' | 'AGOTADO' | 'INACTIVO'
   page?: number
   pageSize?: number
 }
 export type InventoryPartPage = {
   data: InventoryPart[]
   pagination: { page: number; pageSize: number; total: number; totalPages: number }
+}
+export type InventoryAvailability = {
+  id: string
+  sku: string
+  nombre: string
+  stockActual: string
+  cantidadSolicitada: string
+  disponible: boolean
+  cantidadFaltante: string
+  unidadMedida: string
+  estadoDisponibilidad: InventoryPart['estadoDisponibilidad']
+  nota: string
+}
+
+export function getInventoryAlerts(accessToken: string, limit = 12): Promise<InventoryPart[]> {
+  return authenticatedRequest<InventoryPart[]>(
+    `/admin/inventario/alertas?limite=${limit}`,
+    accessToken,
+  )
+}
+
+export function checkInventoryAvailability(accessToken: string, id: string, quantity: string) {
+  const query = new URLSearchParams({ cantidad: quantity })
+  return authenticatedRequest<InventoryAvailability>(
+    `/admin/inventario/repuestos/${encodeURIComponent(id)}/disponibilidad?${query.toString()}`,
+    accessToken,
+  )
 }
 export type InventoryPartInput = {
   codigoBarras: string | null

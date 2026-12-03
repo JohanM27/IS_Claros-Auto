@@ -5,12 +5,19 @@ import { HttpError } from '../../utils/httpError.js'
 import { validarCategoriaActivaParaRepuesto } from './categorias.repository.js'
 import { generarSkuRepuesto } from './repuesto.sku.js'
 import type { actualizarRepuestoSchema, nuevoRepuestoSchema } from './inventario.validation.js'
+import {
+  cantidadParaSuperarMinimo,
+  clasificarDisponibilidad,
+  permiteFracciones,
+  validarStockMinimo,
+} from './existencias.js'
 
 export type FiltrosRepuestos = {
   q?: string
   categoriaId?: string
   marca?: string
   estado: 'TODOS' | 'ACTIVOS' | 'INACTIVOS'
+  disponibilidad?: 'TODOS' | 'DISPONIBLE' | 'STOCK_BAJO' | 'AGOTADO' | 'INACTIVO'
   page: number
   pageSize: number
 }
@@ -44,6 +51,18 @@ function presentarRepuesto<T extends object>(item: T) {
   for (const key of ['precioCompra', 'precioVenta', 'stockActual', 'stockMinimo']) {
     const value = result[key]
     if (value instanceof Prisma.Decimal) result[key] = value.toString()
+  }
+  if ('stockActual' in result && 'stockMinimo' in result && 'activo' in result) {
+    result.estadoDisponibilidad = clasificarDisponibilidad(
+      Boolean(result.activo),
+      String(result.stockActual),
+      String(result.stockMinimo),
+    )
+    result.cantidadParaSuperarMinimo = cantidadParaSuperarMinimo(
+      String(result.stockActual),
+      String(result.stockMinimo),
+      String(result.unidadMedida),
+    )
   }
   return result
 }
@@ -80,60 +99,66 @@ function notFound(): never {
   throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'No se encontró el repuesto.')
 }
 
-function filtrosWhere(filters: FiltrosRepuestos, soloActivos: boolean): Prisma.RepuestoWhereInput {
-  const where: Prisma.RepuestoWhereInput = {}
-  const activo = soloActivos
-    ? true
-    : filters.estado === 'ACTIVOS'
-      ? true
-      : filters.estado === 'INACTIVOS'
-        ? false
-        : undefined
-  if (activo !== undefined) where.activo = activo
-  if (filters.categoriaId) where.categoriaId = filters.categoriaId
-  if (filters.marca) where.marca = { equals: filters.marca, mode: 'insensitive' }
-  if (filters.q) {
-    where.OR = [
-      { nombre: { contains: filters.q, mode: 'insensitive' } },
-      { sku: { equals: filters.q, mode: 'insensitive' } },
-      { codigoBarras: { contains: filters.q } },
-      { numeroParte: { contains: filters.q, mode: 'insensitive' } },
-      { marca: { contains: filters.q, mode: 'insensitive' } },
-    ]
-  }
-  return where
-}
-
 export async function listarRepuestos(
   filters: FiltrosRepuestos,
   incluirCostos: boolean,
   soloActivos = false,
 ) {
-  const where = filtrosWhere(filters, soloActivos)
-  const skip = (filters.page - 1) * filters.pageSize
-  const [total, data, exactBarcode] = await Promise.all([
-    prisma.repuesto.count({ where }),
-    prisma.repuesto.findMany({
-      where,
-      skip,
-      take: filters.pageSize,
-      orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
-      select: selectRepuesto(incluirCostos),
-    }),
-    filters.q
-      ? prisma.repuesto.findFirst({
-          where: { ...where, codigoBarras: filters.q },
-          select: { id: true },
-        })
-      : Promise.resolve(null),
-  ])
-  let ordered = data
-  if (exactBarcode && filters.page === 1) {
-    const exactIndex = data.findIndex((item) => item.id === exactBarcode.id)
-    if (exactIndex > 0) {
-      ordered = [data[exactIndex], ...data.slice(0, exactIndex), ...data.slice(exactIndex + 1)]
-    }
+  const conditions: Prisma.Sql[] = []
+  const availability = filters.disponibilidad ?? 'TODOS'
+  if (soloActivos) conditions.push(Prisma.sql`"activo" = true`)
+  else if (availability === 'INACTIVO') conditions.push(Prisma.sql`"activo" = false`)
+  else if (availability !== 'TODOS') conditions.push(Prisma.sql`"activo" = true`)
+  else if (filters.estado === 'ACTIVOS') conditions.push(Prisma.sql`"activo" = true`)
+  else if (filters.estado === 'INACTIVOS') conditions.push(Prisma.sql`"activo" = false`)
+  if (filters.categoriaId) conditions.push(Prisma.sql`"categoriaId" = ${filters.categoriaId}::uuid`)
+  if (filters.marca)
+    conditions.push(Prisma.sql`lower(coalesce("marca", '')) = lower(${filters.marca})`)
+  if (filters.q) {
+    const q = filters.q
+    conditions.push(Prisma.sql`(
+      position(lower(${q}) in lower("nombre")) > 0 OR
+      lower("sku") = lower(${q}) OR
+      position(lower(${q}) in lower(coalesce("codigoBarras", ''))) > 0 OR
+      position(lower(${q}) in lower(coalesce("numeroParte", ''))) > 0 OR
+      position(lower(${q}) in lower(coalesce("marca", ''))) > 0
+    )`)
   }
+  if (availability === 'DISPONIBLE')
+    conditions.push(Prisma.sql`"stockActual" > "stockMinimo" AND "stockActual" > 0`)
+  if (availability === 'STOCK_BAJO')
+    conditions.push(Prisma.sql`"stockActual" > 0 AND "stockActual" <= "stockMinimo"`)
+  if (availability === 'AGOTADO') conditions.push(Prisma.sql`"stockActual" = 0`)
+  const whereSql = conditions.length
+    ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`
+    : Prisma.empty
+  const offset = (filters.page - 1) * filters.pageSize
+  const [counts, rows] = await Promise.all([
+    prisma.$queryRaw<
+      Array<{ total: number }>
+    >`SELECT count(*)::integer AS total FROM "Repuesto" ${whereSql}`,
+    filters.q
+      ? prisma.$queryRaw<Array<{ id: string }>>`
+          SELECT "id" FROM "Repuesto" ${whereSql}
+          ORDER BY CASE WHEN "codigoBarras" = ${filters.q} THEN 0 ELSE 1 END, lower("nombre"), "id"
+          OFFSET ${offset} LIMIT ${filters.pageSize}`
+      : prisma.$queryRaw<Array<{ id: string }>>`
+          SELECT "id" FROM "Repuesto" ${whereSql}
+          ORDER BY lower("nombre"), "id" OFFSET ${offset} LIMIT ${filters.pageSize}`,
+  ])
+  const total = counts[0]?.total ?? 0
+  const ids = rows.map((row) => row.id)
+  const data = ids.length
+    ? await prisma.repuesto.findMany({
+        where: { id: { in: ids } },
+        select: selectRepuesto(incluirCostos),
+      })
+    : []
+  const dataById = new Map(data.map((item) => [item.id, item]))
+  const ordered = ids.flatMap((id) => {
+    const item = dataById.get(id)
+    return item ? [item] : []
+  })
   return {
     data: ordered.map(presentarRepuesto),
     pagination: {
@@ -142,6 +167,68 @@ export async function listarRepuestos(
       total,
       totalPages: Math.max(1, Math.ceil(total / filters.pageSize)),
     },
+  }
+}
+
+export async function listarAlertasInventario(limite = 12) {
+  const ids = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM "Repuesto"
+    WHERE "activo" = true AND "stockActual" <= "stockMinimo"
+    ORDER BY CASE WHEN "stockActual" = 0 THEN 0 ELSE 1 END, lower("nombre"), "id"
+    LIMIT ${limite}
+  `
+  if (!ids.length) return []
+  const found = await prisma.repuesto.findMany({
+    where: { id: { in: ids.map(({ id }) => id) } },
+    select: selectRepuesto(false),
+  })
+  const byId = new Map(found.map((item) => [item.id, item]))
+  return ids.flatMap(({ id }) => {
+    const item = byId.get(id)
+    return item ? [presentarRepuesto(item)] : []
+  })
+}
+
+export async function consultarDisponibilidadRepuesto(id: string, cantidadSolicitada: string) {
+  const item = await prisma.repuesto.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      sku: true,
+      nombre: true,
+      stockActual: true,
+      stockMinimo: true,
+      unidadMedida: true,
+      activo: true,
+    },
+  })
+  if (!item) return null
+  if (!item.activo)
+    throw new HttpError(
+      409,
+      'PRODUCT_INACTIVE',
+      'El repuesto está inactivo y no tiene disponibilidad.',
+    )
+  const requested = new Prisma.Decimal(cantidadSolicitada)
+  if (!permiteFracciones(item.unidadMedida) && !requested.isInteger()) {
+    throw new HttpError(
+      400,
+      'INVALID_UNIT_QUANTITY',
+      'La unidad de medida solo admite cantidades enteras.',
+    )
+  }
+  const available = item.stockActual.greaterThanOrEqualTo(requested)
+  return {
+    id: item.id,
+    sku: item.sku,
+    nombre: item.nombre,
+    stockActual: item.stockActual.toString(),
+    cantidadSolicitada: requested.toString(),
+    disponible: available,
+    cantidadFaltante: available ? '0' : requested.minus(item.stockActual).toString(),
+    unidadMedida: item.unidadMedida,
+    estadoDisponibilidad: clasificarDisponibilidad(item.activo, item.stockActual, item.stockMinimo),
+    nota: 'La consulta no reserva existencias. Verifica nuevamente dentro de la transacción que descuente stock.',
   }
 }
 
@@ -163,6 +250,13 @@ export async function crearRepuesto(input: NuevoRepuestoInput) {
   try {
     return await prisma.$transaction(async (transaction) => {
       await validarCategoriaActivaParaRepuesto(transaction, input.categoriaId)
+      if (!validarStockMinimo(input.unidadMedida, input.stockMinimo)) {
+        throw new HttpError(
+          400,
+          'INVALID_UNIT_QUANTITY',
+          'El stock mínimo debe ser entero para esta unidad de medida.',
+        )
+      }
       const product = await transaction.repuesto.create({
         data: {
           claveIdempotencia: input.claveIdempotencia,
@@ -220,6 +314,17 @@ export async function actualizarRepuesto(
         },
       })
       if (!current) notFound()
+      const effectiveUnit = input.unidadMedida ?? current.unidadMedida
+      if (
+        input.stockMinimo !== undefined &&
+        !validarStockMinimo(effectiveUnit, input.stockMinimo)
+      ) {
+        throw new HttpError(
+          400,
+          'INVALID_UNIT_QUANTITY',
+          'El stock mínimo debe ser entero para esta unidad de medida.',
+        )
+      }
       if (
         input.unidadMedida &&
         input.unidadMedida !== current.unidadMedida &&

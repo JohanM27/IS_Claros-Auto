@@ -20,6 +20,8 @@ import {
   consultarRepuesto,
   crearRepuesto,
   listarRepuestos,
+  listarAlertasInventario,
+  consultarDisponibilidadRepuesto,
   type FiltrosRepuestos,
   type NuevoRepuestoInput,
   type RepuestoPatchInput,
@@ -37,6 +39,7 @@ import {
   estadoRepuestoSchema,
   filtrosCategoriasSchema,
   filtrosRepuestosSchema,
+  consultaDisponibilidadSchema,
   nuevaCategoriaSchema,
   nuevoRepuestoSchema,
 } from './inventario.validation.js'
@@ -90,11 +93,15 @@ type CrearMovimiento = (
   input: EntradaInventarioInput | SalidaInventarioInput,
   usuarioId: string,
 ) => Promise<unknown>
+type ListarAlertas = (limite?: number) => Promise<unknown[]>
+type ConsultarDisponibilidad = (id: string, cantidad: string) => Promise<unknown | null>
 
 export function crearRutasInventario(
   authenticate: RequestHandler,
   dependencies: {
     getSummary?: ConsultarResumen
+    listAlerts?: ListarAlertas
+    checkAvailability?: ConsultarDisponibilidad
     listCategories?: ListarCategorias
     getCategory?: ConsultarCategoria
     createCategory?: CrearCategoria
@@ -112,6 +119,8 @@ export function crearRutasInventario(
 ) {
   const router = Router()
   const getSummary = dependencies.getSummary ?? consultarResumenInventario
+  const listAlerts = dependencies.listAlerts ?? listarAlertasInventario
+  const checkAvailability = dependencies.checkAvailability ?? consultarDisponibilidadRepuesto
   const listCategories = dependencies.listCategories ?? listarCategorias
   const getCategory = dependencies.getCategory ?? consultarCategoria
   const createCategory = dependencies.createCategory ?? crearCategoria
@@ -168,6 +177,23 @@ export function crearRutasInventario(
       )
       if (!item) throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'No se encontró el repuesto.')
       response.set('Cache-Control', 'no-store').json({ data: item })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.get('/repuestos/:id/disponibilidad', ...readAccess, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.id)
+      const query = consultaDisponibilidadSchema.safeParse(request.query)
+      if (!id.success || !query.success) {
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Indica un repuesto y una cantidad válidos.', {
+          fieldErrors: query.success ? {} : query.error.flatten().fieldErrors,
+        })
+      }
+      const result = await checkAvailability(id.data, query.data.cantidad)
+      if (!result) throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'No se encontró el repuesto.')
+      response.set('Cache-Control', 'no-store').json({ data: result })
     } catch (error) {
       next(error)
     }
@@ -300,6 +326,24 @@ export function crearRutasInventario(
 
       const summary = await getSummary(canReadInventoryCosts(employee.role))
       response.set('Cache-Control', 'no-store').json({ data: summary })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.get('/alertas', ...readAccess, async (request, response, next) => {
+    try {
+      const parsedLimit = z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(50)
+        .default(12)
+        .safeParse(request.query.limite)
+      if (!parsedLimit.success)
+        throw new HttpError(400, 'VALIDATION_ERROR', 'El límite de alertas no es válido.')
+      const alerts = await listAlerts(parsedLimit.data)
+      response.set('Cache-Control', 'no-store').json({ data: alerts })
     } catch (error) {
       next(error)
     }

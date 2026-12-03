@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
 import { PageMetadata } from '../components/PageMetadata'
+import { InventoryAvailabilityBadge } from '../components/InventoryAvailabilityBadge'
 import {
   createInventoryEntry,
   createInventoryExit,
@@ -97,6 +98,7 @@ function showType(type: Flow) {
 }
 
 export function InventoryMovementsPage() {
+  const location = useLocation()
   const { session, employee, employeeLoading, loading, signOut } = useAuth()
   const token = session?.access_token
   const isAdmin = employee?.role === 'ADMINISTRADOR'
@@ -113,7 +115,9 @@ export function InventoryMovementsPage() {
     result: InventoryMovementPage | null
     error: string
   } | null>(null)
-  const [flow, setFlow] = useState<Flow | null>(null)
+  const [flow, setFlow] = useState<Flow | null>(() =>
+    new URLSearchParams(location.search).get('accion') === 'entrada' ? 'ENTRADA' : null,
+  )
   const [form, setForm] = useState<MovementForm>(emptyForm)
   const [productOptions, setProductOptions] = useState<InventoryPart[]>([])
   const [saving, setSaving] = useState(false)
@@ -407,8 +411,13 @@ export function InventoryMovementsPage() {
                               }}
                               className="w-full px-3 py-2 text-left hover:bg-slate-100"
                             >
-                              {item.sku} · {item.nombre} · Stock {item.stockActual}{' '}
-                              {item.unidadMedida}
+                              <span>
+                                {item.sku} · {item.nombre} · Stock {item.stockActual}{' '}
+                                {item.unidadMedida}
+                              </span>
+                              <span className="mt-1 block">
+                                <InventoryAvailabilityBadge status={item.estadoDisponibilidad} />
+                              </span>
                             </button>
                           </li>
                         ))}

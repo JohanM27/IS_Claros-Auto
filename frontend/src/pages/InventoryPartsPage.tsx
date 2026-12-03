@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
 import { PageMetadata } from '../components/PageMetadata'
+import { InventoryAvailabilityBadge } from '../components/InventoryAvailabilityBadge'
 import {
   createInventoryPart,
   getInventoryCategories,
@@ -17,6 +18,7 @@ import {
 } from '../services/api'
 
 const PAGE_SIZE = 10
+const fractionalUnits = new Set(['LITRO', 'GALON', 'MILILITRO', 'METRO', 'KILOGRAMO', 'GRAMO'])
 const units = [
   ['UNIDAD', 'Unidad'],
   ['LITRO', 'Litro'],
@@ -106,15 +108,26 @@ function grossMargin(values: FormValues) {
 }
 
 export function InventoryPartsPage() {
+  const [searchParams] = useSearchParams()
   const { session, employee, employeeLoading, loading, signOut } = useAuth()
   const token = session?.access_token
   const isAdmin = employee?.role === 'ADMINISTRADOR'
   const isReception = employee?.role === 'RECEPCIONISTA'
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [brand, setBrand] = useState('')
-  const [status, setStatus] = useState<'TODOS' | 'ACTIVOS' | 'INACTIVOS'>('ACTIVOS')
+  const [availability, setAvailability] = useState<
+    'TODOS' | 'DISPONIBLE' | 'STOCK_BAJO' | 'AGOTADO' | 'INACTIVO'
+  >(() => {
+    const selected = searchParams.get('disponibilidad')
+    return selected === 'DISPONIBLE' ||
+      selected === 'STOCK_BAJO' ||
+      selected === 'AGOTADO' ||
+      selected === 'INACTIVO'
+      ? selected
+      : 'TODOS'
+  })
   const [pageNumber, setPageNumber] = useState(1)
   const [refresh, setRefresh] = useState(0)
   const [lookup, setLookup] = useState<{
@@ -133,6 +146,34 @@ export function InventoryPartsPage() {
   const [detail, setDetail] = useState<InventoryPart | null>(null)
   const [detailError, setDetailError] = useState('')
   const [detailLoading, setDetailLoading] = useState(false)
+
+  useEffect(() => {
+    const refreshOnFocus = () => setRefresh((value) => value + 1)
+    window.addEventListener('focus', refreshOnFocus)
+    return () => window.removeEventListener('focus', refreshOnFocus)
+  }, [])
+
+  useEffect(() => {
+    const requestedId = searchParams.get('repuestoId')
+    if (!token || !requestedId) return
+    let active = true
+    void getInventoryPart(token, requestedId)
+      .then((item) => {
+        if (active) {
+          setDetail(item)
+          setDetailError('')
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) setDetailError(errorMessage(error))
+      })
+      .finally(() => {
+        if (active) setDetailLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [token, searchParams])
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 250)
@@ -159,11 +200,12 @@ export function InventoryPartsPage() {
       q: debouncedQuery || undefined,
       categoriaId: categoryId || undefined,
       marca: brand.trim() || undefined,
-      estado: isReception ? ('ACTIVOS' as const) : status,
+      estado: isReception ? ('ACTIVOS' as const) : ('TODOS' as const),
+      disponibilidad: isReception && availability === 'INACTIVO' ? 'TODOS' : availability,
       page: pageNumber,
       pageSize: PAGE_SIZE,
     }),
-    [debouncedQuery, categoryId, brand, isReception, status, pageNumber],
+    [debouncedQuery, categoryId, brand, isReception, availability, pageNumber],
   )
   const requestKey =
     token && !employeeLoading && (isAdmin || isReception)
@@ -268,7 +310,7 @@ export function InventoryPartsPage() {
     setDebouncedQuery('')
     setCategoryId('')
     setBrand('')
-    setStatus('ACTIVOS')
+    setAvailability('TODOS')
     setPageNumber(1)
   }
 
@@ -454,7 +496,7 @@ export function InventoryPartsPage() {
                       required
                       type="number"
                       min="0"
-                      step="0.001"
+                      step={fractionalUnits.has(values.unidadMedida) ? '0.001' : '1'}
                       value={values.stockMinimo}
                       onChange={(e) => setField('stockMinimo', e.target.value)}
                       className="rounded-md border p-2"
@@ -541,18 +583,20 @@ export function InventoryPartsPage() {
               </label>
               {isAdmin && (
                 <label className="grid gap-1">
-                  Estado
+                  Disponibilidad
                   <select
-                    value={status}
+                    value={availability}
                     onChange={(e) => {
-                      setStatus(e.target.value as typeof status)
+                      setAvailability(e.target.value as typeof availability)
                       setPageNumber(1)
                     }}
                     className="rounded-md border p-2"
                   >
                     <option value="TODOS">Todos</option>
-                    <option value="ACTIVOS">Activos</option>
-                    <option value="INACTIVOS">Inactivos</option>
+                    <option value="DISPONIBLE">Disponible</option>
+                    <option value="STOCK_BAJO">Stock bajo</option>
+                    <option value="AGOTADO">Agotado</option>
+                    <option value="INACTIVO">Inactivo</option>
                   </select>
                 </label>
               )}
@@ -602,7 +646,9 @@ export function InventoryPartsPage() {
                       <td className="px-3 py-3">
                         {item.stockActual} {item.unidadMedida}
                       </td>
-                      <td className="px-3 py-3">{item.activo ? 'Activo' : 'Inactivo'}</td>
+                      <td className="px-3 py-3">
+                        <InventoryAvailabilityBadge status={item.estadoDisponibilidad} />
+                      </td>
                       <td className="px-3 py-3">
                         <div className="flex flex-wrap gap-2">
                           <button
@@ -733,7 +779,13 @@ export function InventoryPartsPage() {
                       {detail.stockActual} / {detail.stockMinimo} {detail.unidadMedida}
                     </dd>
                     <dt>Estado</dt>
-                    <dd>{detail.activo ? 'Activo' : 'Inactivo'}</dd>
+                    <dd>
+                      <InventoryAvailabilityBadge status={detail.estadoDisponibilidad} />
+                    </dd>
+                    <dt>Para superar el mínimo</dt>
+                    <dd>
+                      {detail.cantidadParaSuperarMinimo} {detail.unidadMedida}
+                    </dd>
                     <dt>Creado / actualizado</dt>
                     <dd>
                       {formatDate(detail.fechaCreacion)} / {formatDate(detail.fechaActualizacion)}

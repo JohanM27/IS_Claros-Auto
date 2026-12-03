@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   setActive: vi.fn(),
+  alerts: vi.fn(),
 }))
 
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => mocks }))
@@ -30,6 +31,7 @@ vi.mock('../services/api', () => ({
   getInventoryCategories: mocks.categories,
   getInventoryPart: mocks.get,
   getInventoryParts: mocks.list,
+  getInventoryAlerts: mocks.alerts,
   setInventoryPartActive: mocks.setActive,
   updateInventoryPart: mocks.update,
 }))
@@ -39,6 +41,8 @@ const category = {
   nombre: 'Filtros',
   descripcion: null,
   activo: true,
+  estadoDisponibilidad: 'AGOTADO' as const,
+  cantidadParaSuperarMinimo: '3.000',
   fechaCreacion: '2026-11-24T12:00:00.000Z',
   fechaActualizacion: '2026-11-24T12:00:00.000Z',
   _count: { repuestos: 1 },
@@ -87,6 +91,7 @@ beforeEach(() => {
     pagination: { page: 1, pageSize: 50, total: 1, totalPages: 1 },
   })
   mocks.list.mockResolvedValue(page)
+  mocks.alerts.mockResolvedValue([])
   mocks.get.mockResolvedValue(product)
   mocks.create.mockResolvedValue(product)
   mocks.update.mockResolvedValue(product)
@@ -105,7 +110,7 @@ describe('catálogo de repuestos', () => {
     expect(screen.getAllByText('L 125.50').length).toBeGreaterThan(0)
     expect(mocks.list).toHaveBeenCalledWith(
       'access-token',
-      expect.objectContaining({ pageSize: 10, estado: 'ACTIVOS' }),
+      expect.objectContaining({ pageSize: 10, estado: 'TODOS', disponibilidad: 'TODOS' }),
     )
   })
 

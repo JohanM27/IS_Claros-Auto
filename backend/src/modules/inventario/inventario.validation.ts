@@ -63,8 +63,20 @@ export const filtrosRepuestosSchema = z
     categoriaId: z.uuid().optional(),
     marca: z.string().trim().max(100).optional(),
     estado: z.enum(['TODOS', 'ACTIVOS', 'INACTIVOS']).default('ACTIVOS'),
+    disponibilidad: z
+      .enum(['TODOS', 'DISPONIBLE', 'STOCK_BAJO', 'AGOTADO', 'INACTIVO'])
+      .default('TODOS'),
     page: z.coerce.number().int().min(1).max(10000).default(1),
     pageSize: z.coerce.number().int().min(1).max(50).default(10),
+  })
+  .strict()
+
+export const consultaDisponibilidadSchema = z
+  .object({
+    cantidad: z
+      .string()
+      .regex(/^\d{1,9}(?:\.\d{1,3})?$/)
+      .refine((value) => Number(value) > 0),
   })
   .strict()
 
