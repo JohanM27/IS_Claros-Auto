@@ -34,6 +34,8 @@ El costo unitario de una entrada es opcional: `null` significa desconocido y `0.
 
 La clave UUID de idempotencia y una huella SHA-256 de los datos normalizados impiden duplicar el movimiento y cambiar existencias dos veces ante reintentos. Reutilizar la clave con datos distintos produce `409 IDEMPOTENCY_KEY_REUSED`. El frontend conserva la misma clave al reintentar el mismo formulario y crea otra al modificar datos.
 
+Las órdenes de trabajo pueden consultar el catálogo paginado y asociar productos al estimado de materiales. Esa asociación conserva el precio histórico y vuelve a validar la cantidad acumulada contra el stock; todavía no reserva ni modifica existencias y no crea movimientos. El descuento automático se implementará en un avance posterior.
+
 ## Endpoints
 
 Todos requieren autenticación Bearer bajo `/api/admin/inventario`; las rutas y la información financiera se autorizan en Express según el rol.

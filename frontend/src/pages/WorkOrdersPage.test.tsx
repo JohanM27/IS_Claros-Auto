@@ -27,6 +27,12 @@ const mocks = vi.hoisted(() => ({
   customerSearch: vi.fn(),
   appointments: vi.fn(),
   createOrder: vi.fn(),
+  getParts: vi.fn(),
+  categories: vi.fn(),
+  inventoryParts: vi.fn(),
+  addPart: vi.fn(),
+  updatePart: vi.fn(),
+  retirePart: vi.fn(),
   signOut: vi.fn(),
 }))
 
@@ -63,6 +69,12 @@ vi.mock('../services/api', () => ({
   searchWorkOrderCustomers: mocks.customerSearch,
   getWorkOrderAppointments: mocks.appointments,
   createWorkOrder: mocks.createOrder,
+  getWorkOrderParts: mocks.getParts,
+  getInventoryCategories: mocks.categories,
+  getInventoryParts: mocks.inventoryParts,
+  addWorkOrderPart: mocks.addPart,
+  updateWorkOrderPart: mocks.updatePart,
+  retireWorkOrderPart: mocks.retirePart,
 }))
 
 afterEach(cleanup)
@@ -155,6 +167,24 @@ beforeEach(() => {
     cliente: { name: 'Johan Moreno', phone: '97000000' },
     vehiculo: { make: 'Ford', model: 'Escape', year: 2017, plate: 'ABC123' },
   })
+  mocks.getParts.mockResolvedValue({
+    repuestos: [],
+    totalRepuestos: '0.00',
+    totalManoObra: '0.00',
+    totalGeneral: '0.00',
+    moneda: 'HNL',
+  })
+  mocks.categories.mockResolvedValue({
+    data: [],
+    pagination: { page: 1, pageSize: 50, total: 0, totalPages: 1 },
+  })
+  mocks.inventoryParts.mockResolvedValue({
+    data: [],
+    pagination: { page: 1, pageSize: 8, total: 0, totalPages: 1 },
+  })
+  mocks.addPart.mockResolvedValue({})
+  mocks.updatePart.mockResolvedValue({})
+  mocks.retirePart.mockResolvedValue({})
 })
 
 function renderPage() {
@@ -211,6 +241,7 @@ describe('página de órdenes de trabajo', () => {
     )
 
     expect(await screen.findByRole('heading', { name: 'OT-0001' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Repuestos y materiales' })).toBeTruthy()
     expect(screen.getByText('Johan Moreno')).toBeTruthy()
     expect(screen.getByText('Revisar frenos')).toBeTruthy()
     expect(mocks.getOrder).toHaveBeenCalledWith('access-token', 'work-order-1')

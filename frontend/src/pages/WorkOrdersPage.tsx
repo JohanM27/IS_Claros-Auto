@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
 import { PageMetadata } from '../components/PageMetadata'
+import { WorkOrderPartsSection } from '../components/WorkOrderPartsSection'
 import {
   getAdminWorkOrder,
   getAdminWorkOrders,
@@ -750,6 +751,11 @@ function WorkOrderDetail({ accessToken, id }: { accessToken: string; id: string 
         </dl>
       </section>
       <WorkOrderRecords accessToken={accessToken} order={order} />
+      <WorkOrderPartsSection
+        accessToken={accessToken}
+        orderId={order.id}
+        readOnly={order.estado === 'FINALIZADA' || order.estado === 'CANCELADA'}
+      />
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <h3 className="mb-3 text-lg font-bold">Cita relacionada</h3>
         {order.cita ? (
@@ -1204,14 +1210,20 @@ function WorkOrderRecords({
         {loading ? (
           <p role="status">Cargando auditoría…</p>
         ) : audit.length === 0 ? (
-          <p className="text-slate-600">Todavía no hay modificaciones de diagnóstico o trabajos.</p>
+          <p className="text-slate-600">
+            Todavía no hay modificaciones de diagnóstico, trabajos o repuestos.
+          </p>
         ) : (
           <ol className="space-y-3">
             {audit.map((entry) => (
               <li key={entry.id} className="border-l-2 border-blue-200 pl-3">
                 <p className="font-semibold">
-                  {entry.tipo === 'DIAGNOSTICO' ? 'Diagnóstico' : 'Trabajo'} ·{' '}
-                  {entry.accion.toLowerCase()}
+                  {entry.tipo === 'DIAGNOSTICO'
+                    ? 'Diagnóstico'
+                    : entry.tipo === 'REPUESTO'
+                      ? 'Repuesto'
+                      : 'Trabajo'}{' '}
+                  · {entry.accion.toLowerCase()}
                 </p>
                 <p className="text-sm text-slate-600">
                   {formatDate(entry.fechaCambio, true)} ·{' '}

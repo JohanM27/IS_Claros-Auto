@@ -522,9 +522,50 @@ export type WorkTaskInput = {
   precioUnitario: string
   mecanicoResponsable: string | null
 }
+export type WorkOrderPartLine = {
+  id: string
+  ordenTrabajoId: string
+  repuestoId: string
+  skuHistorico: string
+  nombreHistorico: string
+  numeroParteHistorico: string | null
+  unidadMedidaHistorica: string
+  cantidad: string
+  precioUnitario: string
+  subtotal: string
+  costoUnitarioReferencia?: string | null
+  observaciones: string | null
+  usuarioRegistroId: string
+  usuarioActualizacionId: string
+  activo: boolean
+  fechaCreacion: string
+  fechaActualizacion: string
+  fechaRetiro: string | null
+  disponibilidad: {
+    stockActual: string
+    cantidadRegistradaEnOrden?: string
+    disponibleDespuesDeOrden?: string
+    cantidadExcedida?: boolean
+    estado: InventoryPart['estadoDisponibilidad']
+    precioVentaVigente: string
+    precioCatalogoCambio: boolean
+  }
+}
+export type WorkOrderPartsSummary = {
+  repuestos: WorkOrderPartLine[]
+  totalRepuestos: string
+  totalManoObra: string
+  totalGeneral: string
+  moneda: 'HNL'
+}
+export type WorkOrderPartInput = {
+  repuestoId: string
+  cantidad: string
+  observaciones: string | null
+}
 export type WorkOrderRecordAudit = {
   id: string
-  tipo: 'DIAGNOSTICO' | 'TRABAJO'
+  tipo: 'DIAGNOSTICO' | 'TRABAJO' | 'REPUESTO'
   accion: 'CREADO' | 'ACTUALIZADO' | 'RETIRADO'
   registroId: string
   snapshot: Record<string, unknown>
@@ -715,6 +756,51 @@ export function removeWorkOrderTask(
       method: 'DELETE',
       body: JSON.stringify({ fechaActualizacionEsperada }),
     },
+  )
+}
+
+export function getWorkOrderParts(accessToken: string, id: string) {
+  return authenticatedRequest<WorkOrderPartsSummary>(
+    `/admin/ordenes/${encodeURIComponent(id)}/repuestos`,
+    accessToken,
+  )
+}
+
+export function addWorkOrderPart(
+  accessToken: string,
+  id: string,
+  input: WorkOrderPartInput & { idempotencyKey: string },
+) {
+  return authenticatedRequest<{ repuesto: WorkOrderPartLine; duplicate: boolean }>(
+    `/admin/ordenes/${encodeURIComponent(id)}/repuestos`,
+    accessToken,
+    { method: 'POST', body: JSON.stringify(input) },
+  )
+}
+
+export function updateWorkOrderPart(
+  accessToken: string,
+  id: string,
+  lineId: string,
+  input: Omit<WorkOrderPartInput, 'repuestoId'> & { fechaActualizacionEsperada: string },
+) {
+  return authenticatedRequest<WorkOrderPartLine>(
+    `/admin/ordenes/${encodeURIComponent(id)}/repuestos/${encodeURIComponent(lineId)}`,
+    accessToken,
+    { method: 'PATCH', body: JSON.stringify(input) },
+  )
+}
+
+export function retireWorkOrderPart(
+  accessToken: string,
+  id: string,
+  lineId: string,
+  fechaActualizacionEsperada: string,
+) {
+  return authenticatedRequest<WorkOrderPartLine>(
+    `/admin/ordenes/${encodeURIComponent(id)}/repuestos/${encodeURIComponent(lineId)}/retirar`,
+    accessToken,
+    { method: 'PATCH', body: JSON.stringify({ fechaActualizacionEsperada }) },
   )
 }
 

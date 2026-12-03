@@ -7,7 +7,7 @@
     "StaffRole": ["ADMINISTRADOR", "RECEPCIONISTA", "MECANICO"],
     "AppointmentStatus": ["PENDIENTE", "CONFIRMADA", "CANCELADA", "COMPLETADA"],
     "WorkOrderStatus": ["ABIERTA", "EN_DIAGNOSTICO", "EN_PROCESO", "FINALIZADA", "CANCELADA"],
-    "WorkOrderRecordType": ["DIAGNOSTICO", "TRABAJO"],
+    "WorkOrderRecordType": ["DIAGNOSTICO", "TRABAJO", "REPUESTO"],
     "WorkOrderRecordAction": ["CREADO", "ACTUALIZADO", "RETIRADO"],
     "UnidadMedidaRepuesto": [
       "UNIDAD",
@@ -111,6 +111,16 @@
           "field": "movimientosInventario",
           "target": "MovimientoInventario",
           "cardinality": "one-to-many"
+        },
+        {
+          "field": "repuestosOrdenCreados",
+          "target": "OrdenTrabajoRepuesto",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "repuestosOrdenEditados",
+          "target": "OrdenTrabajoRepuesto",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": []
@@ -134,23 +144,74 @@
       "name": "Repuesto",
       "table": "Repuesto",
       "fields": [
-        { "name": "id", "type": "String" },
-        { "name": "claveIdempotencia", "type": "String" },
-        { "name": "sku", "type": "String" },
-        { "name": "codigoBarras", "type": "String" },
-        { "name": "nombre", "type": "String" },
-        { "name": "descripcion", "type": "String" },
-        { "name": "categoriaId", "type": "String" },
-        { "name": "marca", "type": "String" },
-        { "name": "numeroParte", "type": "String" },
-        { "name": "unidadMedida", "type": "UnidadMedidaRepuesto" },
-        { "name": "precioCompra", "type": "Decimal" },
-        { "name": "precioVenta", "type": "Decimal" },
-        { "name": "stockActual", "type": "Decimal" },
-        { "name": "stockMinimo", "type": "Decimal" },
-        { "name": "activo", "type": "Boolean" },
-        { "name": "fechaCreacion", "type": "DateTime" },
-        { "name": "fechaActualizacion", "type": "DateTime" }
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "claveIdempotencia",
+          "type": "String"
+        },
+        {
+          "name": "sku",
+          "type": "String"
+        },
+        {
+          "name": "codigoBarras",
+          "type": "String"
+        },
+        {
+          "name": "nombre",
+          "type": "String"
+        },
+        {
+          "name": "descripcion",
+          "type": "String"
+        },
+        {
+          "name": "categoriaId",
+          "type": "String"
+        },
+        {
+          "name": "marca",
+          "type": "String"
+        },
+        {
+          "name": "numeroParte",
+          "type": "String"
+        },
+        {
+          "name": "unidadMedida",
+          "type": "UnidadMedidaRepuesto"
+        },
+        {
+          "name": "precioCompra",
+          "type": "Decimal"
+        },
+        {
+          "name": "precioVenta",
+          "type": "Decimal"
+        },
+        {
+          "name": "stockActual",
+          "type": "Decimal"
+        },
+        {
+          "name": "stockMinimo",
+          "type": "Decimal"
+        },
+        {
+          "name": "activo",
+          "type": "Boolean"
+        },
+        {
+          "name": "fechaCreacion",
+          "type": "DateTime"
+        },
+        {
+          "name": "fechaActualizacion",
+          "type": "DateTime"
+        }
       ],
       "relations": [
         {
@@ -164,11 +225,22 @@
           "target": "MovimientoInventario",
           "cardinality": "one-to-many",
           "foreignKey": "MovimientoInventario.repuestoId"
+        },
+        {
+          "field": "ordenesTrabajo",
+          "target": "OrdenTrabajoRepuesto",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": [
-        ["categoriaId", "activo"],
-        ["activo", "nombre"]
+        [
+          "categoriaId",
+          "activo"
+        ],
+        [
+          "activo",
+          "nombre"
+        ]
       ]
     },
     {
@@ -635,9 +707,26 @@
           "field": "historialRegistros",
           "target": "WorkOrderRecordHistory",
           "cardinality": "one-to-many"
+        },
+        {
+          "field": "repuestos",
+          "target": "OrdenTrabajoRepuesto",
+          "cardinality": "one-to-many"
         }
       ],
-      "indexes": [["clienteId", "fechaIngreso"], ["vehiculoId"], ["estado", "fechaIngreso"]]
+      "indexes": [
+        [
+          "clienteId",
+          "fechaIngreso"
+        ],
+        [
+          "vehiculoId"
+        ],
+        [
+          "estado",
+          "fechaIngreso"
+        ]
+      ]
     },
     {
       "name": "WorkOrderStatusHistory",
@@ -973,6 +1062,207 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "OrdenTrabajoRepuesto",
+      "table": "OrdenTrabajoRepuesto",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String",
+          "databaseType": "UUID",
+          "primaryKey": true
+        },
+        {
+          "name": "ordenTrabajoId",
+          "type": "String",
+          "databaseType": "UUID"
+        },
+        {
+          "name": "repuestoId",
+          "type": "String",
+          "databaseType": "UUID"
+        },
+        {
+          "name": "skuHistorico",
+          "type": "String",
+          "databaseType": "VARCHAR(20)"
+        },
+        {
+          "name": "nombreHistorico",
+          "type": "String",
+          "databaseType": "VARCHAR(180)"
+        },
+        {
+          "name": "numeroParteHistorico",
+          "type": "String",
+          "databaseType": "VARCHAR(100)",
+          "optional": true
+        },
+        {
+          "name": "unidadMedidaHistorica",
+          "type": "UnidadMedidaRepuesto",
+          "databaseType": "UnidadMedidaRepuesto"
+        },
+        {
+          "name": "cantidad",
+          "type": "Decimal",
+          "databaseType": "DECIMAL(12,3)"
+        },
+        {
+          "name": "precioUnitario",
+          "type": "Decimal",
+          "databaseType": "DECIMAL(12,2)"
+        },
+        {
+          "name": "costoUnitarioReferencia",
+          "type": "Decimal",
+          "databaseType": "DECIMAL(12,2)",
+          "optional": true
+        },
+        {
+          "name": "observaciones",
+          "type": "String",
+          "databaseType": "VARCHAR(1000)",
+          "optional": true
+        },
+        {
+          "name": "usuarioRegistroId",
+          "type": "String",
+          "databaseType": "UUID"
+        },
+        {
+          "name": "usuarioActualizacionId",
+          "type": "String",
+          "databaseType": "UUID"
+        },
+        {
+          "name": "activo",
+          "type": "Boolean",
+          "databaseType": "BOOLEAN"
+        },
+        {
+          "name": "fechaRetiro",
+          "type": "DateTime",
+          "databaseType": "TIMESTAMPTZ(3)",
+          "optional": true
+        },
+        {
+          "name": "fechaCreacion",
+          "type": "DateTime",
+          "databaseType": "TIMESTAMPTZ(3)"
+        },
+        {
+          "name": "fechaActualizacion",
+          "type": "DateTime",
+          "databaseType": "TIMESTAMPTZ(3)"
+        }
+      ],
+      "relations": [
+        {
+          "field": "ordenTrabajo",
+          "target": "WorkOrder",
+          "cardinality": "many-to-one",
+          "foreignKey": "ordenTrabajoId",
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        },
+        {
+          "field": "repuesto",
+          "target": "Repuesto",
+          "cardinality": "many-to-one",
+          "foreignKey": "repuestoId",
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        },
+        {
+          "field": "usuarioRegistro",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one",
+          "foreignKey": "usuarioRegistroId",
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        },
+        {
+          "field": "usuarioActualizacion",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one",
+          "foreignKey": "usuarioActualizacionId",
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        },
+        {
+          "field": "solicitudes",
+          "target": "OrdenTrabajoRepuestoSolicitud",
+          "cardinality": "one-to-many"
+        }
+      ],
+      "indexes": [
+        [
+          "ordenTrabajoId",
+          "activo",
+          "fechaCreacion"
+        ],
+        [
+          "repuestoId",
+          "activo"
+        ],
+        [
+          "usuarioRegistroId"
+        ],
+        [
+          "usuarioActualizacionId"
+        ]
+      ]
+    },
+    {
+      "name": "OrdenTrabajoRepuestoSolicitud",
+      "table": "OrdenTrabajoRepuestoSolicitud",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String",
+          "databaseType": "UUID",
+          "primaryKey": true
+        },
+        {
+          "name": "repuestoOrdenId",
+          "type": "String",
+          "databaseType": "UUID"
+        },
+        {
+          "name": "idempotencyKey",
+          "type": "String",
+          "databaseType": "UUID",
+          "unique": true
+        },
+        {
+          "name": "requestHash",
+          "type": "String",
+          "databaseType": "CHAR(64)"
+        },
+        {
+          "name": "fechaCreacion",
+          "type": "DateTime",
+          "databaseType": "TIMESTAMPTZ(3)"
+        }
+      ],
+      "relations": [
+        {
+          "field": "repuestoOrden",
+          "target": "OrdenTrabajoRepuesto",
+          "cardinality": "many-to-one",
+          "foreignKey": "repuestoOrdenId",
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        }
+      ],
+      "indexes": [
+        [
+          "repuestoOrdenId",
+          "fechaCreacion"
+        ]
+      ]
     }
   ]
 }
