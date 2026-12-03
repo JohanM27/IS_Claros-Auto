@@ -41,8 +41,15 @@ describe('filtros de órdenes de trabajo', () => {
 })
 
 describe('actualización transaccional de estado', () => {
-  function createHarness(options: { historyFails?: boolean; updateCount?: number } = {}) {
-    let persistedState = 'ABIERTA'
+  function createHarness(
+    options: {
+      historyFails?: boolean
+      updateCount?: number
+      pendingParts?: number
+      initialState?: string
+    } = {},
+  ) {
+    let persistedState = options.initialState ?? 'ABIERTA'
     let persistedHistory: unknown[] = []
     const transaction = {
       workOrder: {
@@ -61,6 +68,7 @@ describe('actualización transaccional de estado', () => {
           return data
         }),
       },
+      ordenTrabajoRepuesto: { count: vi.fn(async () => options.pendingParts ?? 0) },
     } as unknown as Prisma.TransactionClient
 
     const transactionRunner = async <T>(
@@ -127,6 +135,20 @@ describe('actualización transaccional de estado', () => {
       'audit insert failed',
     )
     expect(harness.readState()).toBe('ABIERTA')
+    expect(harness.readHistory()).toEqual([])
+  })
+
+  it('impide finalizar con repuestos activos y revierte el cambio de estado', async () => {
+    const harness = createHarness({ initialState: 'EN_PROCESO', pendingParts: 1 })
+    await expect(
+      cambiarEstadoOrdenTrabajo(
+        { ...input, estadoActualEsperado: 'EN_PROCESO', estadoNuevo: 'FINALIZADA' },
+        harness.transactionRunner,
+      ),
+    ).rejects.toMatchObject({
+      code: 'WORK_ORDER_PARTS_PENDING',
+    })
+    expect(harness.readState()).toBe('EN_PROCESO')
     expect(harness.readHistory()).toEqual([])
   })
 })

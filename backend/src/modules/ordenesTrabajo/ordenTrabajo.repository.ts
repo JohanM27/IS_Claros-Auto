@@ -177,6 +177,19 @@ export async function cambiarEstadoOrdenTrabajo(
       )
     }
 
+    if (input.estadoNuevo === 'FINALIZADA') {
+      const pendingParts = await transaction.ordenTrabajoRepuesto.count({
+        where: { ordenTrabajoId: input.ordenTrabajoId, activo: true },
+      })
+      if (pendingParts > 0) {
+        throw new HttpError(
+          409,
+          'WORK_ORDER_PARTS_PENDING',
+          'No se puede finalizar: hay repuestos registrados pendientes de procesar en inventario. La integración de existencias estará disponible en el siguiente avance.',
+        )
+      }
+    }
+
     await transaction.workOrderStatusHistory.create({
       data: {
         ordenTrabajoId: input.ordenTrabajoId,

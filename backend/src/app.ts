@@ -14,6 +14,7 @@ import { createAdminRouter } from './modules/admin/admin.routes.js'
 import { crearRutasOrdenesTrabajo } from './modules/ordenesTrabajo/ordenTrabajo.routes.js'
 import { crearRutasRegistrosOrdenTrabajo } from './modules/ordenesTrabajo/ordenTrabajo.registros.routes.js'
 import { crearRutasInventario } from './modules/inventario/inventario.routes.js'
+import { crearRutasRepuestosOrdenTrabajo } from './modules/ordenesTrabajo/ordenTrabajo.repuestos.routes.js'
 
 export type ApiDependencies = {
   listarServicios?: Parameters<typeof crearRutasServicios>[0]
@@ -23,6 +24,7 @@ export type ApiDependencies = {
   admin?: Parameters<typeof createAdminRouter>[1]
   ordenesTrabajo?: Parameters<typeof crearRutasOrdenesTrabajo>[1]
   registrosOrdenTrabajo?: Parameters<typeof crearRutasRegistrosOrdenTrabajo>[1]
+  repuestosOrdenTrabajo?: Parameters<typeof crearRutasRepuestosOrdenTrabajo>[1]
   inventario?: Parameters<typeof crearRutasInventario>[1]
 }
 
@@ -78,6 +80,13 @@ export function createApp(dependencies: ApiDependencies = {}) {
     crearRutasRegistrosOrdenTrabajo(
       dependencies.authenticateEmployee ?? authenticateEmployee,
       dependencies.registrosOrdenTrabajo,
+    ),
+  )
+  app.use(
+    '/api/admin/ordenes',
+    crearRutasRepuestosOrdenTrabajo(
+      dependencies.authenticateEmployee ?? authenticateEmployee,
+      dependencies.repuestosOrdenTrabajo,
     ),
   )
   app.use('/api/servicios', crearRutasServicios(dependencies.listarServicios))

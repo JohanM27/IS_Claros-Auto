@@ -27,6 +27,8 @@ model StaffProfile {
   trabajosCreados        TrabajoRealizado[]        @relation("WorkTaskCreatedBy")
   trabajosEditados       TrabajoRealizado[]        @relation("WorkTaskUpdatedBy")
   movimientosInventario  MovimientoInventario[]
+  repuestosOrdenCreados  OrdenTrabajoRepuesto[] @relation("WorkOrderPartCreatedBy")
+  repuestosOrdenEditados OrdenTrabajoRepuesto[] @relation("WorkOrderPartUpdatedBy")
 }
 
 enum UnidadMedidaRepuesto {
@@ -93,6 +95,7 @@ model Repuesto {
   fechaActualizacion DateTime               @updatedAt @db.Timestamptz(3)
   categoria          CategoriaRepuesto      @relation(fields: [categoriaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   movimientos        MovimientoInventario[]
+  ordenesTrabajo     OrdenTrabajoRepuesto[]
 
   @@index([categoriaId, activo])
   @@index([activo, nombre])
@@ -227,6 +230,7 @@ model WorkOrder {
   diagnostico         DiagnosticoOrden?
   trabajos            TrabajoRealizado[]
   historialRegistros  WorkOrderRecordHistory[]
+  repuestos           OrdenTrabajoRepuesto[]
 
   @@index([clienteId, fechaIngreso])
   @@index([vehiculoId])
@@ -251,6 +255,7 @@ model WorkOrderStatusHistory {
 enum WorkOrderRecordType {
   DIAGNOSTICO
   TRABAJO
+  REPUESTO
 }
 
 enum WorkOrderRecordAction {
@@ -318,6 +323,47 @@ model TrabajoRealizado {
   @@index([ordenTrabajoId, activo, fechaCreacion])
   @@index([usuarioRegistroId])
   @@index([usuarioActualizacionId])
+}
+
+model OrdenTrabajoRepuesto {
+  id                     String               @id @default(uuid()) @db.Uuid
+  ordenTrabajoId         String               @db.Uuid
+  repuestoId             String               @db.Uuid
+  skuHistorico           String               @db.VarChar(20)
+  nombreHistorico        String               @db.VarChar(180)
+  numeroParteHistorico   String?              @db.VarChar(100)
+  unidadMedidaHistorica  UnidadMedidaRepuesto
+  cantidad               Decimal              @db.Decimal(12, 3)
+  precioUnitario         Decimal              @db.Decimal(12, 2)
+  costoUnitarioReferencia Decimal?             @db.Decimal(12, 2)
+  observaciones          String?              @db.VarChar(1000)
+  usuarioRegistroId      String               @db.Uuid
+  usuarioActualizacionId String               @db.Uuid
+  activo                 Boolean              @default(true)
+  fechaRetiro            DateTime?            @db.Timestamptz(3)
+  fechaCreacion          DateTime             @default(now()) @db.Timestamptz(3)
+  fechaActualizacion     DateTime             @updatedAt @db.Timestamptz(3)
+  ordenTrabajo           WorkOrder            @relation(fields: [ordenTrabajoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  repuesto               Repuesto             @relation(fields: [repuestoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  usuarioRegistro        StaffProfile         @relation("WorkOrderPartCreatedBy", fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  usuarioActualizacion   StaffProfile         @relation("WorkOrderPartUpdatedBy", fields: [usuarioActualizacionId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  solicitudes            OrdenTrabajoRepuestoSolicitud[]
+
+  @@index([ordenTrabajoId, activo, fechaCreacion])
+  @@index([repuestoId, activo])
+  @@index([usuarioRegistroId])
+  @@index([usuarioActualizacionId])
+}
+
+model OrdenTrabajoRepuestoSolicitud {
+  id              String              @id @default(uuid()) @db.Uuid
+  repuestoOrdenId String              @db.Uuid
+  idempotencyKey  String              @unique @db.Uuid
+  requestHash     String              @db.Char(64)
+  fechaCreacion   DateTime            @default(now()) @db.Timestamptz(3)
+  repuestoOrden   OrdenTrabajoRepuesto @relation(fields: [repuestoOrdenId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([repuestoOrdenId, fechaCreacion])
 }
 
 model WorkOrderRecordHistory {
