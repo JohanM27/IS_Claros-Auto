@@ -38,6 +38,8 @@ const part = {
   stockActual: '10.000',
   precioCompra: '180.00',
   activo: true,
+  estadoDisponibilidad: 'DISPONIBLE' as const,
+  cantidadParaSuperarMinimo: '0.000',
 }
 const page = { data: [], pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 } }
 

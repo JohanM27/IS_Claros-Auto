@@ -16,10 +16,14 @@ const auth = vi.hoisted(() => ({
   employeeLoading: false,
   signOut: vi.fn(),
   getSummary: vi.fn(),
+  getAlerts: vi.fn(),
 }))
 
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
-vi.mock('../services/api', () => ({ getAdminInventorySummary: auth.getSummary }))
+vi.mock('../services/api', () => ({
+  getAdminInventorySummary: auth.getSummary,
+  getInventoryAlerts: auth.getAlerts,
+}))
 
 beforeEach(() => {
   auth.session = { access_token: 'access-token' }
@@ -34,10 +38,17 @@ beforeEach(() => {
   auth.getSummary.mockResolvedValue({
     totalRepuestos: 12,
     productosActivos: 10,
+    productosInactivos: 2,
+    productosDisponibles: 7,
     productosStockBajo: 2,
     productosAgotados: 1,
+    distribucionCategorias: [{ categoriaId: 'cat-1', categoria: 'Filtros', productos: 4 }],
     valorInventario: '3450.75',
+    valorEstimadoCompra: '3450.75',
+    valorPotencialVenta: '5000.00',
+    diferenciaBrutaPotencial: '1549.25',
   })
+  auth.getAlerts.mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -60,9 +71,9 @@ describe('página de inventario', () => {
     expect(screen.getByText('Total de repuestos')).toBeTruthy()
     expect(screen.getByText('12')).toBeTruthy()
     expect(screen.getByText('10')).toBeTruthy()
-    expect(screen.getByText('2')).toBeTruthy()
-    expect(screen.getByText('1')).toBeTruthy()
-    expect(screen.getByText('Valor del inventario')).toBeTruthy()
+    expect(screen.getAllByText('2').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('1').length).toBeGreaterThan(0)
+    expect(screen.getByText('Valor estimado a costo de compra')).toBeTruthy()
     expect(screen.queryByText('Pendiente de conectar')).toBeNull()
     expect(auth.getSummary).toHaveBeenCalledWith('access-token')
   })

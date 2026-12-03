@@ -7,8 +7,13 @@ const userId = '5a0ac46b-a8ea-4f19-9cf3-1596c3a202de'
 const summary = {
   totalRepuestos: 12,
   productosActivos: 10,
+  productosInactivos: 2,
+  productosDisponibles: 7,
   productosStockBajo: 2,
   productosAgotados: 1,
+  distribucionCategorias: [
+    { categoriaId: '73d1c6fd-4f57-46bb-a807-eac572482125', categoria: 'Filtros', productos: 5 },
+  ],
 }
 const category = {
   id: '73d1c6fd-4f57-46bb-a807-eac572482125',
@@ -123,6 +128,8 @@ function partsAppFor(
       data: [includeCosts ? { ...part, precioCompra: '125.50' } : part],
       pagination: { page: 1, pageSize: 10, total: 1, totalPages: 1 },
     })),
+    listAlerts: vi.fn(async () => []),
+    checkAvailability: vi.fn(async () => null),
     getPart: vi.fn(async (_id: string, includeCosts: boolean) =>
       includeCosts ? { ...part, precioCompra: '125.50' } : part,
     ),
@@ -160,6 +167,7 @@ describe('API de repuestos de inventario', () => {
         categoriaId: undefined,
         marca: undefined,
         estado: 'ACTIVOS',
+        disponibilidad: 'TODOS',
         page: 2,
         pageSize: 10,
       },
@@ -287,6 +295,43 @@ describe('API de repuestos de inventario', () => {
           .send({ activo: false })
       ).status,
     ).toBe(403)
+  })
+})
+
+describe('API de alertas y disponibilidad de inventario', () => {
+  it('expone alertas y consulta disponibilidad sin permitir acceso anónimo ni mecánico', async () => {
+    const admin = partsAppFor('ADMINISTRADOR', {
+      listAlerts: vi.fn(async () => [{ ...part, estadoDisponibilidad: 'AGOTADO' }]),
+      checkAvailability: vi.fn(async () => ({ id: part.id, disponible: true, stockActual: '4' })),
+    })
+    const alerts = await request(admin.app).get('/api/admin/inventario/alertas')
+    const available = await request(admin.app).get(
+      `/api/admin/inventario/repuestos/${part.id}/disponibilidad?cantidad=2`,
+    )
+    expect(alerts.status).toBe(200)
+    expect(alerts.body.data).toHaveLength(1)
+    expect(available.status).toBe(200)
+    expect(admin.functions.checkAvailability).toHaveBeenCalledWith(part.id, '2')
+
+    const mechanic = partsAppFor('MECANICO')
+    const anonymous = partsAppFor(null)
+    expect((await request(mechanic.app).get('/api/admin/inventario/alertas')).status).toBe(403)
+    expect(
+      (
+        await request(anonymous.app).get(
+          `/api/admin/inventario/repuestos/${part.id}/disponibilidad?cantidad=1`,
+        )
+      ).status,
+    ).toBe(401)
+  })
+
+  it('rechaza parámetros inválidos para consulta de disponibilidad', async () => {
+    const admin = partsAppFor('ADMINISTRADOR')
+    const invalid = await request(admin.app).get(
+      `/api/admin/inventario/repuestos/${part.id}/disponibilidad?cantidad=0`,
+    )
+    expect(invalid.status).toBe(400)
+    expect(admin.functions.listParts).not.toHaveBeenCalled()
   })
 })
 
