@@ -59,11 +59,12 @@ async function createFixture(options: { products: Array<{ name: string; unit: 'U
       nombreNormalizado: `pruebas-${fixture.categoryId}`,
     },
   })
+  const skuBase = BigInt(`0x${fixture.categoryId.replaceAll('-', '')}`) % 10_000_000_000_000n
   const parts = await Promise.all(
     options.products.map(({ name, unit }, index) =>
       prisma.repuesto.create({
         data: {
-          sku: `TST-${fixture.categoryId.slice(0, 8)}-${index}`,
+          sku: `REP-${skuBase * 10n + BigInt(index)}`,
           nombre: `${name} ${fixture.categoryId.slice(0, 8)}`,
           categoriaId: fixture.categoryId,
           unidadMedida: unit,
