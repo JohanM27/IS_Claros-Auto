@@ -44,6 +44,11 @@ async function createFixture(options: { products: Array<{ name: string; unit: 'U
   }
   fixtures.push(fixture)
 
+  await prisma.$executeRaw`
+    INSERT INTO auth.users (id)
+    VALUES (${fixture.userId}::uuid)
+    ON CONFLICT (id) DO NOTHING
+  `
   await prisma.staffProfile.create({
     data: { userId: fixture.userId, role: 'ADMINISTRADOR', displayName: 'Prueba de integración' },
   })
@@ -145,6 +150,7 @@ async function cleanFixture(fixture: Fixture) {
   await prisma.repuesto.deleteMany({ where: { id: { in: fixture.partIds } } })
   await prisma.categoriaRepuesto.deleteMany({ where: { id: fixture.categoryId } })
   await prisma.staffProfile.deleteMany({ where: { userId: fixture.userId } })
+  await prisma.$executeRaw`DELETE FROM auth.users WHERE id = ${fixture.userId}::uuid`
 }
 
 describe.skipIf(!integrationEnabled)('integración de inventario con PostgreSQL aislado', () => {
