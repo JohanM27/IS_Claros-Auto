@@ -64,6 +64,9 @@ jobs:
       - name: Typecheck PostgreSQL integration test
         run: npx tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --esModuleInterop --skipLibCheck backend/src/modules/inventario/inventario.postgres.integration.test.ts
 
+      - name: Prepare Supabase objects in isolated PostgreSQL
+        run: psql "postgresql://ci:ci@127.0.0.1:5432/ci" -v ON_ERROR_STOP=1 -f .github/scripts/prepare-supabase.sql
+
       - name: Apply migrations to isolated PostgreSQL
         run: npm --prefix backend run db:migrate:deploy
 
