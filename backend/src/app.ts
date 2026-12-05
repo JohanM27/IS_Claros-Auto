@@ -15,6 +15,7 @@ import { crearRutasOrdenesTrabajo } from './modules/ordenesTrabajo/ordenTrabajo.
 import { crearRutasRegistrosOrdenTrabajo } from './modules/ordenesTrabajo/ordenTrabajo.registros.routes.js'
 import { crearRutasInventario } from './modules/inventario/inventario.routes.js'
 import { crearRutasRepuestosOrdenTrabajo } from './modules/ordenesTrabajo/ordenTrabajo.repuestos.routes.js'
+import { crearRutasVentas } from './modules/ventas/ventas.routes.js'
 import type { CorsOptions } from 'cors'
 
 export type ApiDependencies = {
@@ -27,6 +28,7 @@ export type ApiDependencies = {
   registrosOrdenTrabajo?: Parameters<typeof crearRutasRegistrosOrdenTrabajo>[1]
   repuestosOrdenTrabajo?: Parameters<typeof crearRutasRepuestosOrdenTrabajo>[1]
   inventario?: Parameters<typeof crearRutasInventario>[1]
+  ventas?: Parameters<typeof crearRutasVentas>[1]
 }
 
 export type AppOptions = {
@@ -61,6 +63,13 @@ export function createApp(dependencies: ApiDependencies = {}, options: AppOption
   app.use(express.json({ limit: '16kb' }))
   app.use('/api', healthRouter)
   app.use('/api/auth', createAuthRouter(dependencies.authenticateEmployee))
+  app.use(
+    '/api/ventas',
+    crearRutasVentas(
+      dependencies.authenticateEmployee ?? authenticateEmployee,
+      dependencies.ventas,
+    ),
+  )
   app.use(
     '/api/admin',
     createAdminRouter(

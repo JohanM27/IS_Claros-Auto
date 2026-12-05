@@ -55,7 +55,9 @@ C4Container
 - `frontend/src/pages/AdminPage.tsx`: carga las citas en paralelo con la verificación de perfil y actualiza la lista con avisos privados de Realtime.
 - `backend/src/modules/ordenesTrabajo`: consulta administrativa de órdenes protegida por rol.
 - `backend/src/modules/inventario`: resumen y administración protegida de categorías de repuestos.
+- `backend/src/modules/ventas`: consultas protegidas de ventas, resumen real y detalle con snapshots históricos.
 - `frontend/src/pages/InventoryCategoriesPage.tsx`: consulta y gestión administrativa de categorías de inventario.
+- `frontend/src/pages/SalesPage.tsx`: resumen e historial inicial de ventas, sin acciones comerciales habilitadas.
 - `backend/src/middleware/errorHandler.ts`: formato común de errores sin detalles internos.
 - `backend/prisma/schema.prisma`: esquema relacional fuente.
 - `backend/prisma/migrations`: migraciones versionadas.
@@ -134,6 +136,8 @@ erDiagram
 `AppointmentStatus` tiene los valores `PENDIENTE`, `CONFIRMADA`, `CANCELADA` y `COMPLETADA`; las citas nuevas siempre comienzan como `PENDIENTE`. Las claves foráneas restringen la eliminación de registros referenciados. Hay índices para teléfonos, relaciones, estado y fecha. El token de consulta sin procesar nunca se guarda; solo su hash SHA-256.
 
 `WorkOrderStatus` contiene `ABIERTA`, `EN_DIAGNOSTICO`, `EN_PROCESO`, `FINALIZADA` y `CANCELADA`. Una orden puede crearse sin cita; si se vincula una cita, la relación es única y opcional. `mecanicoResponsable` es texto descriptivo, sin clave foránea a `auth.users` ni a `StaffProfile`. El módulo ofrece endpoints protegidos para búsqueda de clientes, citas compatibles, listado y registro. La secuencia de PostgreSQL asigna el número y una clave de idempotencia evita crear una segunda orden tras reintentos. La migración se versiona en el repositorio y debe aplicarse durante un despliegue controlado; no se ejecuta automáticamente contra Supabase desde el avance.
+
+El módulo inicial de ventas se documenta en [ventas-facturacion.md](ventas-facturacion.md). Sus modelos y relaciones están preparados, junto con consultas autenticadas y vistas de lectura. La numeración interna `VEN-…` usa una secuencia PostgreSQL única; no es numeración fiscal. Las órdenes pueden relacionarse de forma única con una venta, y sus precios/consumos existentes no se vuelven a aplicar al inventario. Los importes se almacenan como `Decimal` en HNL. Cobros, saldos y facturación fiscal siguen pendientes y se muestran como no disponibles.
 
 El archivo [modelo-datos.json](modelo-datos.json) representa los mismos modelos, campos, tipos, valores enum y relaciones que `schema.prisma`.
 

@@ -72,6 +72,20 @@
       "CREADO",
       "ACTUALIZADO",
       "RETIRADO"
+    ],
+    "TipoVenta": [
+      "VENTA_DIRECTA",
+      "ORDEN_TRABAJO"
+    ],
+    "EstadoVenta": [
+      "BORRADOR",
+      "CONFIRMADA",
+      "ANULADA"
+    ],
+    "TipoDetalleVenta": [
+      "REPUESTO",
+      "SERVICIO",
+      "MANO_OBRA"
     ]
   },
   "models": [
@@ -164,6 +178,11 @@
         {
           "field": "repuestosOrdenEditados",
           "target": "OrdenTrabajoRepuesto",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "ventasRegistradas",
+          "target": "Venta",
           "cardinality": "one-to-many"
         }
       ],
@@ -311,6 +330,11 @@
         {
           "field": "ordenesTrabajo",
           "target": "OrdenTrabajoRepuesto",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "detallesVenta",
+          "target": "DetalleVenta",
           "cardinality": "one-to-many"
         }
       ],
@@ -579,6 +603,11 @@
           "target": "WorkOrder",
           "cardinality": "one-to-many",
           "foreignKey": "WorkOrder.clienteId"
+        },
+        {
+          "field": "ventas",
+          "target": "Venta",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": [
@@ -926,6 +955,11 @@
           "field": "operacionesInventario",
           "target": "OperacionInventarioOrden",
           "cardinality": "one-to-many"
+        },
+        {
+          "field": "venta",
+          "target": "Venta",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": [
@@ -1237,6 +1271,11 @@
           "target": "StaffProfile",
           "cardinality": "many-to-one",
           "foreignKey": "usuarioActualizacionId"
+        },
+        {
+          "field": "detallesVenta",
+          "target": "DetalleVenta",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": []
@@ -1381,6 +1420,11 @@
         {
           "field": "movimientosInventario",
           "target": "MovimientoInventario",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "detallesVenta",
+          "target": "DetalleVenta",
           "cardinality": "one-to-many"
         }
       ],
@@ -1555,6 +1599,330 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "Venta",
+      "table": "Venta",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String",
+          "databaseType": "UUID",
+          "primaryKey": true,
+          "default": "uuid()"
+        },
+        {
+          "name": "numeroVenta",
+          "type": "String",
+          "databaseType": "VARCHAR(20)",
+          "unique": true
+        },
+        {
+          "name": "tipoVenta",
+          "type": "TipoVenta",
+          "databaseType": "TipoVenta"
+        },
+        {
+          "name": "clienteId",
+          "type": "String",
+          "databaseType": "UUID",
+          "optional": true,
+          "foreignKey": "Customer.id"
+        },
+        {
+          "name": "ordenTrabajoId",
+          "type": "String",
+          "databaseType": "UUID",
+          "optional": true,
+          "unique": true,
+          "foreignKey": "WorkOrder.id"
+        },
+        {
+          "name": "usuarioRegistroId",
+          "type": "String",
+          "databaseType": "UUID",
+          "foreignKey": "StaffProfile.userId"
+        },
+        {
+          "name": "estado",
+          "type": "EstadoVenta",
+          "databaseType": "EstadoVenta",
+          "default": "BORRADOR"
+        },
+        {
+          "name": "moneda",
+          "type": "String",
+          "databaseType": "CHAR(3)",
+          "default": "HNL"
+        },
+        {
+          "name": "subtotal",
+          "type": "Decimal",
+          "databaseType": "DECIMAL(14,2)",
+          "default": "0"
+        },
+        {
+          "name": "descuentoTotal",
+          "type": "Decimal",
+          "databaseType": "DECIMAL(14,2)",
+          "default": "0"
+        },
+        {
+          "name": "impuestoTotal",
+          "type": "Decimal",
+          "databaseType": "DECIMAL(14,2)",
+          "default": "0"
+        },
+        {
+          "name": "total",
+          "type": "Decimal",
+          "databaseType": "DECIMAL(14,2)",
+          "default": "0"
+        },
+        {
+          "name": "observaciones",
+          "type": "String",
+          "databaseType": "VARCHAR(2000)",
+          "optional": true
+        },
+        {
+          "name": "fechaCreacion",
+          "type": "DateTime",
+          "databaseType": "TIMESTAMPTZ(3)",
+          "default": "now()"
+        },
+        {
+          "name": "fechaActualizacion",
+          "type": "DateTime",
+          "databaseType": "TIMESTAMPTZ(3)",
+          "updatedAt": true
+        },
+        {
+          "name": "fechaConfirmacion",
+          "type": "DateTime",
+          "databaseType": "TIMESTAMPTZ(3)",
+          "optional": true
+        },
+        {
+          "name": "fechaAnulacion",
+          "type": "DateTime",
+          "databaseType": "TIMESTAMPTZ(3)",
+          "optional": true
+        },
+        {
+          "name": "motivoAnulacion",
+          "type": "String",
+          "databaseType": "VARCHAR(1000)",
+          "optional": true
+        }
+      ],
+      "relations": [
+        {
+          "field": "cliente",
+          "target": "Customer",
+          "cardinality": "many-to-one",
+          "foreignKey": "clienteId",
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        },
+        {
+          "field": "ordenTrabajo",
+          "target": "WorkOrder",
+          "cardinality": "one-to-one-optional",
+          "foreignKey": "ordenTrabajoId",
+          "optional": true,
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        },
+        {
+          "field": "usuarioRegistro",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one",
+          "foreignKey": "usuarioRegistroId",
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        },
+        {
+          "field": "detalles",
+          "target": "DetalleVenta",
+          "cardinality": "one-to-many"
+        }
+      ],
+      "indexes": [
+        [
+          "numeroVenta"
+        ],
+        [
+          "ordenTrabajoId"
+        ],
+        [
+          "estado",
+          "fechaCreacion DESC"
+        ],
+        [
+          "tipoVenta",
+          "fechaCreacion DESC"
+        ],
+        [
+          "clienteId",
+          "fechaCreacion DESC"
+        ],
+        [
+          "usuarioRegistroId",
+          "fechaCreacion DESC"
+        ]
+      ]
+    },
+    {
+      "name": "DetalleVenta",
+      "table": "DetalleVenta",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String",
+          "databaseType": "UUID",
+          "primaryKey": true,
+          "default": "uuid()"
+        },
+        {
+          "name": "ventaId",
+          "type": "String",
+          "databaseType": "UUID",
+          "foreignKey": "Venta.id"
+        },
+        {
+          "name": "tipoDetalle",
+          "type": "TipoDetalleVenta",
+          "databaseType": "TipoDetalleVenta"
+        },
+        {
+          "name": "repuestoId",
+          "type": "String",
+          "databaseType": "UUID",
+          "optional": true,
+          "foreignKey": "Repuesto.id"
+        },
+        {
+          "name": "ordenTrabajoRepuestoId",
+          "type": "String",
+          "databaseType": "UUID",
+          "optional": true,
+          "foreignKey": "OrdenTrabajoRepuesto.id"
+        },
+        {
+          "name": "trabajoRealizadoId",
+          "type": "String",
+          "databaseType": "UUID",
+          "optional": true,
+          "foreignKey": "TrabajoRealizado.id"
+        },
+        {
+          "name": "skuHistorico",
+          "type": "String",
+          "databaseType": "VARCHAR(20)",
+          "optional": true
+        },
+        {
+          "name": "descripcionHistorica",
+          "type": "String",
+          "databaseType": "VARCHAR(300)"
+        },
+        {
+          "name": "unidadMedidaHistorica",
+          "type": "String",
+          "databaseType": "VARCHAR(30)",
+          "optional": true
+        },
+        {
+          "name": "cantidad",
+          "type": "Decimal",
+          "databaseType": "DECIMAL(12,3)"
+        },
+        {
+          "name": "precioUnitario",
+          "type": "Decimal",
+          "databaseType": "DECIMAL(12,2)"
+        },
+        {
+          "name": "costoUnitarioReferencia",
+          "type": "Decimal",
+          "databaseType": "DECIMAL(12,2)",
+          "optional": true
+        },
+        {
+          "name": "descuento",
+          "type": "Decimal",
+          "databaseType": "DECIMAL(14,2)",
+          "default": "0"
+        },
+        {
+          "name": "impuesto",
+          "type": "Decimal",
+          "databaseType": "DECIMAL(14,2)",
+          "default": "0"
+        },
+        {
+          "name": "subtotal",
+          "type": "Decimal",
+          "databaseType": "DECIMAL(14,2)"
+        },
+        {
+          "name": "fechaCreacion",
+          "type": "DateTime",
+          "databaseType": "TIMESTAMPTZ(3)",
+          "default": "now()"
+        }
+      ],
+      "relations": [
+        {
+          "field": "venta",
+          "target": "Venta",
+          "cardinality": "many-to-one",
+          "foreignKey": "ventaId",
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        },
+        {
+          "field": "repuesto",
+          "target": "Repuesto",
+          "cardinality": "many-to-one",
+          "foreignKey": "repuestoId",
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        },
+        {
+          "field": "ordenTrabajoRepuesto",
+          "target": "OrdenTrabajoRepuesto",
+          "cardinality": "many-to-one",
+          "foreignKey": "ordenTrabajoRepuestoId",
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        },
+        {
+          "field": "trabajoRealizado",
+          "target": "TrabajoRealizado",
+          "cardinality": "many-to-one",
+          "foreignKey": "trabajoRealizadoId",
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        }
+      ],
+      "indexes": [
+        [
+          "ventaId",
+          "fechaCreacion",
+          "id"
+        ],
+        [
+          "repuestoId"
+        ],
+        [
+          "ordenTrabajoRepuestoId"
+        ],
+        [
+          "trabajoRealizadoId"
+        ]
+      ]
     }
   ]
 }

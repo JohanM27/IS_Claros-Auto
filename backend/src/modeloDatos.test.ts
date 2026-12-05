@@ -52,6 +52,10 @@ const workOrderInventoryMigration = readFileSync(
   ),
   'utf8',
 )
+const salesMigration = readFileSync(
+  new URL('../prisma/migrations/20261206100000_estructura_ventas/migration.sql', import.meta.url),
+  'utf8',
+)
 const modelData = JSON.parse(
   readFileSync(new URL('../../docs/modelo-datos.json', import.meta.url), 'utf8'),
 ) as {
@@ -174,7 +178,9 @@ describe('modelo Prisma documentado', () => {
     expect(workOrderInventoryMigration).toContain('MovimientoInventario_operacionId_fkey')
     expect(workOrderInventoryMigration).toContain('CONSUMO_ORDEN_TRABAJO')
     expect(workOrderInventoryMigration).toContain('DEVOLUCION_ORDEN_TRABAJO')
-    expect(workOrderInventoryMigration).toContain('REVOKE ALL ON TABLE "OperacionInventarioOrden" FROM anon, authenticated')
+    expect(workOrderInventoryMigration).toContain(
+      'REVOKE ALL ON TABLE "OperacionInventarioOrden" FROM anon, authenticated',
+    )
     expect(modelData.enums.MotivoMovimientoInventario).toContain('CONSUMO_ORDEN_TRABAJO')
     expect(modelData.enums.MotivoMovimientoInventario).toContain('DEVOLUCION_ORDEN_TRABAJO')
     expect(modelData.enums.EstadoInventarioOrdenRepuesto).toEqual([
@@ -184,5 +190,28 @@ describe('modelo Prisma documentado', () => {
       'DEVUELTO',
       'RETIRADO',
     ])
+  })
+
+  it('prepara ventas y detalles históricos con secuencia interna y sin tocar existencias', () => {
+    expect(modelData.enums.TipoVenta).toEqual(['VENTA_DIRECTA', 'ORDEN_TRABAJO'])
+    expect(modelData.enums.EstadoVenta).toEqual(['BORRADOR', 'CONFIRMADA', 'ANULADA'])
+    expect(modelData.enums.TipoDetalleVenta).toEqual(['REPUESTO', 'SERVICIO', 'MANO_OBRA'])
+    expect(schema).toMatch(/model Venta \{[\s\S]*numeroVenta\s+String\s+@unique/)
+    expect(schema).toMatch(/ordenTrabajoId\s+String\?\s+@unique/)
+    expect(schema).toMatch(/model DetalleVenta \{[\s\S]*costoUnitarioReferencia\s+Decimal\?/)
+    expect(schema).toContain('cliente            Customer?')
+    expect(schema).toContain('ordenTrabajo       WorkOrder?')
+    expect(salesMigration).toContain(
+      'CREATE SEQUENCE "Venta_numeroVenta_seq" AS BIGINT START WITH 1 INCREMENT BY 1 NO CYCLE',
+    )
+    expect(salesMigration).toContain('CREATE UNIQUE INDEX "Venta_numeroVenta_key"')
+    expect(salesMigration).toContain('CREATE UNIQUE INDEX "Venta_ordenTrabajoId_key"')
+    expect(salesMigration).toContain('"moneda" = \'HNL\'')
+    expect(salesMigration).toContain('"costoUnitarioReferencia" DECIMAL(12,2)')
+    expect(salesMigration).toContain('ON DELETE RESTRICT ON UPDATE CASCADE')
+    expect(salesMigration).toContain('ENABLE ROW LEVEL SECURITY')
+    expect(salesMigration).not.toMatch(
+      /UPDATE "Repuesto"|UPDATE "MovimientoInventario"|INSERT INTO "MovimientoInventario"/,
+    )
   })
 })

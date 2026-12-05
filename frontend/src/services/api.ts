@@ -726,6 +726,96 @@ export type CreateWorkOrderInput = {
   idempotencyKey: string
 }
 
+export type SaleType = 'VENTA_DIRECTA' | 'ORDEN_TRABAJO'
+export type SaleStatus = 'BORRADOR' | 'CONFIRMADA' | 'ANULADA'
+export type Sale = {
+  id: string
+  numeroVenta: string
+  tipoVenta: SaleType
+  estado: SaleStatus
+  estadoPago: null
+  moneda: 'HNL'
+  subtotal: string
+  descuentoTotal: string
+  impuestoTotal: string
+  total: string
+  observaciones: string | null
+  fechaCreacion: string
+  fechaActualizacion: string
+  fechaConfirmacion: string | null
+  fechaAnulacion: string | null
+  motivoAnulacion: string | null
+  cliente: { id: string; name: string; phone: string; email?: string | null } | null
+  ordenTrabajo: { id: string; numeroOrden: string; estado: string } | null
+  usuarioRegistro: { userId: string; displayName: string | null }
+}
+export type SaleDetail = Sale & {
+  ordenTrabajo: (NonNullable<Sale['ordenTrabajo']> & {
+    fechaIngreso: string
+    descripcionProblema: string
+    cliente: { name: string }
+    vehiculo: { make: string; model: string; year: number; plate: string | null }
+  }) | null
+  cliente: (NonNullable<Sale['cliente']> & { email: string | null }) | null
+  detalles: Array<{
+    id: string
+    tipoDetalle: 'REPUESTO' | 'SERVICIO' | 'MANO_OBRA'
+    skuHistorico: string | null
+    descripcionHistorica: string
+    unidadMedidaHistorica: string | null
+    cantidad: string
+    precioUnitario: string
+    costoUnitarioReferencia?: string | null
+    descuento: string
+    impuesto: string
+    subtotal: string
+    fechaCreacion: string
+  }>
+}
+export type SaleFilters = {
+  q?: string
+  tipoVenta?: SaleType
+  estado?: SaleStatus
+  fechaDesde?: string
+  fechaHasta?: string
+  page?: number
+  pageSize?: 10 | 25 | 50 | 100
+}
+export type SalesPageData = {
+  data: Sale[]
+  pagination: { page: number; pageSize: number; total: number; totalPages: number }
+}
+export type SalesSummary = {
+  ventasConfirmadas: number
+  totalVendido: string
+  ventasHoy: number
+  totalVendidoHoy: string
+  ventasMes: number
+  totalVendidoMes: string
+  totalCobrado: null
+  saldoPendiente: null
+  gananciaBrutaEstimada: null
+  pagosDisponibles: false
+  moneda: 'HNL'
+}
+
+export function getSales(accessToken: string, filters: SaleFilters = {}) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== '') query.set(key, String(value))
+  }
+  const search = query.size ? `?${query.toString()}` : ''
+  return authenticatedRequest<SalesPageData>(`/ventas${search}`, accessToken, undefined, true)
+}
+
+export function getSalesSummary(accessToken: string) {
+  return authenticatedRequest<SalesSummary>('/ventas/resumen', accessToken)
+}
+
+export function getSale(accessToken: string, id: string) {
+  return authenticatedRequest<SaleDetail>(`/ventas/${encodeURIComponent(id)}`, accessToken)
+}
+
 const inFlightReads = new Map<string, Promise<unknown>>()
 
 async function authenticatedRequest<T>(

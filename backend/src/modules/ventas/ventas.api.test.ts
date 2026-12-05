@@ -1,0 +1,138 @@
+import request from 'supertest'
+import { describe, expect, it, vi } from 'vitest'
+import { createApp } from '../../app.js'
+import { createAuthenticateEmployee } from '../auth/auth.middleware.js'
+
+const userId = '914c4982-ab92-445f-a919-36d29a794b2b'
+const pagination = { page: 1, pageSize: 10, total: 0, totalPages: 1 }
+const summary = {
+  ventasConfirmadas: 0,
+  totalVendido: '0.00',
+  ventasHoy: 0,
+  totalVendidoHoy: '0.00',
+  ventasMes: 0,
+  totalVendidoMes: '0.00',
+  totalCobrado: null,
+  saldoPendiente: null,
+  gananciaBrutaEstimada: null,
+  pagosDisponibles: false,
+  moneda: 'HNL',
+}
+
+function makeApp(
+  role: 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO',
+  options: {
+    list?: ReturnType<typeof vi.fn>
+    get?: ReturnType<typeof vi.fn>
+    summary?: ReturnType<typeof vi.fn>
+  } = {},
+) {
+  return createApp({
+    authenticateEmployee: createAuthenticateEmployee({
+      verifyAccessToken: vi.fn().mockResolvedValue({ id: userId, email: 'staff@example.test' }),
+      findProfile: vi.fn().mockResolvedValue({ role, displayName: 'Empleado de prueba' }),
+    }),
+    ventas: {
+      list: options.list ?? vi.fn().mockResolvedValue({ data: [], pagination }),
+      get: options.get ?? vi.fn().mockResolvedValue(null),
+      summary: options.summary ?? vi.fn().mockResolvedValue(summary),
+    },
+  })
+}
+
+describe('API inicial de ventas', () => {
+  it('requiere sesión y no expone ventas a mecánicos', async () => {
+    const unauthenticated = createApp({
+      ventas: { list: vi.fn(), get: vi.fn(), summary: vi.fn() },
+    })
+    expect((await request(unauthenticated).get('/api/ventas')).status).toBe(401)
+    const mechanic = makeApp('MECANICO')
+    expect(
+      (await request(mechanic).get('/api/ventas').set('Authorization', 'Bearer staff')).status,
+    ).toBe(403)
+  })
+
+  it('lista registros reales con filtros validados y paginación desde el servidor', async () => {
+    const list = vi.fn().mockResolvedValue({ data: [], pagination })
+    const app = makeApp('RECEPCIONISTA', { list })
+    const response = await request(app)
+      .get('/api/ventas?q=VEN-000001&tipoVenta=VENTA_DIRECTA&page=2&pageSize=25')
+      .set('Authorization', 'Bearer staff')
+    expect(response.status).toBe(200)
+    expect(response.body).toMatchObject({ data: [], pagination })
+    expect(list).toHaveBeenCalledWith({
+      q: 'VEN-000001',
+      tipoVenta: 'VENTA_DIRECTA',
+      page: 2,
+      pageSize: 25,
+    })
+    expect(response.headers['cache-control']).toBe('no-store')
+  })
+
+  it('rechaza filtros no válidos', async () => {
+    const list = vi.fn()
+    const response = await request(makeApp('ADMINISTRADOR', { list }))
+      .get('/api/ventas?estado=PAGADA')
+      .set('Authorization', 'Bearer staff')
+    expect(response.status).toBe(400)
+    expect(list).not.toHaveBeenCalled()
+  })
+
+  it('no presenta pagos como cero ni inventa ventas', async () => {
+    const summaryQuery = vi.fn().mockResolvedValue(summary)
+    const response = await request(makeApp('RECEPCIONISTA', { summary: summaryQuery }))
+      .get('/api/ventas/resumen')
+      .set('Authorization', 'Bearer staff')
+    expect(response.status).toBe(200)
+    expect(response.body.data).toEqual(summary)
+    expect(summaryQuery).toHaveBeenCalledOnce()
+  })
+
+  it('reserva costos de referencia al administrador en la consulta detallada', async () => {
+    const sale = {
+      id: userId,
+      numeroVenta: 'VEN-000001',
+      detalles: [{ costoUnitarioReferencia: '10.00' }],
+    }
+    const adminGet = vi.fn().mockResolvedValue(sale)
+    const receptionistGet = vi.fn().mockResolvedValue({ id: userId, numeroVenta: 'VEN-000001' })
+    const adminResponse = await request(makeApp('ADMINISTRADOR', { get: adminGet }))
+      .get(`/api/ventas/${userId}`)
+      .set('Authorization', 'Bearer staff')
+    const receptionistResponse = await request(makeApp('RECEPCIONISTA', { get: receptionistGet }))
+      .get(`/api/ventas/${userId}`)
+      .set('Authorization', 'Bearer staff')
+    expect(adminGet).toHaveBeenCalledWith(userId, true)
+    expect(receptionistGet).toHaveBeenCalledWith(userId, false)
+    expect(adminResponse.body.data.detalles[0].costoUnitarioReferencia).toBe('10.00')
+    expect(receptionistResponse.body.data).not.toHaveProperty('detalles.0.costoUnitarioReferencia')
+  })
+
+  it('valida identificadores y responde 404 sin filtrar errores internos', async () => {
+    const get = vi.fn().mockResolvedValue(null)
+    const app = makeApp('ADMINISTRADOR', { get })
+    const malformed = await request(app)
+      .get('/api/ventas/no-uuid')
+      .set('Authorization', 'Bearer staff')
+    const missing = await request(app)
+      .get(`/api/ventas/${userId}`)
+      .set('Authorization', 'Bearer staff')
+    expect(malformed.status).toBe(400)
+    expect(missing.status).toBe(404)
+    expect(missing.body.error.code).toBe('SALE_NOT_FOUND')
+  })
+
+  it('no registra, cobra, confirma, anula ni modifica inventario por estos endpoints', async () => {
+    const app = makeApp('ADMINISTRADOR')
+    const paths = [
+      '/api/ventas',
+      '/api/ventas/confirmar',
+      '/api/ventas/cobrar',
+      '/api/ventas/anular',
+    ]
+    for (const path of paths) {
+      const response = await request(app).post(path).set('Authorization', 'Bearer staff').send({})
+      expect(response.status).toBe(404)
+    }
+  })
+})

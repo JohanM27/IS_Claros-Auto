@@ -1,0 +1,451 @@
+import { useEffect, useState } from 'react'
+import { Navigate } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
+import { AdminNavigation } from '../components/AdminNavigation'
+import { PageMetadata } from '../components/PageMetadata'
+import {
+  getSale,
+  getSales,
+  getSalesSummary,
+  type Sale,
+  type SaleDetail,
+  type SaleFilters,
+  type SalesPageData,
+  type SalesSummary,
+} from '../services/api'
+
+const pageSize = 10
+
+function formatMoney(value: string) {
+  return new Intl.NumberFormat('es-HN', {
+    style: 'currency',
+    currency: 'HNL',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(value))
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat('es-HN', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'America/Tegucigalpa',
+  }).format(new Date(value))
+}
+
+function saleTypeLabel(sale: Sale) {
+  return sale.tipoVenta === 'ORDEN_TRABAJO' ? 'Orden de trabajo' : 'Venta directa'
+}
+
+function unavailable() {
+  return 'No disponible · módulo de pagos pendiente'
+}
+
+export function SalesPage() {
+  const { session, employee, employeeLoading, loading, signOut } = useAuth()
+  const accessToken = session?.access_token
+  const canRead = employee?.role === 'ADMINISTRADOR' || employee?.role === 'RECEPCIONISTA'
+  const isAdmin = employee?.role === 'ADMINISTRADOR'
+  const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [type, setType] = useState<SaleFilters['tipoVenta']>()
+  const [status, setStatus] = useState<SaleFilters['estado']>()
+  const [pageNumber, setPageNumber] = useState(1)
+  const [listState, setListState] = useState<{
+    key: string
+    value: SalesPageData | null
+    error: string
+  } | null>(null)
+  const [summaryState, setSummaryState] = useState<{
+    token: string
+    value: SalesSummary | null
+    error: string
+  } | null>(null)
+  const [selected, setSelected] = useState<SaleDetail | null>(null)
+  const [detailError, setDetailError] = useState('')
+  const [detailLoading, setDetailLoading] = useState(false)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 250)
+    return () => window.clearTimeout(timer)
+  }, [query])
+
+  const filterKey = `${accessToken ?? ''}|${debouncedQuery}|${type ?? ''}|${status ?? ''}|${pageNumber}`
+  useEffect(() => {
+    if (!accessToken || employeeLoading || !canRead) return
+    let active = true
+    const filters: SaleFilters = { page: pageNumber, pageSize }
+    if (debouncedQuery) filters.q = debouncedQuery
+    if (type) filters.tipoVenta = type
+    if (status) filters.estado = status
+    void getSales(accessToken, filters)
+      .then((value) => {
+        if (active) setListState({ key: filterKey, value, error: '' })
+      })
+      .catch((error: unknown) => {
+        if (active)
+          setListState({
+            key: filterKey,
+            value: null,
+            error: error instanceof Error ? error.message : 'No se pudo cargar el historial.',
+          })
+      })
+    return () => {
+      active = false
+    }
+  }, [accessToken, canRead, debouncedQuery, employeeLoading, filterKey, pageNumber, status, type])
+
+  useEffect(() => {
+    if (!accessToken || employeeLoading || !canRead) return
+    let active = true
+    void getSalesSummary(accessToken)
+      .then((value) => {
+        if (active) setSummaryState({ token: accessToken, value, error: '' })
+      })
+      .catch((error: unknown) => {
+        if (active)
+          setSummaryState({
+            token: accessToken,
+            value: null,
+            error: error instanceof Error ? error.message : 'No se pudo cargar el resumen.',
+          })
+      })
+    return () => {
+      active = false
+    }
+  }, [accessToken, canRead, employeeLoading])
+
+  async function showDetails(sale: Sale) {
+    if (!accessToken) return
+    setDetailLoading(true)
+    setDetailError('')
+    try {
+      setSelected(await getSale(accessToken, sale.id))
+    } catch (error) {
+      setDetailError(error instanceof Error ? error.message : 'No se pudo cargar el detalle.')
+    } finally {
+      setDetailLoading(false)
+    }
+  }
+
+  if (loading) return <main className="p-10 text-center">Verificando sesión…</main>
+  if (!session)
+    return <Navigate to="/login" replace state={{ from: { pathname: '/admin/ventas' } }} />
+
+  const list = listState?.key === filterKey ? listState : null
+  const summary = summaryState && summaryState.token === accessToken ? summaryState.value : null
+
+  return (
+    <main className="min-h-screen bg-slate-50 px-5 py-10 text-slate-950 sm:px-8">
+      <PageMetadata
+        title="Ventas y facturación"
+        description="Consulta el registro inicial de ventas de Claros Auto."
+        indexable={false}
+      />
+      <div className="mx-auto max-w-6xl">
+        <AdminNavigation
+          title="Ventas y facturación"
+          employee={employee}
+          onSignOut={() => void signOut()}
+        />
+        {employeeLoading ? (
+          <p role="status">Verificando permisos…</p>
+        ) : !canRead ? (
+          <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-4 text-red-900">
+            Esta cuenta no tiene un rol autorizado para consultar ventas.
+          </p>
+        ) : (
+          <>
+            <p className="mb-6 text-lg text-slate-600">
+              Registro inicial de ventas y consulta de importes históricos. Esta pantalla todavía no
+              permite emitir facturas ni procesar cobros.
+            </p>
+            <section aria-labelledby="sales-summary-heading" className="mb-8">
+              <h2 id="sales-summary-heading" className="mb-4 text-xl font-bold">
+                Resumen de ventas confirmadas
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  ['Ventas confirmadas', summary ? String(summary.ventasConfirmadas) : null],
+                  ['Total vendido', summary ? formatMoney(summary.totalVendido) : null],
+                  ['Ventas de hoy', summary ? String(summary.ventasHoy) : null],
+                  ['Total vendido hoy', summary ? formatMoney(summary.totalVendidoHoy) : null],
+                  ['Ventas del mes', summary ? String(summary.ventasMes) : null],
+                  ['Total vendido del mes', summary ? formatMoney(summary.totalVendidoMes) : null],
+                ].map(([label, value]) => (
+                  <article
+                    key={label}
+                    className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                  >
+                    <h3 className="font-semibold">{label}</h3>
+                    <p className="mt-2 text-slate-600">
+                      {summaryState?.error ?? value ?? 'Cargando…'}
+                    </p>
+                  </article>
+                ))}
+                {['Total cobrado', 'Saldo pendiente', 'Ganancia bruta'].map((label) => (
+                  <article
+                    key={label}
+                    className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                  >
+                    <h3 className="font-semibold">{label}</h3>
+                    <p className="mt-2 text-slate-600">{unavailable()}</p>
+                  </article>
+                ))}
+              </div>
+              {isAdmin && (
+                <p className="mt-3 text-sm text-slate-500">
+                  Los costos de referencia solo se muestran a administración dentro del detalle. No
+                  representan pagos ni ganancia contable.
+                </p>
+              )}
+            </section>
+
+            <section
+              aria-labelledby="sales-history-heading"
+              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+            >
+              <h2 id="sales-history-heading" className="mb-4 text-xl font-bold">
+                Historial de ventas
+              </h2>
+              <div className="mb-5 grid gap-3 sm:grid-cols-3">
+                <label className="sm:col-span-1">
+                  Buscar
+                  <input
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+                    value={query}
+                    onChange={(event) => {
+                      setQuery(event.target.value)
+                      setPageNumber(1)
+                    }}
+                    placeholder="Número, cliente o orden"
+                  />
+                </label>
+                <label>
+                  Tipo
+                  <select
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+                    value={type ?? ''}
+                    onChange={(event) => {
+                      setType((event.target.value || undefined) as SaleFilters['tipoVenta'])
+                      setPageNumber(1)
+                    }}
+                  >
+                    <option value="">Todos</option>
+                    <option value="VENTA_DIRECTA">Venta directa</option>
+                    <option value="ORDEN_TRABAJO">Orden de trabajo</option>
+                  </select>
+                </label>
+                <label>
+                  Estado
+                  <select
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+                    value={status ?? ''}
+                    onChange={(event) => {
+                      setStatus((event.target.value || undefined) as SaleFilters['estado'])
+                      setPageNumber(1)
+                    }}
+                  >
+                    <option value="">Todos</option>
+                    <option value="BORRADOR">Borrador</option>
+                    <option value="CONFIRMADA">Confirmada</option>
+                    <option value="ANULADA">Anulada</option>
+                  </select>
+                </label>
+              </div>
+              {list?.error && (
+                <p
+                  role="alert"
+                  className="mb-4 rounded-md border border-red-300 bg-red-50 p-4 text-red-900"
+                >
+                  {list.error}
+                </p>
+              )}
+              {!list ? (
+                <p role="status">Cargando historial…</p>
+              ) : list.value?.data.length === 0 ? (
+                <p className="rounded-md bg-slate-50 p-5 text-slate-600">
+                  Todavía no hay ventas registradas.
+                </p>
+              ) : (
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[850px] text-left text-sm">
+                      <thead>
+                        <tr className="border-b text-slate-600">
+                          <th className="p-3">Venta</th>
+                          <th className="p-3">Tipo / origen</th>
+                          <th className="p-3">Cliente</th>
+                          <th className="p-3">Fecha</th>
+                          <th className="p-3">Responsable</th>
+                          <th className="p-3">Estado</th>
+                          <th className="p-3">Total</th>
+                          <th className="p-3">Pago</th>
+                          <th className="p-3">Detalle</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {list.value?.data.map((sale) => (
+                          <tr key={sale.id} className="border-b last:border-0">
+                            <td className="p-3 font-semibold">{sale.numeroVenta}</td>
+                            <td className="p-3">
+                              {saleTypeLabel(sale)}
+                              {sale.ordenTrabajo && (
+                                <div className="text-slate-500">
+                                  {sale.ordenTrabajo.numeroOrden}
+                                </div>
+                              )}
+                            </td>
+                            <td className="p-3">{sale.cliente?.name ?? 'Sin cliente asociado'}</td>
+                            <td className="p-3">{formatDate(sale.fechaCreacion)}</td>
+                            <td className="p-3">
+                              {sale.usuarioRegistro.displayName ?? 'Empleado'}
+                            </td>
+                            <td className="p-3">{sale.estado}</td>
+                            <td className="p-3">{formatMoney(sale.total)}</td>
+                            <td className="p-3 text-slate-500">No disponible</td>
+                            <td className="p-3">
+                              <button
+                                className="font-semibold text-blue-700 underline"
+                                onClick={() => void showDetails(sale)}
+                              >
+                                Ver
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="mt-4 flex items-center justify-between gap-3">
+                    <p className="text-sm text-slate-600">
+                      {list.value?.pagination.total ?? 0} registros · página{' '}
+                      {list.value?.pagination.page ?? 1} de {list.value?.pagination.totalPages ?? 1}
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        className="rounded border px-3 py-2 disabled:opacity-50"
+                        disabled={pageNumber <= 1}
+                        onClick={() => setPageNumber((page) => Math.max(1, page - 1))}
+                      >
+                        Anterior
+                      </button>
+                      <button
+                        className="rounded border px-3 py-2 disabled:opacity-50"
+                        disabled={pageNumber >= (list.value?.pagination.totalPages ?? 1)}
+                        onClick={() => setPageNumber((page) => page + 1)}
+                      >
+                        Siguiente
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+      {(detailLoading || selected || detailError) && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelected(null)
+              setDetailError('')
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sale-detail-title"
+            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 id="sale-detail-title" className="text-xl font-bold">
+                Detalle de venta
+              </h2>
+              <button
+                aria-label="Cerrar detalle"
+                onClick={() => {
+                  setSelected(null)
+                  setDetailError('')
+                }}
+              >
+                Cerrar
+              </button>
+            </div>
+            {detailLoading ? (
+              <p role="status">Cargando detalle…</p>
+            ) : detailError ? (
+              <p role="alert">{detailError}</p>
+            ) : (
+              selected && (
+                <>
+                  <p className="mb-1 font-semibold">
+                    {selected.numeroVenta} · {saleTypeLabel(selected)}
+                  </p>
+                  <p className="mb-4 text-slate-600">
+                    {selected.cliente?.name ?? 'Sin cliente asociado'} ·{' '}
+                    {selected.fechaCreacion && formatDate(selected.fechaCreacion)}
+                  </p>
+                  {selected.ordenTrabajo && (
+                    <p className="mb-4">
+                      Orden: {selected.ordenTrabajo.numeroOrden} ·{' '}
+                      {selected.ordenTrabajo.vehiculo.make} {selected.ordenTrabajo.vehiculo.model}{' '}
+                      {selected.ordenTrabajo.vehiculo.year}
+                    </p>
+                  )}
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[540px] text-left text-sm">
+                      <thead>
+                        <tr className="border-b">
+                          <th className="p-2">Descripción</th>
+                          <th className="p-2">Cantidad</th>
+                          <th className="p-2">Precio unitario</th>
+                          {isAdmin && <th className="p-2">Costo ref.</th>}
+                          <th className="p-2">Subtotal</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {selected.detalles.map((detail) => (
+                          <tr key={detail.id} className="border-b">
+                            <td className="p-2">
+                              {detail.descripcionHistorica}
+                              {detail.skuHistorico && (
+                                <div className="text-slate-500">{detail.skuHistorico}</div>
+                              )}
+                            </td>
+                            <td className="p-2">
+                              {detail.cantidad} {detail.unidadMedidaHistorica ?? ''}
+                            </td>
+                            <td className="p-2">{formatMoney(detail.precioUnitario)}</td>
+                            {isAdmin && (
+                              <td className="p-2">
+                                {detail.costoUnitarioReferencia
+                                  ? formatMoney(detail.costoUnitarioReferencia)
+                                  : 'No disponible'}
+                              </td>
+                            )}
+                            <td className="p-2">{formatMoney(detail.subtotal)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="mt-4 text-right text-lg font-bold">
+                    Total: {formatMoney(selected.total)}
+                  </p>
+                  <p className="mt-2 text-sm text-slate-500">
+                    Estado de pago: No disponible · módulo de pagos pendiente
+                  </p>
+                </>
+              )
+            )}
+          </section>
+        </div>
+      )}
+    </main>
+  )
+}

@@ -30,6 +30,7 @@ model StaffProfile {
   operacionesInventarioOrden OperacionInventarioOrden[]
   repuestosOrdenCreados  OrdenTrabajoRepuesto[] @relation("WorkOrderPartCreatedBy")
   repuestosOrdenEditados OrdenTrabajoRepuesto[] @relation("WorkOrderPartUpdatedBy")
+  ventasRegistradas     Venta[]
 }
 
 enum UnidadMedidaRepuesto {
@@ -112,6 +113,7 @@ model Repuesto {
   categoria          CategoriaRepuesto      @relation(fields: [categoriaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   movimientos        MovimientoInventario[]
   ordenesTrabajo     OrdenTrabajoRepuesto[]
+  detallesVenta      DetalleVenta[]
 
   @@index([categoriaId, activo])
   @@index([activo, nombre])
@@ -189,6 +191,7 @@ model Customer {
   vehicles     Vehicle[]
   appointments Appointment[]
   workOrders   WorkOrder[]
+  ventas       Venta[]
 
   @@index([phone])
 }
@@ -255,6 +258,7 @@ model WorkOrder {
   historialRegistros  WorkOrderRecordHistory[]
   repuestos           OrdenTrabajoRepuesto[]
   operacionesInventario OperacionInventarioOrden[]
+  venta               Venta?
 
   @@index([clienteId, fechaIngreso])
   @@index([vehiculoId])
@@ -286,6 +290,23 @@ enum WorkOrderRecordAction {
   CREADO
   ACTUALIZADO
   RETIRADO
+}
+
+enum TipoVenta {
+  VENTA_DIRECTA
+  ORDEN_TRABAJO
+}
+
+enum EstadoVenta {
+  BORRADOR
+  CONFIRMADA
+  ANULADA
+}
+
+enum TipoDetalleVenta {
+  REPUESTO
+  SERVICIO
+  MANO_OBRA
 }
 
 model DiagnosticoOrden {
@@ -343,6 +364,7 @@ model TrabajoRealizado {
   ordenTrabajo           WorkOrder    @relation(fields: [ordenTrabajoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   usuarioRegistro        StaffProfile @relation("WorkTaskCreatedBy", fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   usuarioActualizacion   StaffProfile @relation("WorkTaskUpdatedBy", fields: [usuarioActualizacionId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  detallesVenta          DetalleVenta[]
 
   @@index([ordenTrabajoId, activo, fechaCreacion])
   @@index([usuarioRegistroId])
@@ -374,11 +396,70 @@ model OrdenTrabajoRepuesto {
   usuarioActualizacion   StaffProfile         @relation("WorkOrderPartUpdatedBy", fields: [usuarioActualizacionId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   solicitudes            OrdenTrabajoRepuestoSolicitud[]
   movimientosInventario  MovimientoInventario[]
+  detallesVenta          DetalleVenta[]
 
   @@index([ordenTrabajoId, activo, fechaCreacion])
   @@index([repuestoId, activo])
   @@index([usuarioRegistroId])
   @@index([usuarioActualizacionId])
+}
+
+model Venta {
+  id                 String         @id @default(uuid()) @db.Uuid
+  numeroVenta        String         @unique @db.VarChar(20)
+  tipoVenta          TipoVenta
+  clienteId          String?        @db.Uuid
+  ordenTrabajoId     String?        @unique @db.Uuid
+  usuarioRegistroId  String         @db.Uuid
+  estado             EstadoVenta    @default(BORRADOR)
+  moneda             String         @default("HNL") @db.Char(3)
+  subtotal           Decimal        @default(0) @db.Decimal(14, 2)
+  descuentoTotal     Decimal        @default(0) @db.Decimal(14, 2)
+  impuestoTotal      Decimal        @default(0) @db.Decimal(14, 2)
+  total              Decimal        @default(0) @db.Decimal(14, 2)
+  observaciones      String?        @db.VarChar(2000)
+  fechaCreacion      DateTime       @default(now()) @db.Timestamptz(3)
+  fechaActualizacion DateTime       @updatedAt @db.Timestamptz(3)
+  fechaConfirmacion  DateTime?      @db.Timestamptz(3)
+  fechaAnulacion     DateTime?      @db.Timestamptz(3)
+  motivoAnulacion    String?        @db.VarChar(1000)
+  cliente            Customer?      @relation(fields: [clienteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  ordenTrabajo       WorkOrder?     @relation(fields: [ordenTrabajoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  usuarioRegistro    StaffProfile   @relation(fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  detalles           DetalleVenta[]
+
+  @@index([estado, fechaCreacion(sort: Desc)])
+  @@index([tipoVenta, fechaCreacion(sort: Desc)])
+  @@index([clienteId, fechaCreacion(sort: Desc)])
+  @@index([usuarioRegistroId, fechaCreacion(sort: Desc)])
+}
+
+model DetalleVenta {
+  id                      String                @id @default(uuid()) @db.Uuid
+  ventaId                 String                @db.Uuid
+  tipoDetalle             TipoDetalleVenta
+  repuestoId              String?               @db.Uuid
+  ordenTrabajoRepuestoId  String?               @db.Uuid
+  trabajoRealizadoId      String?               @db.Uuid
+  skuHistorico            String?               @db.VarChar(20)
+  descripcionHistorica    String                @db.VarChar(300)
+  unidadMedidaHistorica   String?               @db.VarChar(30)
+  cantidad                Decimal               @db.Decimal(12, 3)
+  precioUnitario          Decimal               @db.Decimal(12, 2)
+  costoUnitarioReferencia Decimal?              @db.Decimal(12, 2)
+  descuento               Decimal               @default(0) @db.Decimal(14, 2)
+  impuesto                Decimal               @default(0) @db.Decimal(14, 2)
+  subtotal                Decimal               @db.Decimal(14, 2)
+  fechaCreacion           DateTime              @default(now()) @db.Timestamptz(3)
+  venta                   Venta                 @relation(fields: [ventaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  repuesto                Repuesto?             @relation(fields: [repuestoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  ordenTrabajoRepuesto    OrdenTrabajoRepuesto? @relation(fields: [ordenTrabajoRepuestoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  trabajoRealizado        TrabajoRealizado?     @relation(fields: [trabajoRealizadoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([ventaId, fechaCreacion, id])
+  @@index([repuestoId])
+  @@index([ordenTrabajoRepuestoId])
+  @@index([trabajoRealizadoId])
 }
 
 model OperacionInventarioOrden {
