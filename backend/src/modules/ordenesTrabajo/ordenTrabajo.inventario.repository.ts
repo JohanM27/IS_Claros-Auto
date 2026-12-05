@@ -10,6 +10,16 @@ import { registrarMovimiento } from '../inventario/movimientos.repository.js'
 import { permiteFracciones } from '../inventario/existencias.js'
 
 type Runner = <T>(operation: (tx: Prisma.TransactionClient) => Promise<T>) => Promise<T>
+type DuplicateOperationResult = {
+  duplicate: true
+  movimientos: Array<{
+    id: string
+    repuestoOrdenId: string | null
+    tipoMovimiento: string
+    cantidad: Prisma.Decimal
+  }>
+}
+type OperationResult<T> = ({ duplicate: false } & T) | DuplicateOperationResult
 const transaction: Runner = async (operation) =>
   prisma.$transaction(operation, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
 const closed: WorkOrderStatus[] = ['FINALIZADA', 'CANCELADA']
@@ -131,7 +141,7 @@ async function withOperation<T>(
     operationId: string,
   ) => Promise<T>,
   runner: Runner = transaction,
-) {
+): Promise<OperationResult<T>> {
   try {
     return await runner(async (tx) => {
       const order = await lockOrder(tx, input.orderId)
@@ -163,7 +173,7 @@ async function withOperation<T>(
         key: input.key,
         requestHash: input.requestHash,
       })
-      if (duplicate) return duplicate as T
+      if (duplicate) return duplicate
       conflict('INVENTORY_CHANGED_CONCURRENTLY', 'Las existencias cambiaron. Actualiza e inténtalo de nuevo.')
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
