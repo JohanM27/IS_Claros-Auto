@@ -1,6 +1,6 @@
 import { prisma } from '../../config/database.js'
 import { Prisma } from '../../generated/prisma/client.js'
-import type { WorkOrderStatus } from '../../generated/prisma/client.js'
+import type { StaffRole, WorkOrderStatus } from '../../generated/prisma/client.js'
 import { HttpError } from '../../utils/httpError.js'
 import { validarTransicionEstadoOrden } from './ordenTrabajo.estado.js'
 import { validarCitaDisponible, validarVehiculoDelCliente } from './ordenTrabajo.validation.js'
@@ -137,6 +137,37 @@ export type CambioEstadoOrdenInput = {
   estadoNuevo: WorkOrderStatus
   observaciones: string | null
   usuarioId: string
+  usuarioRol: StaffRole
+}
+
+type PartInventoryState = 'PENDIENTE' | 'DESCONTADO' | 'DEVUELTO_PARCIALMENTE' | 'DEVUELTO' | 'RETIRADO'
+type PartInventoryMovement = {
+  motivo: 'CONSUMO_ORDEN_TRABAJO' | 'DEVOLUCION_ORDEN_TRABAJO' | string
+  cantidad: Prisma.Decimal
+}
+type PartInventoryForFinalization = {
+  estadoInventario: PartInventoryState
+  cantidad: Prisma.Decimal
+  movimientosInventario: PartInventoryMovement[]
+}
+
+export function tieneRepuestosProcesadosInconsistentes(parts: PartInventoryForFinalization[]) {
+  return parts.some((part) => {
+    const consumed = part.movimientosInventario
+      .filter((movement) => movement.motivo === 'CONSUMO_ORDEN_TRABAJO')
+      .reduce((sum, movement) => sum.plus(movement.cantidad), new Prisma.Decimal(0))
+    const returned = part.movimientosInventario
+      .filter((movement) => movement.motivo === 'DEVOLUCION_ORDEN_TRABAJO')
+      .reduce((sum, movement) => sum.plus(movement.cantidad), new Prisma.Decimal(0))
+    if (part.estadoInventario === 'PENDIENTE') return true
+    if (part.estadoInventario === 'DESCONTADO')
+      return !consumed.equals(part.cantidad) || !returned.isZero()
+    if (part.estadoInventario === 'DEVUELTO_PARCIALMENTE')
+      return !consumed.equals(part.cantidad) || !consumed.greaterThan(returned) || returned.isZero()
+    if (part.estadoInventario === 'DEVUELTO')
+      return !consumed.equals(part.cantidad) || !consumed.equals(returned)
+    return true
+  })
 }
 
 type WorkOrderTransactionRunner = <T>(
@@ -145,9 +176,11 @@ type WorkOrderTransactionRunner = <T>(
 
 export async function cambiarEstadoOrdenTrabajo(
   input: CambioEstadoOrdenInput,
-  transactionRunner: WorkOrderTransactionRunner = (operation) => prisma.$transaction(operation),
+  transactionRunner: WorkOrderTransactionRunner = (operation) =>
+    prisma.$transaction(operation, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }),
 ) {
   return transactionRunner(async (transaction) => {
+    await transaction.$queryRaw`SELECT "id" FROM "WorkOrder" WHERE "id" = ${input.ordenTrabajoId}::uuid FOR UPDATE`
     const order = await transaction.workOrder.findUnique({
       where: { id: input.ordenTrabajoId },
       select: { estado: true },
@@ -165,30 +198,80 @@ export async function cambiarEstadoOrdenTrabajo(
 
     validarTransicionEstadoOrden(order.estado, input.estadoNuevo, input.observaciones)
 
+    if (input.estadoNuevo === 'FINALIZADA') {
+      const parts = await transaction.ordenTrabajoRepuesto.findMany({
+        where: { ordenTrabajoId: input.ordenTrabajoId, activo: true },
+        include: { movimientosInventario: { select: { motivo: true, cantidad: true } } },
+      })
+      const inconsistent = tieneRepuestosProcesadosInconsistentes(parts)
+      if (inconsistent) {
+        throw new HttpError(
+          409,
+          'WORK_ORDER_PARTS_PENDING',
+          'No se puede finalizar: confirma o retira los repuestos pendientes y revisa los movimientos asociados.',
+        )
+      }
+    }
+
+    if (input.estadoNuevo === 'CANCELADA') {
+      const processed = await transaction.ordenTrabajoRepuesto.count({
+        where: {
+          ordenTrabajoId: input.ordenTrabajoId,
+          estadoInventario: { in: ['DESCONTADO', 'DEVUELTO_PARCIALMENTE', 'DEVUELTO'] },
+        },
+      })
+      if (processed > 0 && input.usuarioRol !== 'ADMINISTRADOR')
+        throw new HttpError(
+          403,
+          'ADMIN_REQUIRED_FOR_PROCESSED_PART_CANCELLATION',
+          'Solo un administrador puede cancelar una orden con movimientos de repuestos. Devuelve únicamente las piezas recuperadas antes de cancelar.',
+        )
+
+      const pending = await transaction.ordenTrabajoRepuesto.findMany({
+        where: {
+          ordenTrabajoId: input.ordenTrabajoId,
+          activo: true,
+          estadoInventario: 'PENDIENTE',
+        },
+      })
+      for (const part of pending) {
+        const updatedPart = await transaction.ordenTrabajoRepuesto.updateMany({
+          where: { id: part.id, estadoInventario: 'PENDIENTE', activo: true },
+          data: {
+            estadoInventario: 'RETIRADO',
+            activo: false,
+            fechaRetiro: new Date(),
+            usuarioActualizacionId: input.usuarioId,
+          },
+        })
+        if (updatedPart.count !== 1)
+          throw new HttpError(409, 'WORK_ORDER_PART_CHANGED', 'Actualiza la orden e inténtalo de nuevo.')
+        await transaction.workOrderRecordHistory.create({
+          data: {
+            ordenTrabajoId: input.ordenTrabajoId,
+            tipo: 'REPUESTO',
+            accion: 'RETIRADO',
+            registroId: part.id,
+            usuarioId: input.usuarioId,
+            snapshot: {
+              motivo: 'Retirado al cancelar la orden; no se habían descontado existencias.',
+              cantidad: part.cantidad.toString(),
+            },
+          },
+        })
+      }
+    }
+
     const update = await transaction.workOrder.updateMany({
       where: { id: input.ordenTrabajoId, estado: input.estadoActualEsperado },
       data: { estado: input.estadoNuevo },
     })
-    if (update.count !== 1) {
+    if (update.count !== 1)
       throw new HttpError(
         409,
         'WORK_ORDER_CHANGED_CONCURRENTLY',
         'La orden cambió desde que la consultaste. Actualiza la página e inténtalo de nuevo.',
       )
-    }
-
-    if (input.estadoNuevo === 'FINALIZADA') {
-      const pendingParts = await transaction.ordenTrabajoRepuesto.count({
-        where: { ordenTrabajoId: input.ordenTrabajoId, activo: true },
-      })
-      if (pendingParts > 0) {
-        throw new HttpError(
-          409,
-          'WORK_ORDER_PARTS_PENDING',
-          'No se puede finalizar: hay repuestos registrados pendientes de procesar en inventario. La integración de existencias estará disponible en el siguiente avance.',
-        )
-      }
-    }
 
     await transaction.workOrderStatusHistory.create({
       data: {

@@ -137,6 +137,7 @@ async function assertAvailable(
       ordenTrabajoId: orderId,
       repuestoId: partId,
       activo: true,
+      estadoInventario: 'PENDIENTE',
       ...(excludedLineId ? { id: { not: excludedLineId } } : {}),
     },
     _sum: { cantidad: true },
@@ -150,13 +151,23 @@ function presentLine(
   line: Prisma.OrdenTrabajoRepuestoGetPayload<{
     include: {
       repuesto: true
+      movimientosInventario: true
       usuarioRegistro: { select: { userId: true; displayName: true } }
       usuarioActualizacion: { select: { userId: true; displayName: true } }
     }
   }>,
   includeCosts: boolean,
 ) {
-  const subtotal = decimalSubtotal(line.cantidad, line.precioUnitario)
+  const cantidadDescontada = line.movimientosInventario
+    .filter((movement) => movement.motivo === 'CONSUMO_ORDEN_TRABAJO')
+    .reduce((sum, movement) => sum.plus(movement.cantidad), new Prisma.Decimal(0))
+  const cantidadDevuelta = line.movimientosInventario
+    .filter((movement) => movement.motivo === 'DEVOLUCION_ORDEN_TRABAJO')
+    .reduce((sum, movement) => sum.plus(movement.cantidad), new Prisma.Decimal(0))
+  const cantidadNetaUtilizada = cantidadDescontada.minus(cantidadDevuelta)
+  const cantidadPendiente = line.estadoInventario === 'PENDIENTE' ? line.cantidad : new Prisma.Decimal(0)
+  const subtotal = decimalSubtotal(cantidadNetaUtilizada, line.precioUnitario)
+  const subtotalPendiente = decimalSubtotal(cantidadPendiente, line.precioUnitario)
   return {
     id: line.id,
     ordenTrabajoId: line.ordenTrabajoId,
@@ -166,8 +177,14 @@ function presentLine(
     numeroParteHistorico: line.numeroParteHistorico,
     unidadMedidaHistorica: line.unidadMedidaHistorica,
     cantidad: line.cantidad.toString(),
+    estadoInventario: line.estadoInventario,
+    cantidadDescontada: cantidadDescontada.toString(),
+    cantidadDevuelta: cantidadDevuelta.toString(),
+    cantidadNetaUtilizada: cantidadNetaUtilizada.toString(),
+    cantidadPendiente: cantidadPendiente.toString(),
     precioUnitario: decimal(line.precioUnitario),
     subtotal,
+    subtotalPendiente,
     ...(includeCosts ? { costoUnitarioReferencia: decimal(line.costoUnitarioReferencia) } : {}),
     observaciones: line.observaciones,
     usuarioRegistroId: line.usuarioRegistroId,
@@ -205,10 +222,11 @@ export async function listarRepuestosOrden(orderId: string, includeCosts = false
     throw new HttpError(404, 'WORK_ORDER_NOT_FOUND', 'No se encontró la orden de trabajo.')
   const [lines, labor] = await Promise.all([
     prisma.ordenTrabajoRepuesto.findMany({
-      where: { ordenTrabajoId: orderId, activo: true },
+      where: { ordenTrabajoId: orderId },
       orderBy: [{ fechaCreacion: 'asc' }, { id: 'asc' }],
       include: {
         repuesto: true,
+        movimientosInventario: true,
         usuarioRegistro: { select: { userId: true, displayName: true } },
         usuarioActualizacion: { select: { userId: true, displayName: true } },
       },
@@ -220,7 +238,45 @@ export async function listarRepuestosOrden(orderId: string, includeCosts = false
   ])
   const totalRepuestos = lines
     .reduce(
-      (sum, line) => sum.plus(decimalSubtotal(line.cantidad, line.precioUnitario)),
+      (sum, line) =>
+        sum
+          .plus(
+            decimalSubtotal(
+              line.movimientosInventario
+                .filter((movement) => movement.motivo === 'CONSUMO_ORDEN_TRABAJO')
+                .reduce((quantity, movement) => quantity.plus(movement.cantidad), new Prisma.Decimal(0))
+                .minus(
+                  line.movimientosInventario
+                    .filter((movement) => movement.motivo === 'DEVOLUCION_ORDEN_TRABAJO')
+                    .reduce((quantity, movement) => quantity.plus(movement.cantidad), new Prisma.Decimal(0)),
+                ),
+              line.precioUnitario,
+            ),
+          )
+          .plus(
+            line.estadoInventario === 'PENDIENTE'
+              ? decimalSubtotal(line.cantidad, line.precioUnitario)
+              : '0.00',
+          ),
+      new Prisma.Decimal(0),
+    )
+    .toDecimalPlaces(2)
+  const totalConfirmadoRepuestos = lines
+    .reduce(
+      (sum, line) =>
+        sum.plus(
+          decimalSubtotal(
+            line.movimientosInventario
+              .filter((movement) => movement.motivo === 'CONSUMO_ORDEN_TRABAJO')
+              .reduce((quantity, movement) => quantity.plus(movement.cantidad), new Prisma.Decimal(0))
+              .minus(
+                line.movimientosInventario
+                  .filter((movement) => movement.motivo === 'DEVOLUCION_ORDEN_TRABAJO')
+                  .reduce((quantity, movement) => quantity.plus(movement.cantidad), new Prisma.Decimal(0)),
+              ),
+            line.precioUnitario,
+          ),
+        ),
       new Prisma.Decimal(0),
     )
     .toDecimalPlaces(2)
@@ -230,11 +286,14 @@ export async function listarRepuestosOrden(orderId: string, includeCosts = false
       new Prisma.Decimal(0),
     )
     .toDecimalPlaces(2)
+  const totalFinal = totalConfirmadoRepuestos.plus(totalManoObra).toDecimalPlaces(2)
   return {
     repuestos: lines.map((line) => presentLine(line, includeCosts)),
     totalRepuestos: totalRepuestos.toFixed(2),
+    totalConfirmadoRepuestos: totalConfirmadoRepuestos.toFixed(2),
     totalManoObra: totalManoObra.toFixed(2),
     totalGeneral: totalRepuestos.plus(totalManoObra).toFixed(2),
+    totalFinal: totalFinal.toFixed(2),
     moneda: 'HNL' as const,
   }
 }
@@ -263,7 +322,12 @@ export async function agregarRepuestoOrden(
       const order = await lockOrder(tx, orderId)
       const part = await lockPart(tx, input.repuestoId)
       const existing = await tx.ordenTrabajoRepuesto.findFirst({
-        where: { ordenTrabajoId: order.id, repuestoId: part.id, activo: true },
+        where: {
+          ordenTrabajoId: order.id,
+          repuestoId: part.id,
+          activo: true,
+          estadoInventario: 'PENDIENTE',
+        },
       })
       const quantity = new Prisma.Decimal(input.cantidad)
       validarCantidadRepuesto(part.unidadMedida, quantity)
@@ -358,7 +422,7 @@ export async function editarRepuestoOrden(
   return runner(async (tx) => {
     await lockOrder(tx, orderId)
     const previous = await tx.ordenTrabajoRepuesto.findFirst({
-      where: { id: lineId, ordenTrabajoId: orderId, activo: true },
+      where: { id: lineId, ordenTrabajoId: orderId, activo: true, estadoInventario: 'PENDIENTE' },
     })
     if (!previous)
       throw new HttpError(
@@ -436,7 +500,7 @@ export async function retirarRepuestoOrden(
   return runner(async (tx) => {
     await lockOrder(tx, orderId)
     const previous = await tx.ordenTrabajoRepuesto.findFirst({
-      where: { id: lineId, ordenTrabajoId: orderId, activo: true },
+      where: { id: lineId, ordenTrabajoId: orderId, activo: true, estadoInventario: 'PENDIENTE' },
     })
     if (!previous)
       throw new HttpError(
@@ -458,7 +522,12 @@ export async function retirarRepuestoOrden(
         activo: true,
         fechaActualizacion: expectedUpdatedAt,
       },
-      data: { activo: false, fechaRetiro: now, usuarioActualizacionId: userId },
+      data: {
+        activo: false,
+        estadoInventario: 'RETIRADO',
+        fechaRetiro: now,
+        usuarioActualizacionId: userId,
+      },
     })
     if (result.count !== 1)
       throw new HttpError(

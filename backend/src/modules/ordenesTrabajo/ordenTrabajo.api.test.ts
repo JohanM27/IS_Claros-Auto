@@ -410,6 +410,7 @@ describe('API administrativa de órdenes de trabajo', () => {
         estadoNuevo: 'EN_DIAGNOSTICO',
         observaciones: 'Revisión inicial',
         usuarioId: id,
+        usuarioRol: role,
       })
     },
   )

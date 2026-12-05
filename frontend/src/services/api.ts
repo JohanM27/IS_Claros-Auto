@@ -10,6 +10,7 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly fieldErrors: Record<string, string[]> = {},
+    readonly details?: unknown,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -29,7 +30,7 @@ async function request<T>(path: string, init?: RequestInit, includeEnvelope = fa
 
   const payload = (await response.json().catch(() => null)) as
     | ApiEnvelope<T>
-    | { error?: { message?: string; details?: { fieldErrors?: Record<string, string[]> } } }
+    | { error?: { message?: string; details?: { fieldErrors?: Record<string, string[]> } & Record<string, unknown> } }
     | null
 
   if (!response.ok) {
@@ -38,6 +39,7 @@ async function request<T>(path: string, init?: RequestInit, includeEnvelope = fa
       error?.message ?? 'No se pudo completar la solicitud.',
       response.status,
       error?.details?.fieldErrors ?? {},
+      error?.details,
     )
   }
 
@@ -531,8 +533,14 @@ export type WorkOrderPartLine = {
   numeroParteHistorico: string | null
   unidadMedidaHistorica: string
   cantidad: string
+  estadoInventario: 'PENDIENTE' | 'DESCONTADO' | 'DEVUELTO_PARCIALMENTE' | 'DEVUELTO' | 'RETIRADO'
+  cantidadDescontada: string
+  cantidadDevuelta: string
+  cantidadNetaUtilizada: string
+  cantidadPendiente: string
   precioUnitario: string
   subtotal: string
+  subtotalPendiente: string
   costoUnitarioReferencia?: string | null
   observaciones: string | null
   usuarioRegistroId: string
@@ -554,9 +562,32 @@ export type WorkOrderPartLine = {
 export type WorkOrderPartsSummary = {
   repuestos: WorkOrderPartLine[]
   totalRepuestos: string
+  totalConfirmadoRepuestos: string
   totalManoObra: string
   totalGeneral: string
+  totalFinal: string
   moneda: 'HNL'
+}
+export type WorkOrderInventoryMovement = {
+  id: string
+  repuestoOrdenId: string | null
+  producto: string
+  sku: string
+  unidadMedida: string
+  tipoMovimiento: 'ENTRADA' | 'SALIDA'
+  motivo: string
+  cantidad: string
+  stockAnterior: string
+  stockPosterior: string
+  usuario: WorkOrderActor
+  referencia: string | null
+  movimientoOrigenId: string | null
+  numeroOrden: string | null
+  estado: 'APLICADO'
+  fechaCreacion: string
+  costoUnitario?: string | null
+  costoTotal?: string | null
+  costoEstimado?: boolean
 }
 export type WorkOrderPartInput = {
   repuestoId: string
@@ -801,6 +832,42 @@ export function retireWorkOrderPart(
     `/admin/ordenes/${encodeURIComponent(id)}/repuestos/${encodeURIComponent(lineId)}/retirar`,
     accessToken,
     { method: 'PATCH', body: JSON.stringify({ fechaActualizacionEsperada }) },
+  )
+}
+
+export function confirmWorkOrderPart(accessToken: string, id: string, lineId: string, idempotencyKey: string) {
+  return authenticatedRequest<{ duplicate: boolean; movimientos: WorkOrderInventoryMovement[] }>(
+    `/admin/ordenes/${encodeURIComponent(id)}/repuestos/${encodeURIComponent(lineId)}/confirmar`,
+    accessToken,
+    { method: 'POST', body: JSON.stringify({ idempotencyKey }) },
+  )
+}
+
+export function confirmPendingWorkOrderParts(accessToken: string, id: string, idempotencyKey: string) {
+  return authenticatedRequest<{ duplicate: boolean; movimientos: WorkOrderInventoryMovement[] }>(
+    `/admin/ordenes/${encodeURIComponent(id)}/repuestos/confirmar-pendientes`,
+    accessToken,
+    { method: 'POST', body: JSON.stringify({ idempotencyKey }) },
+  )
+}
+
+export function returnWorkOrderPart(
+  accessToken: string,
+  id: string,
+  lineId: string,
+  input: { cantidad: string; motivo: string; observaciones: string | null; idempotencyKey: string },
+) {
+  return authenticatedRequest<{ duplicate: boolean; movimientos: WorkOrderInventoryMovement[] }>(
+    `/admin/ordenes/${encodeURIComponent(id)}/repuestos/${encodeURIComponent(lineId)}/devolver`,
+    accessToken,
+    { method: 'POST', body: JSON.stringify(input) },
+  )
+}
+
+export function getWorkOrderInventoryMovements(accessToken: string, id: string) {
+  return authenticatedRequest<WorkOrderInventoryMovement[]>(
+    `/admin/ordenes/${encodeURIComponent(id)}/movimientos-inventario`,
+    accessToken,
   )
 }
 

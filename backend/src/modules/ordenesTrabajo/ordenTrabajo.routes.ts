@@ -209,6 +209,7 @@ export function crearRutasOrdenesTrabajo(
         estadoNuevo: parsed.data.estado,
         observaciones: parsed.data.observaciones ?? null,
         usuarioId: employee.userId,
+        usuarioRol: employee.role,
       })
       response.set('Cache-Control', 'no-store').json({ data: order })
     } catch (error) {

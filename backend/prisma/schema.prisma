@@ -27,6 +27,7 @@ model StaffProfile {
   trabajosCreados        TrabajoRealizado[]        @relation("WorkTaskCreatedBy")
   trabajosEditados       TrabajoRealizado[]        @relation("WorkTaskUpdatedBy")
   movimientosInventario  MovimientoInventario[]
+  operacionesInventarioOrden OperacionInventarioOrden[]
   repuestosOrdenCreados  OrdenTrabajoRepuesto[] @relation("WorkOrderPartCreatedBy")
   repuestosOrdenEditados OrdenTrabajoRepuesto[] @relation("WorkOrderPartUpdatedBy")
 }
@@ -60,6 +61,21 @@ enum MotivoMovimientoInventario {
   DEVOLUCION_COMPRA
   AJUSTE_NEGATIVO
   OTRO
+  CONSUMO_ORDEN_TRABAJO
+  DEVOLUCION_ORDEN_TRABAJO
+}
+
+enum EstadoInventarioOrdenRepuesto {
+  PENDIENTE
+  DESCONTADO
+  DEVUELTO_PARCIALMENTE
+  DEVUELTO
+  RETIRADO
+}
+
+enum TipoOperacionInventarioOrden {
+  CONFIRMAR
+  DEVOLVER
 }
 
 model CategoriaRepuesto {
@@ -116,6 +132,8 @@ model MovimientoInventario {
   observaciones      String?                    @db.VarChar(1000)
   usuarioId          String                     @db.Uuid
   movimientoOrigenId String?                    @db.Uuid
+  repuestoOrdenId    String?                    @db.Uuid
+  operacionId        String?                    @db.Uuid
   claveIdempotencia  String                     @unique @db.Uuid
   huellaSolicitud    String                     @db.Char(64)
   fechaCreacion      DateTime                   @default(now()) @db.Timestamptz(3)
@@ -123,6 +141,8 @@ model MovimientoInventario {
   usuario            StaffProfile               @relation(fields: [usuarioId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   movimientoOrigen   MovimientoInventario?      @relation("CorreccionMovimiento", fields: [movimientoOrigenId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   correcciones       MovimientoInventario[]     @relation("CorreccionMovimiento")
+  repuestoOrden      OrdenTrabajoRepuesto?      @relation(fields: [repuestoOrdenId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  operacion          OperacionInventarioOrden?   @relation(fields: [operacionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([repuestoId, fechaCreacion(sort: Desc)])
   @@index([tipoMovimiento, fechaCreacion(sort: Desc)])
@@ -231,6 +251,7 @@ model WorkOrder {
   trabajos            TrabajoRealizado[]
   historialRegistros  WorkOrderRecordHistory[]
   repuestos           OrdenTrabajoRepuesto[]
+  operacionesInventario OperacionInventarioOrden[]
 
   @@index([clienteId, fechaIngreso])
   @@index([vehiculoId])
@@ -341,6 +362,7 @@ model OrdenTrabajoRepuesto {
   usuarioActualizacionId String               @db.Uuid
   activo                 Boolean              @default(true)
   fechaRetiro            DateTime?            @db.Timestamptz(3)
+  estadoInventario       EstadoInventarioOrdenRepuesto @default(PENDIENTE)
   fechaCreacion          DateTime             @default(now()) @db.Timestamptz(3)
   fechaActualizacion     DateTime             @updatedAt @db.Timestamptz(3)
   ordenTrabajo           WorkOrder            @relation(fields: [ordenTrabajoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
@@ -348,11 +370,28 @@ model OrdenTrabajoRepuesto {
   usuarioRegistro        StaffProfile         @relation("WorkOrderPartCreatedBy", fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   usuarioActualizacion   StaffProfile         @relation("WorkOrderPartUpdatedBy", fields: [usuarioActualizacionId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   solicitudes            OrdenTrabajoRepuestoSolicitud[]
+  movimientosInventario  MovimientoInventario[]
 
   @@index([ordenTrabajoId, activo, fechaCreacion])
   @@index([repuestoId, activo])
   @@index([usuarioRegistroId])
   @@index([usuarioActualizacionId])
+}
+
+model OperacionInventarioOrden {
+  id              String                       @id @default(uuid()) @db.Uuid
+  ordenTrabajoId  String                       @db.Uuid
+  usuarioId       String                       @db.Uuid
+  tipo            TipoOperacionInventarioOrden
+  idempotencyKey  String                       @unique @db.Uuid
+  requestHash     String                       @db.Char(64)
+  fechaCreacion   DateTime                     @default(now()) @db.Timestamptz(3)
+  ordenTrabajo    WorkOrder                    @relation(fields: [ordenTrabajoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  usuario         StaffProfile                 @relation(fields: [usuarioId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  movimientos     MovimientoInventario[]
+
+  @@index([ordenTrabajoId, fechaCreacion])
+  @@index([usuarioId, fechaCreacion])
 }
 
 model OrdenTrabajoRepuestoSolicitud {

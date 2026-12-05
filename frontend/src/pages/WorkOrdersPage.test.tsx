@@ -28,11 +28,15 @@ const mocks = vi.hoisted(() => ({
   appointments: vi.fn(),
   createOrder: vi.fn(),
   getParts: vi.fn(),
+  getMovements: vi.fn(),
   categories: vi.fn(),
   inventoryParts: vi.fn(),
   addPart: vi.fn(),
   updatePart: vi.fn(),
   retirePart: vi.fn(),
+  confirmPart: vi.fn(),
+  confirmPending: vi.fn(),
+  returnPart: vi.fn(),
   signOut: vi.fn(),
 }))
 
@@ -70,11 +74,15 @@ vi.mock('../services/api', () => ({
   getWorkOrderAppointments: mocks.appointments,
   createWorkOrder: mocks.createOrder,
   getWorkOrderParts: mocks.getParts,
+  getWorkOrderInventoryMovements: mocks.getMovements,
   getInventoryCategories: mocks.categories,
   getInventoryParts: mocks.inventoryParts,
   addWorkOrderPart: mocks.addPart,
   updateWorkOrderPart: mocks.updatePart,
   retireWorkOrderPart: mocks.retirePart,
+  confirmWorkOrderPart: mocks.confirmPart,
+  confirmPendingWorkOrderParts: mocks.confirmPending,
+  returnWorkOrderPart: mocks.returnPart,
 }))
 
 afterEach(cleanup)
@@ -170,10 +178,13 @@ beforeEach(() => {
   mocks.getParts.mockResolvedValue({
     repuestos: [],
     totalRepuestos: '0.00',
+    totalConfirmadoRepuestos: '0.00',
     totalManoObra: '0.00',
     totalGeneral: '0.00',
+    totalFinal: '0.00',
     moneda: 'HNL',
   })
+  mocks.getMovements.mockResolvedValue([])
   mocks.categories.mockResolvedValue({
     data: [],
     pagination: { page: 1, pageSize: 50, total: 0, totalPages: 1 },
