@@ -17,8 +17,24 @@ jobs:
   verify:
     name: Lint, test and build
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci?schema=public
+      INVENTORY_TEST_DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci?schema=public
+      RUN_INVENTORY_PG_TESTS: '1'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,6 +60,12 @@ jobs:
 
       - name: Generate Prisma Client
         run: npm --prefix backend run db:generate
+
+      - name: Typecheck PostgreSQL integration test
+        run: npx tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --esModuleInterop --skipLibCheck backend/src/modules/inventario/inventario.postgres.integration.test.ts
+
+      - name: Apply migrations to isolated PostgreSQL
+        run: npm --prefix backend run db:migrate:deploy
 
       - name: Run ESLint
         run: npm run lint
