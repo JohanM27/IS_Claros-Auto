@@ -105,6 +105,24 @@ El commit 35 añade `MovimientoInventario`, enums controlados, relaciones restri
 
 Las migraciones anteriores añaden las relaciones entre movimientos y órdenes, operaciones idempotentes y devoluciones. El commit 39 no crea tabla Kardex ni modifica datos; prepara dos índices para historial reciente y lectura cronológica por producto en `20261205200000_kardex_movimientos_idx`. No ejecuté migraciones contra Supabase/producción durante este avance. Antes de desplegar el backend, revisa el SQL y aplica la migración en el entorno elegido con `npm --prefix backend run db:migrate:deploy`; no ejecutes `migrate reset`.
 
+## Pruebas PostgreSQL de inventario (commit 40)
+
+La prueba `backend/src/modules/inventario/inventario.postgres.integration.test.ts` cubre el flujo de entrada, orden, consumo, devolución, cálculo de total, historial, Kardex, XLSX y rechazo de cambios a órdenes cerradas. También ejecuta confirmaciones y devoluciones concurrentes, verifica que el stock no quede negativo, que una clave repetida no consuma dos veces y que una transacción fallida revierta stock y movimiento. Una prueba adicional compite la finalización de una orden con la confirmación del repuesto.
+
+Estas pruebas requieren PostgreSQL real y aislado. GitHub Actions levanta PostgreSQL 16 efímero, aplica exclusivamente ahí las migraciones versionadas y activa la suite mediante `RUN_INVENTORY_PG_TESTS=1`. No apuntes `INVENTORY_TEST_DATABASE_URL` ni `DATABASE_URL` de pruebas a Railway/Supabase de producción. Para correrla localmente, crea una base desechable, genera Prisma, aplica migraciones con `db:migrate:deploy`, y ejecuta:
+
+```powershell
+$env:INVENTORY_TEST_DATABASE_URL = 'postgresql://usuario:clave@localhost:5432/claros_auto_test?schema=public'
+$env:RUN_INVENTORY_PG_TESTS = '1'
+npm --prefix backend run db:generate
+npm --prefix backend run db:migrate:deploy
+npm test -- backend/src/modules/inventario/inventario.postgres.integration.test.ts
+```
+
+La suite limpia las filas que crea al finalizar cada escenario. La base debe ser exclusiva de pruebas, puesto que las migraciones del esquema se aplican al inicio.
+
+La configuración actual no incluye Playwright ni un proveedor de cobertura de Vitest. Los reportes y limitaciones de verificación están en [pruebas-inventario.md](pruebas-inventario.md); el manual de operación está en [manual-inventario.md](manual-inventario.md).
+
 ## Pruebas
 
 Desde la raíz del proyecto:
