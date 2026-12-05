@@ -39,11 +39,24 @@ const movementSelect = {
   usuarioId: true,
   movimientoOrigenId: true,
   fechaCreacion: true,
-  repuesto: { select: { sku: true, nombre: true, unidadMedida: true } },
+  repuesto: {
+    select: {
+      id: true,
+      sku: true,
+      nombre: true,
+      unidadMedida: true,
+      codigoBarras: true,
+      numeroParte: true,
+      marca: true,
+      categoriaId: true,
+      categoria: { select: { nombre: true } },
+    },
+  },
   usuario: { select: { userId: true, displayName: true } },
   movimientoOrigen: {
     select: { id: true, tipoMovimiento: true, motivo: true, fechaCreacion: true },
   },
+  repuestoOrden: { select: { id: true, ordenTrabajo: { select: { id: true, numeroOrden: true } } } },
 } satisfies Prisma.MovimientoInventarioSelect
 
 function serialize<T extends object>(movement: T) {
@@ -287,28 +300,7 @@ function dateBoundary(value: string, endExclusive = false) {
 }
 
 export async function listarMovimientos(filters: FiltrosMovimientos) {
-  const where: Prisma.MovimientoInventarioWhereInput = {}
-  if (filters.tipoMovimiento) where.tipoMovimiento = filters.tipoMovimiento
-  if (filters.motivo) where.motivo = filters.motivo
-  if (filters.fechaDesde || filters.fechaHasta) {
-    where.fechaCreacion = {
-      ...(filters.fechaDesde ? { gte: dateBoundary(filters.fechaDesde) } : {}),
-      ...(filters.fechaHasta ? { lt: dateBoundary(filters.fechaHasta, true) } : {}),
-    }
-  }
-  if (filters.q) {
-    where.repuesto = {
-      is: {
-        OR: [
-          { sku: { equals: filters.q, mode: 'insensitive' } },
-          { nombre: { contains: filters.q, mode: 'insensitive' } },
-          { codigoBarras: { contains: filters.q } },
-          { numeroParte: { contains: filters.q, mode: 'insensitive' } },
-          { marca: { contains: filters.q, mode: 'insensitive' } },
-        ],
-      },
-    }
-  }
+  const where = crearFiltrosMovimiento(filters)
   const skip = (filters.page - 1) * filters.pageSize
   const [total, data] = await Promise.all([
     prisma.movimientoInventario.count({ where }),
@@ -329,6 +321,65 @@ export async function listarMovimientos(filters: FiltrosMovimientos) {
       totalPages: Math.max(1, Math.ceil(total / filters.pageSize)),
     },
   }
+}
+
+function crearFiltrosMovimiento(filters: FiltrosMovimientos): Prisma.MovimientoInventarioWhereInput {
+  const where: Prisma.MovimientoInventarioWhereInput = {}
+  if (filters.tipoMovimiento) where.tipoMovimiento = filters.tipoMovimiento
+  if (filters.motivo) where.motivo = filters.motivo
+  if (filters.usuarioId) where.usuarioId = filters.usuarioId
+  if (filters.responsable) where.usuario = { is: { displayName: { contains: filters.responsable, mode: 'insensitive' } } }
+  if (filters.referencia) where.referencia = { contains: filters.referencia, mode: 'insensitive' }
+  if (filters.fechaDesde || filters.fechaHasta) {
+    where.fechaCreacion = {
+      ...(filters.fechaDesde ? { gte: dateBoundary(filters.fechaDesde) } : {}),
+      ...(filters.fechaHasta ? { lt: dateBoundary(filters.fechaHasta, true) } : {}),
+    }
+  }
+  if (filters.categoriaId || filters.marca) {
+    where.repuesto = {
+      is: {
+        ...(filters.categoriaId ? { categoriaId: filters.categoriaId } : {}),
+        ...(filters.marca ? { marca: { contains: filters.marca, mode: 'insensitive' } } : {}),
+      },
+    }
+  }
+  if (filters.q) {
+    where.OR = [
+      { referencia: { contains: filters.q, mode: 'insensitive' } },
+      { repuestoOrden: { is: { ordenTrabajo: { is: { numeroOrden: { contains: filters.q, mode: 'insensitive' } } } } } },
+      { repuesto: { is: { OR: [
+          { sku: { equals: filters.q, mode: 'insensitive' } },
+          { nombre: { contains: filters.q, mode: 'insensitive' } },
+          { codigoBarras: { contains: filters.q } },
+          { numeroParte: { contains: filters.q, mode: 'insensitive' } },
+          { marca: { contains: filters.q, mode: 'insensitive' } },
+      ] } } },
+    ]
+  }
+  if (filters.numeroOrden) {
+    where.repuestoOrden = {
+      is: {
+        ordenTrabajo: {
+          is: { numeroOrden: { contains: filters.numeroOrden, mode: 'insensitive' } },
+        },
+      },
+    }
+  }
+  return where
+}
+
+export async function exportarMovimientos(filters: FiltrosMovimientos, limite = 5000) {
+  const where = crearFiltrosMovimiento(filters)
+  const total = await prisma.movimientoInventario.count({ where })
+  if (total > limite) return { data: [], total, excedido: true }
+  const data = await prisma.movimientoInventario.findMany({
+    where,
+    take: limite,
+    orderBy: [{ fechaCreacion: 'desc' }, { id: 'desc' }],
+    select: movementSelect,
+  })
+  return { data: data.map(serialize), total, excedido: false }
 }
 
 export async function consultarMovimiento(id: string) {

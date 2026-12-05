@@ -145,9 +145,12 @@ model MovimientoInventario {
   operacion          OperacionInventarioOrden?   @relation(fields: [operacionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([repuestoId, fechaCreacion(sort: Desc)])
+  @@index([repuestoId, fechaCreacion(sort: Asc), id(sort: Asc)], map: "MovimientoInventario_kardex_producto_fecha_id_idx")
+  @@index([fechaCreacion(sort: Desc), id(sort: Desc)], map: "MovimientoInventario_historial_fecha_id_idx")
   @@index([tipoMovimiento, fechaCreacion(sort: Desc)])
   @@index([motivo, fechaCreacion(sort: Desc)])
   @@index([usuarioId, fechaCreacion(sort: Desc)])
+  @@index([repuestoOrdenId, fechaCreacion(sort: Desc)], map: "MovimientoInventario_repuestoOrden_fecha_idx")
 }
 
 model Service {
