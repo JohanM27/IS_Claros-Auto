@@ -216,7 +216,7 @@ describe.skipIf(!integrationEnabled)('integración de inventario con PostgreSQL 
     expect(orderTotals.totalConfirmadoRepuestos).toBe('1080.00')
     expect(orderTotals.totalManoObra).toBe('350.00')
     expect(orderTotals.totalFinal).toBe('1430.00')
-    expect(orderTotals.repuestos.find((line) => line.id === oilLine.repuesto.id)?.cantidadNetaUtilizada).toBe('4.0')
+    expect(orderTotals.repuestos.find((line) => line.id === oilLine.repuesto.id)?.cantidadNetaUtilizada).toBe('4')
     expect(oilKardex.resumen.saldoFinal).toBe('46')
     expect(oilKardex.resumen.historialVerificable).toBe(true)
     expect(oilKardex.movimientos.map((movement) => movement.motivo).sort()).toEqual(

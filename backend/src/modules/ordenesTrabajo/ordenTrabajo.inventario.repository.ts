@@ -52,6 +52,29 @@ async function getPriorOperation(
   })
 }
 
+async function getCommittedDuplicate(input: {
+  orderId: string
+  type: TipoOperacionInventarioOrden
+  key: string
+  requestHash: string
+}) {
+  const prior = await prisma.operacionInventarioOrden.findUnique({
+    where: { idempotencyKey: input.key },
+  })
+  if (!prior) return null
+  if (
+    prior.ordenTrabajoId !== input.orderId ||
+    prior.tipo !== input.type ||
+    prior.requestHash !== input.requestHash
+  )
+    conflict('IDEMPOTENCY_KEY_REUSED', 'La clave ya se usó con una operación diferente.')
+  const movimientos = await prisma.movimientoInventario.findMany({
+    where: { operacionId: prior.id },
+    select: { id: true, repuestoOrdenId: true, tipoMovimiento: true, cantidad: true },
+  })
+  return { duplicate: true, movimientos }
+}
+
 async function createOperation(
   tx: Prisma.TransactionClient,
   input: {
@@ -133,8 +156,16 @@ async function withOperation<T>(
       return { duplicate: false, ...result }
     })
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034')
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+      const duplicate = await getCommittedDuplicate({
+        orderId: input.orderId,
+        type: input.type,
+        key: input.key,
+        requestHash: input.requestHash,
+      })
+      if (duplicate) return duplicate as T
       conflict('INVENTORY_CHANGED_CONCURRENTLY', 'Las existencias cambiaron. Actualiza e inténtalo de nuevo.')
+    }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
       conflict('IDEMPOTENCY_KEY_REUSED', 'La clave ya se usó con una operación diferente.')
     throw error
