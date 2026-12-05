@@ -22,7 +22,7 @@ El panel y el catálogo actualizan sus consultas al volver a recibir foco. Las l
 
 ## Movimientos
 
-La página `/admin/inventario/movimientos` permite registrar entradas, salidas, inventario inicial y ajustes, consultar detalle, buscar y filtrar por producto, tipo, motivo y fechas, con paginación de 10 movimientos por página.
+La página `/admin/inventario/movimientos` permite registrar entradas, salidas, inventario inicial y ajustes, consultar detalle, buscar y filtrar por producto, tipo, motivo y fechas, con paginación de 10, 25, 50 o 100 movimientos por página.
 
 Motivos de entrada: `INVENTARIO_INICIAL`, `COMPRA`, `DEVOLUCION_CLIENTE`, `AJUSTE_POSITIVO` y `OTRO`. Motivos de salida: `PRODUCTO_DANADO`, `PERDIDA`, `DEVOLUCION_COMPRA`, `AJUSTE_NEGATIVO` y `OTRO`. Para `OTRO` y ajustes las observaciones son obligatorias. Una corrección puede referenciar el movimiento original; el original no se edita ni elimina.
 
@@ -36,6 +36,31 @@ La clave UUID de idempotencia y una huella SHA-256 de los datos normalizados imp
 
 Las órdenes de trabajo pueden consultar el catálogo paginado y asociar productos al estimado de materiales. Esa asociación conserva el precio histórico y vuelve a validar la cantidad acumulada contra el stock. La confirmación crea salidas `CONSUMO_ORDEN_TRABAJO`; las devoluciones de piezas reutilizables crean entradas `DEVOLUCION_ORDEN_TRABAJO`. Estos dos motivos no se admiten desde los formularios ni endpoints manuales: solo los generan las operaciones protegidas de la orden dentro de la transacción que actualiza existencias y estado de la línea. Consulta el flujo y sus permisos en [ordenes-trabajo.md](ordenes-trabajo.md).
 
+## Historial general y Kardex (commit 39)
+
+La vista de movimientos contiene las pestañas **Historial general** y **Kardex por producto**. Ambas leen los mismos registros `MovimientoInventario`; no existe una tabla Kardex separada. El historial se ordena por fecha descendente y UUID descendente. Sus filtros se aplican desde PostgreSQL: nombre/SKU/código/número de parte, referencia y número de orden; tipo, motivo, fecha, categoría, marca y responsable. La paginación de servidor ofrece 10, 25, 50 y 100 filas. Los rangos rápidos usan la zona horaria `America/Tegucigalpa`.
+
+El Kardex busca por nombre, SKU, código de barras o número de parte. El administrador puede consultar productos activos e inactivos; recepción solo ve productos activos. Muestra stock actual, mínimo vigente y disponibilidad, saldo inicial/final e indicadores del período, detalle ascendente y evolución agrupada por día en PostgreSQL. El saldo inicial proviene del último `stockPosterior` anterior al rango o del `stockAnterior` del primer movimiento del período; las entradas y salidas se suman usando cantidades `Decimal` de los movimientos. Si no hubo movimientos en el rango, el saldo previo se mantiene y el gráfico muestra el saldo constante cuando el historial lo permite. Sin historial no se presenta un saldo final inventado. Si el historial no inicia con inventario inicial en cero, el sistema marca que no puede verificar el histórico completo y no inventa valores. El gráfico usa el stock mínimo vigente; no hay historial de cambios de ese mínimo.
+
+La verificación de integridad es de solo lectura y exclusiva para administradores. Revisa los cambios de saldo, negativos, continuidad, coincidencia del último saldo con el stock actual, relaciones de órdenes, devoluciones excesivas y repeticiones por operación. Los movimientos con la misma fecha y hora se identifican como ambiguos porque el modelo no guarda una secuencia monotónica; el UUID permite mostrar un orden determinista, pero no demuestra el orden real de eventos concurrentes. Un historial sin inventario inicial tampoco se declara completamente verificable.
+
+La exportación genera un libro `.xlsx` válido para el historial filtrado o el Kardex, hasta 5,000 movimientos por archivo. Incluye datos del reporte, usuario, período y encabezados. Las celdas se generan como texto para que valores ingresados por usuarios no se interpreten como fórmulas. Los costos históricos solo se exponen a administración; costos desconocidos siguen siendo “No registrado” y los estimados se identifican como tales. El Kardex no es una valoración contable.
+
+Rutas nuevas bajo `/api/admin/inventario`:
+
+| Método | Ruta | Acceso | Función |
+| ------ | ---- | ------ | ------- |
+| GET | `/movimientos` | Administrador y recepcionista | Historial filtrado y paginado; oculta costos a recepción |
+| GET | `/movimientos/:id` | Administrador y recepcionista | Detalle operativo; costos solo para administración |
+| GET | `/movimientos/exportar` | Administrador | Historial XLSX filtrado |
+| GET | `/kardex/buscar?q=...` | Administrador y recepcionista | Búsqueda de productos; activos e inactivos para administración y solo activos para recepción |
+| GET | `/kardex/:repuestoId` | Administrador y recepcionista | Saldos, indicadores y página de movimientos |
+| GET | `/kardex/:repuestoId/evolucion` | Administrador y recepcionista | Evolución diaria agrupada desde PostgreSQL |
+| GET | `/kardex/:repuestoId/exportar` | Administrador | Reporte XLSX del Kardex |
+| GET | `/integridad/:repuestoId` | Administrador | Comprobación de integridad de solo lectura |
+
+La recepcionista consulta el historial operativo y el Kardex de productos activos sin recibir costos. No puede exportar reportes ni ejecutar verificaciones administrativas. La creación de movimientos manuales sigue reservada al administrador.
+
 ## Endpoints
 
 Todos requieren autenticación Bearer bajo `/api/admin/inventario`; las rutas y la información financiera se autorizan en Express según el rol.
@@ -48,6 +73,12 @@ Todos requieren autenticación Bearer bajo `/api/admin/inventario`; las rutas y 
 | GET    | `/repuestos/:id/disponibilidad?cantidad=...` | Consulta sin reserva de existencias                                |
 | GET    | `/movimientos`                               | Búsqueda, filtros y paginación, fecha descendente                  |
 | GET    | `/movimientos/:id`                           | Detalle autorizado del movimiento                                  |
+| GET    | `/movimientos/exportar`                      | Historial XLSX filtrado para administración, máximo 5,000 filas    |
+| GET    | `/kardex/buscar?q=...`                        | Búsqueda de productos disponibles para el Kardex                    |
+| GET    | `/kardex/:repuestoId`                         | Saldos del período, indicadores y movimientos paginados              |
+| GET    | `/kardex/:repuestoId/evolucion`               | Evolución de existencias agrupada por día                            |
+| GET    | `/kardex/:repuestoId/exportar`                | Reporte XLSX del Kardex para administración                         |
+| GET    | `/integridad/:repuestoId`                     | Comprobación de inventario de solo lectura                          |
 | POST   | `/movimientos/entrada`                       | Entrada, compra, devolución, inventario inicial o ajuste positivo  |
 | POST   | `/movimientos/salida`                        | Salida manual o ajuste negativo                                    |
 
@@ -60,7 +91,10 @@ El cliente envía repuesto, motivo, cantidad, observaciones/referencia y clave d
 | Consultar productos, estado, alertas y precio venta | Sí            | Sí (activos)  | No       |
 | Consultar costos y valoración total                 | Sí            | No            | No       |
 | Configurar stock mínimo                             | Sí            | No            | No       |
-| Registrar/consultar movimientos y ver sus costos    | Sí            | No            | No       |
+| Registrar movimientos manuales                      | Sí            | No            | No       |
+| Consultar historial operativo y Kardex              | Sí            | Sí (activos)  | No       |
+| Consultar costos históricos                         | Sí            | No            | No       |
+| Exportar reportes y verificar integridad            | Sí            | No            | No       |
 | Crear/editar/desactivar repuestos y ver sus costos  | Sí            | No            | No       |
 
 Los roles se verifican en Express en cada solicitud. Los mecánicos no tienen cuentas ni acceso al panel.
@@ -69,7 +103,7 @@ Los roles se verifican en Express en cada solicitud. Los mecánicos no tienen cu
 
 El commit 35 añade `MovimientoInventario`, enums controlados, relaciones restrictivas con repuesto y `StaffProfile`, relación opcional de corrección, índices históricos, restricción única de idempotencia e índice parcial que permite un único inventario inicial por producto. La migración `20261127100000_movimientos_inventario` habilita RLS y revoca privilegios a `anon` y `authenticated`.
 
-La migración `20261127100000_movimientos_inventario` ya se había aplicado a Supabase antes de este avance. El commit 38 prepara `20261205100000_descuento_repuestos_orden`; no se ha ejecutado en la base remota. Antes de desplegar el backend con este esquema, revisa el SQL y confirma el destino de `backend/.env`, luego aplica las migraciones pendientes. No ejecutes `migrate reset`.
+Las migraciones anteriores añaden las relaciones entre movimientos y órdenes, operaciones idempotentes y devoluciones. El commit 39 no crea tabla Kardex ni modifica datos; prepara dos índices para historial reciente y lectura cronológica por producto en `20261205200000_kardex_movimientos_idx`. No ejecuté migraciones contra Supabase/producción durante este avance. Antes de desplegar el backend, revisa el SQL y aplica la migración en el entorno elegido con `npm --prefix backend run db:migrate:deploy`; no ejecutes `migrate reset`.
 
 ## Pruebas
 
@@ -77,6 +111,7 @@ Desde la raíz del proyecto:
 
 ```powershell
 npm test -- backend/src/modules/inventario frontend/src/pages/InventoryMovementsPage.test.tsx
+npm test -- backend/src/modules/inventario/inventario.kardex.api.test.ts backend/src/modules/inventario/xlsx.test.ts
 npm test -- backend/src/modules/inventario/existencias.test.ts frontend/src/pages/InventoryPage.test.tsx frontend/src/pages/InventoryPartsPage.test.tsx
 npm run lint
 npm --prefix backend run db:validate

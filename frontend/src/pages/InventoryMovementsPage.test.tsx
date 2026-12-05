@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   detail: vi.fn(),
   parts: vi.fn(),
+  categories: vi.fn(),
   entry: vi.fn(),
   exit: vi.fn(),
 }))
@@ -28,6 +29,7 @@ vi.mock('../services/api', () => ({
   getInventoryMovement: mocks.detail,
   getInventoryMovements: mocks.list,
   getInventoryParts: mocks.parts,
+  getInventoryCategories: mocks.categories,
 }))
 
 const part = {
@@ -62,6 +64,7 @@ beforeEach(() => {
     data: [part],
     pagination: { page: 1, pageSize: 10, total: 1, totalPages: 1 },
   })
+  mocks.categories.mockResolvedValue({ data: [], pagination: { page: 1, pageSize: 100, total: 0, totalPages: 1 } })
   mocks.entry.mockResolvedValue({ id: 'movement-1' })
   mocks.exit.mockResolvedValue({ id: 'movement-2' })
 })
@@ -73,7 +76,7 @@ afterEach(() => {
 })
 
 describe('página de movimientos de inventario', () => {
-  it('muestra lista vacía y limita movimientos y costos a administración', async () => {
+  it('muestra el historial a recepción y reserva las acciones de escritura a administración', async () => {
     renderPage()
     expect(await screen.findByText('No hay movimientos para mostrar.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Registrar entrada' })).toBeTruthy()
@@ -81,9 +84,9 @@ describe('página de movimientos de inventario', () => {
     cleanup()
     mocks.employee = { role: 'RECEPCIONISTA', displayName: 'Recepción' }
     renderPage()
-    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(await screen.findByText('No hay movimientos para mostrar.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Registrar entrada' })).toBeNull()
-    expect(mocks.list).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2))
   })
 
   it('registra una entrada confirmada con clave idempotente y muestra vista previa de stock', async () => {

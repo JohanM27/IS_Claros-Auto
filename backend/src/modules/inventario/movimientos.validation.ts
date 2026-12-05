@@ -88,19 +88,43 @@ export const filtrosMovimientosSchema = z
       .enum([
         ...motivosEntrada.filter((reason) => reason !== 'OTRO'),
         ...motivosSalida.filter((reason) => reason !== 'OTRO'),
+        'CONSUMO_ORDEN_TRABAJO',
+        'DEVOLUCION_ORDEN_TRABAJO',
         'OTRO',
       ])
       .optional(),
     fechaDesde: z.iso.date().optional(),
     fechaHasta: z.iso.date().optional(),
+    categoriaId: z.uuid().optional(),
+    marca: z.string().trim().max(100).optional(),
+    usuarioId: z.uuid().optional(),
+    responsable: z.string().trim().max(150).optional(),
+    numeroOrden: z.string().trim().max(30).optional(),
+    referencia: z.string().trim().max(120).optional(),
     page: z.coerce.number().int().min(1).max(10000).default(1),
-    pageSize: z.coerce.number().int().min(1).max(50).default(10),
+    pageSize: z.coerce.number().int().refine((value) => [10, 25, 50, 100].includes(value)).default(10),
   })
   .strict()
   .refine(({ fechaDesde, fechaHasta }) => !fechaDesde || !fechaHasta || fechaDesde <= fechaHasta, {
     path: ['fechaHasta'],
     message: 'La fecha final debe ser igual o posterior a la inicial.',
   })
+
+export const kardexQuerySchema = z
+  .object({
+    fechaDesde: z.iso.date().optional(),
+    fechaHasta: z.iso.date().optional(),
+    page: z.coerce.number().int().min(1).max(10000).default(1),
+    pageSize: z.coerce.number().int().refine((value) => [10, 25, 50, 100].includes(value)).default(25),
+    orden: z.enum(['asc', 'desc']).default('asc'),
+  })
+  .strict()
+  .refine(({ fechaDesde, fechaHasta }) => !fechaDesde || !fechaHasta || fechaDesde <= fechaHasta, {
+    path: ['fechaHasta'],
+    message: 'La fecha final debe ser igual o posterior a la inicial.',
+  })
+
+export const kardexLookupSchema = z.object({ q: z.string().trim().min(1).max(180) }).strict()
 
 export type EntradaInventarioInput = z.infer<typeof entradaInventarioSchema>
 export type SalidaInventarioInput = z.infer<typeof salidaInventarioSchema>

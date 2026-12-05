@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   entradaInventarioSchema,
   filtrosMovimientosSchema,
+  kardexQuerySchema,
   salidaInventarioSchema,
 } from './movimientos.validation.js'
 import { crearHuellaMovimiento, permiteFracciones } from './movimientos.repository.js'
@@ -114,6 +115,14 @@ describe('validación de movimientos de inventario', () => {
         .success,
     ).toBe(false)
     expect(filtrosMovimientosSchema.safeParse({ pageSize: '60' }).success).toBe(false)
+    expect(filtrosMovimientosSchema.parse({ pageSize: '100' }).pageSize).toBe(100)
+    expect(filtrosMovimientosSchema.parse({ motivo: 'CONSUMO_ORDEN_TRABAJO' }).motivo).toBe('CONSUMO_ORDEN_TRABAJO')
+  })
+
+  it('valida rangos del Kardex y conserva el orden cronológico elegido', () => {
+    expect(kardexQuerySchema.parse({ fechaDesde: '2026-12-01', pageSize: '100', orden: 'desc' })).toMatchObject({ page: 1, pageSize: 100, orden: 'desc' })
+    expect(kardexQuerySchema.safeParse({ fechaDesde: '2026-12-02', fechaHasta: '2026-12-01' }).success).toBe(false)
+    expect(kardexQuerySchema.safeParse({ pageSize: '500' }).success).toBe(false)
   })
 
   it('construye una huella estable para reintentos idénticos y distinta para cambios', () => {

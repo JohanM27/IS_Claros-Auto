@@ -4,17 +4,21 @@ import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
 import { PageMetadata } from '../components/PageMetadata'
 import { InventoryAvailabilityBadge } from '../components/InventoryAvailabilityBadge'
+import { InventoryKardexPanel } from '../components/InventoryKardexPanel'
 import {
   createInventoryEntry,
   createInventoryExit,
   getInventoryMovement,
   getInventoryMovements,
   getInventoryParts,
+  exportInventoryMovements,
+  getInventoryCategories,
   type InventoryEntryInput,
   type InventoryMovement,
   type InventoryMovementInput,
   type InventoryMovementPage,
   type InventoryPart,
+  type InventoryCategory,
 } from '../services/api'
 
 const PAGE_SIZE = 10
@@ -33,7 +37,7 @@ const exitReasons = [
   ['AJUSTE_NEGATIVO', 'Ajuste negativo'],
   ['OTRO', 'Otro'],
 ] as const
-const allReasons = [...entryReasons, ...exitReasons].filter(
+const allReasons = [...entryReasons, ...exitReasons, ['CONSUMO_ORDEN_TRABAJO', 'Consumo de orden de trabajo'], ['DEVOLUCION_ORDEN_TRABAJO', 'Devolución de orden de trabajo']].filter(
   ([value], index, options) => options.findIndex(([candidate]) => candidate === value) === index,
 )
 const discreteUnits = ['UNIDAD', 'JUEGO', 'PAR', 'CAJA', 'BOTELLA']
@@ -63,7 +67,7 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'No se pudo completar la operación.'
 }
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat('es-HN', { dateStyle: 'short', timeStyle: 'short' }).format(
+  return new Intl.DateTimeFormat('es-HN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Tegucigalpa' }).format(
     new Date(value),
   )
 }
@@ -102,12 +106,21 @@ export function InventoryMovementsPage() {
   const { session, employee, employeeLoading, loading, signOut } = useAuth()
   const token = session?.access_token
   const isAdmin = employee?.role === 'ADMINISTRADOR'
+  const canRead = isAdmin || employee?.role === 'RECEPCIONISTA'
+  const [activeTab, setActiveTab] = useState<'historial' | 'kardex'>('historial')
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<Flow | ''>('')
   const [reasonFilter, setReasonFilter] = useState('')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('')
+  const [brandFilter, setBrandFilter] = useState('')
+  const [responsibleFilter, setResponsibleFilter] = useState('')
+  const [workOrderFilter, setWorkOrderFilter] = useState('')
+  const [referenceFilter, setReferenceFilter] = useState('')
+  const [pageSize, setPageSize] = useState(PAGE_SIZE)
+  const [categories, setCategories] = useState<InventoryCategory[]>([])
   const [pageNumber, setPageNumber] = useState(1)
   const [refresh, setRefresh] = useState(0)
   const [lookup, setLookup] = useState<{
@@ -142,13 +155,18 @@ export function InventoryMovementsPage() {
         : undefined,
       fechaDesde: dateFrom || undefined,
       fechaHasta: dateTo || undefined,
+      categoriaId: categoryFilter || undefined,
+      marca: brandFilter.trim() || undefined,
+      responsable: responsibleFilter.trim() || undefined,
+      numeroOrden: workOrderFilter.trim() || undefined,
+      referencia: referenceFilter.trim() || undefined,
       page: pageNumber,
-      pageSize: PAGE_SIZE,
+      pageSize,
     }),
-    [debouncedQuery, typeFilter, reasonFilter, dateFrom, dateTo, pageNumber],
+    [debouncedQuery, typeFilter, reasonFilter, dateFrom, dateTo, categoryFilter, brandFilter, responsibleFilter, workOrderFilter, referenceFilter, pageNumber, pageSize],
   )
   const requestKey =
-    token && !employeeLoading && isAdmin ? `${token}|${JSON.stringify(filters)}|${refresh}` : ''
+    token && !employeeLoading && canRead ? `${token}|${JSON.stringify(filters)}|${refresh}` : ''
 
   useEffect(() => {
     if (!token || !requestKey) return
@@ -312,7 +330,27 @@ export function InventoryMovementsPage() {
     setReasonFilter('')
     setDateFrom('')
     setDateTo('')
+    setCategoryFilter('')
+    setBrandFilter('')
+    setResponsibleFilter('')
+    setWorkOrderFilter('')
+    setReferenceFilter('')
+    setPageSize(PAGE_SIZE)
     setPageNumber(1)
+  }
+
+  useEffect(() => {
+    if (!token || !canRead) return
+    void getInventoryCategories(token, { estado: 'ACTIVAS', pageSize: 100 })
+      .then((result) => setCategories(result.data))
+      .catch(() => setCategories([]))
+  }, [token, canRead])
+
+  async function exportHistory() {
+    if (!token || !isAdmin) return
+    setNotice('')
+    try { await exportInventoryMovements(token, { ...filters, page: undefined, pageSize: undefined }); setNotice('El archivo Excel se descargó correctamente.') }
+    catch (error) { setNotice(getErrorMessage(error)) }
   }
 
   if (loading) return <main className="p-10 text-center">Verificando sesión…</main>
@@ -335,12 +373,18 @@ export function InventoryMovementsPage() {
         <AdminNavigation title="Movimientos" employee={employee} onSignOut={() => void signOut()} />
         {employeeLoading ? (
           <p role="status">Verificando permisos…</p>
-        ) : !isAdmin ? (
+        ) : !canRead ? (
           <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-4 text-red-900">
             Esta cuenta no tiene permiso para registrar o consultar movimientos.
           </p>
         ) : (
           <>
+            <div className="mb-5 flex gap-2 border-b" role="tablist" aria-label="Vistas de movimientos">
+              <button role="tab" aria-selected={activeTab === 'historial'} onClick={() => setActiveTab('historial')} className={`border-b-2 px-4 py-3 font-semibold ${activeTab === 'historial' ? 'border-blue-700 text-blue-800' : 'border-transparent text-slate-600'}`}>Historial general</button>
+              <button role="tab" aria-selected={activeTab === 'kardex'} onClick={() => setActiveTab('kardex')} className={`border-b-2 px-4 py-3 font-semibold ${activeTab === 'kardex' ? 'border-blue-700 text-blue-800' : 'border-transparent text-slate-600'}`}>Kardex por producto</button>
+            </div>
+            {activeTab === 'kardex' && token && <InventoryKardexPanel accessToken={token} isAdmin={isAdmin} onShowMovement={(id) => void showDetail(id)} />}
+            {activeTab === 'historial' && <>
             <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-lg text-slate-600">
@@ -353,7 +397,9 @@ export function InventoryMovementsPage() {
                   Volver al inventario
                 </Link>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                {isAdmin && <button onClick={() => void exportHistory()} className="rounded-md border border-blue-700 px-4 py-3 font-semibold text-blue-800">Exportar a Excel</button>}
+                {isAdmin && <>
                 <button
                   onClick={() => beginFlow('ENTRADA')}
                   className="rounded-md bg-green-700 px-4 py-3 font-semibold text-white"
@@ -366,6 +412,7 @@ export function InventoryMovementsPage() {
                 >
                   Registrar salida
                 </button>
+                </>}
               </div>
             </div>
             {(notice || current?.error) && (
@@ -376,7 +423,7 @@ export function InventoryMovementsPage() {
                 {current?.error || notice}
               </p>
             )}
-            {flow && (
+            {flow && isAdmin && (
               <form
                 onSubmit={(event) => void submitMovement(event)}
                 className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
@@ -665,6 +712,24 @@ export function InventoryMovementsPage() {
                   className="rounded-md border p-2"
                 />
               </label>
+              <label className="grid gap-1">
+                Categoría
+                <select value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPageNumber(1) }} className="rounded-md border p-2">
+                  <option value="">Todas</option>
+                  {categories.map((category) => <option key={category.id} value={category.id}>{category.nombre}</option>)}
+                </select>
+              </label>
+              <label className="grid gap-1">Marca<input value={brandFilter} onChange={(event) => { setBrandFilter(event.target.value); setPageNumber(1) }} className="rounded-md border p-2" placeholder="Filtrar marca" /></label>
+              <label className="grid gap-1">Usuario responsable<input value={responsibleFilter} onChange={(event) => { setResponsibleFilter(event.target.value); setPageNumber(1) }} className="rounded-md border p-2" placeholder="Buscar por nombre" /></label>
+              <label className="grid gap-1">Número de orden<input value={workOrderFilter} onChange={(event) => { setWorkOrderFilter(event.target.value); setPageNumber(1) }} className="rounded-md border p-2" placeholder="Ej. OT-00001" /></label>
+              <label className="grid gap-1">Referencia<input value={referenceFilter} onChange={(event) => { setReferenceFilter(event.target.value); setPageNumber(1) }} className="rounded-md border p-2" placeholder="Buscar referencia" /></label>
+              <div className="flex flex-wrap items-end gap-2">
+                <button onClick={() => { const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa' }).format(new Date()); setDateFrom(today); setDateTo(today); setPageNumber(1) }} className="rounded border px-3 py-2">Hoy</button>
+                <button onClick={() => { const end = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa' }).format(new Date()) + 'T12:00:00Z'); const start = new Date(end); start.setUTCDate(start.getUTCDate() - 6); setDateFrom(start.toISOString().slice(0, 10)); setDateTo(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa' }).format(new Date())); setPageNumber(1) }} className="rounded border px-3 py-2">7 días</button>
+                <button onClick={() => { const end = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa' }).format(new Date()) + 'T12:00:00Z'); const start = new Date(end); start.setUTCDate(start.getUTCDate() - 29); setDateFrom(start.toISOString().slice(0, 10)); setDateTo(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa' }).format(new Date())); setPageNumber(1) }} className="rounded border px-3 py-2">30 días</button>
+                <button onClick={() => { const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tegucigalpa' }).format(new Date()); setDateFrom(`${today.slice(0, 7)}-01`); setDateTo(today); setPageNumber(1) }} className="rounded border px-3 py-2">Mes actual</button>
+                <label className="grid gap-1">Por página<select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPageNumber(1) }} className="rounded-md border p-2"><option>10</option><option>25</option><option>50</option><option>100</option></select></label>
+              </div>
               <button
                 onClick={clearFilters}
                 className="self-end text-left font-semibold text-blue-700 underline"
@@ -682,11 +747,14 @@ export function InventoryMovementsPage() {
                       'Tipo',
                       'Motivo',
                       'Cantidad',
+                      'Unidad',
                       'Stock anterior',
                       'Stock posterior',
                       'Usuario',
                       'Referencia',
+                      'Orden relacionada',
                       'Consulta',
+                      ...(isAdmin ? ['Costo unitario histórico', 'Costo total histórico'] : []),
                     ].map((heading) => (
                       <th key={heading} className="px-3 py-3">
                         {heading}
@@ -716,10 +784,12 @@ export function InventoryMovementsPage() {
                       <td className="px-3 py-3">
                         {movement.cantidad} {movement.repuesto.unidadMedida}
                       </td>
+                      <td className="px-3 py-3">{movement.repuesto.unidadMedida}</td>
                       <td className="px-3 py-3">{movement.stockAnterior}</td>
                       <td className="px-3 py-3">{movement.stockPosterior}</td>
                       <td className="px-3 py-3">{movement.usuario.displayName || 'Empleado'}</td>
                       <td className="px-3 py-3">{movement.referencia || '—'}</td>
+                      <td className="px-3 py-3">{movement.repuestoOrden ? <Link className="text-blue-700 underline" to={`/admin/ordenes/${movement.repuestoOrden.ordenTrabajo.id}`}>{movement.repuestoOrden.ordenTrabajo.numeroOrden}</Link> : '—'}</td>
                       <td className="px-3 py-3">
                         <button
                           onClick={() => void showDetail(movement.id)}
@@ -728,6 +798,10 @@ export function InventoryMovementsPage() {
                           Ver detalle
                         </button>
                       </td>
+                      {isAdmin && <>
+                        <td className="px-3 py-3">{movement.costoUnitario === null ? 'No registrado' : `${formatMoney(movement.costoUnitario)}${movement.costoEstimado ? ' (estimado)' : ''}`}</td>
+                        <td className="px-3 py-3">{movement.costoTotal === null ? 'No registrado' : `${formatMoney(movement.costoTotal)}${movement.costoEstimado ? ' (estimado)' : ''}`}</td>
+                      </>}
                     </tr>
                   ))}
                 </tbody>
@@ -807,18 +881,12 @@ export function InventoryMovementsPage() {
                     <dd>
                       {selectedMovement.stockAnterior} → {selectedMovement.stockPosterior}
                     </dd>
-                    <dt>Costo unitario</dt>
-                    <dd>
-                      {selectedMovement.costoUnitario === null
-                        ? 'No disponible'
-                        : `${formatMoney(selectedMovement.costoUnitario)}${selectedMovement.costoEstimado ? ' (estimado)' : ''}`}
-                    </dd>
-                    <dt>Costo total</dt>
-                    <dd>
-                      {selectedMovement.costoTotal === null
-                        ? 'No disponible'
-                        : `${formatMoney(selectedMovement.costoTotal)}${selectedMovement.costoEstimado ? ' (estimado)' : ''}`}
-                    </dd>
+                    {isAdmin && <>
+                      <dt>Costo unitario histórico</dt>
+                      <dd>{selectedMovement.costoUnitario === null ? 'No registrado' : `${formatMoney(selectedMovement.costoUnitario)}${selectedMovement.costoEstimado ? ' (estimado)' : ''}`}</dd>
+                      <dt>Costo total histórico</dt>
+                      <dd>{selectedMovement.costoTotal === null ? 'No registrado' : `${formatMoney(selectedMovement.costoTotal)}${selectedMovement.costoEstimado ? ' (estimado)' : ''}`}</dd>
+                    </>}
                     <dt>Referencia</dt>
                     <dd>{selectedMovement.referencia || '—'}</dd>
                     <dt>Observaciones</dt>
@@ -834,10 +902,13 @@ export function InventoryMovementsPage() {
                         ? selectedMovement.movimientoOrigen.id
                         : '—'}
                     </dd>
+                    <dt>Orden de trabajo</dt>
+                    <dd>{selectedMovement.repuestoOrden ? <Link className="text-blue-700 underline" to={`/admin/ordenes/${selectedMovement.repuestoOrden.ordenTrabajo.id}`}>{selectedMovement.repuestoOrden.ordenTrabajo.numeroOrden}</Link> : '—'}</dd>
                   </dl>
                 )}
               </section>
             )}
+            </>}
           </>
         )}
       </div>

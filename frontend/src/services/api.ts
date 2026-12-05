@@ -215,6 +215,8 @@ export type InventoryMovementReason =
   | 'PERDIDA'
   | 'DEVOLUCION_COMPRA'
   | 'AJUSTE_NEGATIVO'
+  | 'CONSUMO_ORDEN_TRABAJO'
+  | 'DEVOLUCION_ORDEN_TRABAJO'
   | 'OTRO'
 export type InventoryMovement = {
   id: string
@@ -240,6 +242,7 @@ export type InventoryMovement = {
     motivo: InventoryMovementReason
     fechaCreacion: string
   } | null
+  repuestoOrden?: { id: string; ordenTrabajo: { id: string; numeroOrden: string } } | null
 }
 export type InventoryMovementFilters = {
   q?: string
@@ -247,12 +250,49 @@ export type InventoryMovementFilters = {
   motivo?: InventoryMovementReason
   fechaDesde?: string
   fechaHasta?: string
+  categoriaId?: string
+  marca?: string
+  usuarioId?: string
+  responsable?: string
+  numeroOrden?: string
+  referencia?: string
   page?: number
   pageSize?: number
 }
 export type InventoryMovementPage = {
   data: InventoryMovement[]
   pagination: { page: number; pageSize: number; total: number; totalPages: number }
+}
+export type InventoryKardex = {
+  producto: InventoryPart & { codigoBarras?: string | null; numeroParte?: string | null }
+  resumen: {
+    saldoInicial: string | null
+    entradas: string
+    salidas: string
+    saldoFinal: string | null
+    stockActual: string
+    cantidadMovimientos: number
+    ultimaEntrada: string | null
+    ultimaSalida: string | null
+    historialVerificable: boolean
+    sinMovimientosEnPeriodo: boolean
+    stockUltimoMovimiento: string | null
+  }
+  movimientos: InventoryMovement[]
+  paginacion: { page: number; pageSize: number; total: number; totalPages: number }
+}
+export type InventoryEvolution = {
+  puntos: Array<{ fecha: string; entradas: string; salidas: string; stock: string; movimientos: number }>
+  stockMinimo: string
+  unidadMedida: string
+  historialCompletoDesdeInventarioInicial: boolean
+}
+export type InventoryIntegrity = {
+  producto: { id: string; sku: string; nombre: string; stockActual: string; unidadMedida: string }
+  estado: 'SIN_INCONSISTENCIAS' | 'INCONSISTENCIAS' | 'INFORMACION_INSUFICIENTE'
+  totalMovimientos: number
+  verificacionCompleta: boolean
+  issues: Array<{ code: string; message: string; movimientoId?: string }>
 }
 export type InventoryMovementInput = {
   repuestoId: string
@@ -393,6 +433,58 @@ export function getInventoryMovement(accessToken: string, id: string) {
     `/admin/inventario/movimientos/${encodeURIComponent(id)}`,
     accessToken,
   )
+}
+
+export function searchInventoryKardexParts(accessToken: string, q: string) {
+  const query = new URLSearchParams({ q })
+  return authenticatedRequest<InventoryPart[]>(`/admin/inventario/kardex/buscar?${query}`, accessToken)
+}
+
+export function getInventoryKardex(
+  accessToken: string,
+  repuestoId: string,
+  filters: { fechaDesde?: string; fechaHasta?: string; page?: number; pageSize?: number; orden?: 'asc' | 'desc' } = {},
+) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== '') query.set(key, String(value))
+  return authenticatedRequest<InventoryKardex>(`/admin/inventario/kardex/${encodeURIComponent(repuestoId)}?${query}`, accessToken)
+}
+
+export function getInventoryEvolution(accessToken: string, repuestoId: string, filters: { fechaDesde?: string; fechaHasta?: string } = {}) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value)
+  return authenticatedRequest<InventoryEvolution>(`/admin/inventario/kardex/${encodeURIComponent(repuestoId)}/evolucion?${query}`, accessToken)
+}
+
+export function getInventoryIntegrity(accessToken: string, repuestoId: string) {
+  return authenticatedRequest<InventoryIntegrity>(`/admin/inventario/integridad/${encodeURIComponent(repuestoId)}`, accessToken)
+}
+
+async function downloadInventoryExcel(accessToken: string, path: string, filename: string) {
+  const response = await fetch(`${apiBaseUrl}${path}`, { headers: { Authorization: `Bearer ${accessToken}` } })
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { error?: { message?: string } } | null
+    throw new ApiError(payload?.error?.message ?? 'No se pudo exportar el reporte.', response.status)
+  }
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
+export function exportInventoryMovements(accessToken: string, filters: InventoryMovementFilters) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== '') query.set(key, String(value))
+  return downloadInventoryExcel(accessToken, `/admin/inventario/movimientos/exportar?${query}`, 'claros-auto-historial-inventario.xlsx')
+}
+
+export function exportInventoryKardex(accessToken: string, repuestoId: string, filters: { fechaDesde?: string; fechaHasta?: string; orden?: 'asc' | 'desc' } = {}) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value)
+  return downloadInventoryExcel(accessToken, `/admin/inventario/kardex/${encodeURIComponent(repuestoId)}/exportar?${query}`, `kardex-${repuestoId}.xlsx`)
 }
 
 export function createInventoryEntry(accessToken: string, input: InventoryEntryInput) {

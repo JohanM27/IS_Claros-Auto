@@ -544,13 +544,11 @@ describe('API de movimientos de inventario', () => {
     )
   })
 
-  it('rechaza consulta a recepcionista y usuarios sin sesión', async () => {
+  it('permite lectura operativa a recepción y rechaza usuarios sin sesión', async () => {
     const receptionist = movementsAppFor('RECEPCIONISTA')
     const anonymous = movementsAppFor(null)
-    expect((await request(receptionist.app).get('/api/admin/inventario/movimientos')).status).toBe(
-      403,
-    )
-    expect(receptionist.functions.listMovements).not.toHaveBeenCalled()
+    expect((await request(receptionist.app).get('/api/admin/inventario/movimientos')).status).toBe(200)
+    expect(receptionist.functions.listMovements).toHaveBeenCalledOnce()
     expect((await request(anonymous.app).get('/api/admin/inventario/movimientos')).status).toBe(401)
   })
 
