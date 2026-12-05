@@ -15,6 +15,7 @@ import { crearRutasOrdenesTrabajo } from './modules/ordenesTrabajo/ordenTrabajo.
 import { crearRutasRegistrosOrdenTrabajo } from './modules/ordenesTrabajo/ordenTrabajo.registros.routes.js'
 import { crearRutasInventario } from './modules/inventario/inventario.routes.js'
 import { crearRutasRepuestosOrdenTrabajo } from './modules/ordenesTrabajo/ordenTrabajo.repuestos.routes.js'
+import type { CorsOptions } from 'cors'
 
 export type ApiDependencies = {
   listarServicios?: Parameters<typeof crearRutasServicios>[0]
@@ -28,13 +29,19 @@ export type ApiDependencies = {
   inventario?: Parameters<typeof crearRutasInventario>[1]
 }
 
-export function createApp(dependencies: ApiDependencies = {}) {
+export type AppOptions = {
+  allowedOrigins?: ReadonlySet<string>
+}
+
+export function createApp(dependencies: ApiDependencies = {}, options: AppOptions = {}) {
   const app = express()
+  const allowedOrigins = options.allowedOrigins ?? apiConfig.allowedOrigins
 
   app.use(
     cors({
+      credentials: false,
       origin(origin, callback) {
-        if (!origin || apiConfig.allowedOrigins.has(origin)) {
+        if (!origin || allowedOrigins.has(origin)) {
           callback(null, true)
           return
         }
@@ -47,9 +54,9 @@ export function createApp(dependencies: ApiDependencies = {}) {
         )
       },
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
+      allowedHeaders: ['Accept', 'Authorization', 'Content-Type', 'X-Requested-With'],
       maxAge: 600,
-    }),
+    } satisfies CorsOptions),
   )
   app.use(express.json({ limit: '16kb' }))
   app.use('/api', healthRouter)
