@@ -36,6 +36,9 @@ const workOrderPartStateLabels: Record<WorkOrderPartLine['estadoInventario'], st
   DEVUELTO: 'Devuelto',
   RETIRADO: 'Retirado',
 }
+const fractionalUnits = new Set(['LITRO', 'GALON', 'MILILITRO', 'METRO', 'KILOGRAMO', 'GRAMO'])
+const quantityStep = (unit: string) => (fractionalUnits.has(unit) ? '0.001' : '1')
+const quantityMinimum = (unit: string) => quantityStep(unit)
 function describeRequestError(cause: unknown, fallback: string) {
   if (!(cause instanceof ApiError)) return cause instanceof Error ? cause.message : fallback
   const details = cause.details
@@ -601,14 +604,8 @@ export function WorkOrderPartsSection({
                 <input
                   type="number"
                   required
-                  min="0.001"
-                  step={
-                    ['LITRO', 'GALON', 'MILILITRO', 'METRO', 'KILOGRAMO', 'GRAMO'].includes(
-                      selected.unidadMedida,
-                    )
-                      ? '0.001'
-                      : '1'
-                  }
+                  min={quantityMinimum(selected.unidadMedida)}
+                  step={quantityStep(selected.unidadMedida)}
                   value={quantity}
                   onChange={(event) => setQuantity(event.target.value)}
                   className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 font-normal"
@@ -647,14 +644,8 @@ export function WorkOrderPartsSection({
               <input
                 type="number"
                 required
-                min="0.001"
-                step={
-                  ['LITRO', 'GALON', 'MILILITRO', 'METRO', 'KILOGRAMO', 'GRAMO'].includes(
-                    editing.unidadMedidaHistorica,
-                  )
-                    ? '0.001'
-                    : '1'
-                }
+                min={quantityMinimum(editing.unidadMedidaHistorica)}
+                step={quantityStep(editing.unidadMedidaHistorica)}
                 value={editQuantity}
                 onChange={(event) => setEditQuantity(event.target.value)}
                 className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 font-normal"
@@ -691,7 +682,7 @@ export function WorkOrderPartsSection({
         <form onSubmit={(event) => void submitReturn(event)} className="mt-4 grid gap-3 rounded-md border border-blue-200 bg-blue-50 p-4 sm:grid-cols-2">
           <h4 className="font-bold sm:col-span-2">Devolver {returning.nombreHistorico}</h4>
           <p className="text-sm text-slate-700 sm:col-span-2">Descontado: {returning.cantidadDescontada} · Devuelto: {returning.cantidadDevuelta} · Máximo por devolver: {(Number(returning.cantidadDescontada) - Number(returning.cantidadDevuelta)).toFixed(3)} {returning.unidadMedidaHistorica.toLowerCase()}</p>
-          <label className="text-sm font-semibold">Cantidad a devolver<input type="number" required min="0.001" max={Number(returning.cantidadDescontada) - Number(returning.cantidadDevuelta)} step={['LITRO','GALON','MILILITRO','METRO','KILOGRAMO','GRAMO'].includes(returning.unidadMedidaHistorica) ? '0.001' : '1'} value={returnQuantity} onChange={(event) => setReturnQuantity(event.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 font-normal" /></label>
+          <label className="text-sm font-semibold">Cantidad a devolver<input type="number" required min={quantityMinimum(returning.unidadMedidaHistorica)} max={Number(returning.cantidadDescontada) - Number(returning.cantidadDevuelta)} step={quantityStep(returning.unidadMedidaHistorica)} value={returnQuantity} onChange={(event) => setReturnQuantity(event.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 font-normal" /></label>
           <label className="text-sm font-semibold">Motivo de devolución<input required maxLength={500} value={returnReason} onChange={(event) => setReturnReason(event.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 font-normal" /></label>
           <label className="text-sm font-semibold sm:col-span-2">Observaciones (opcional)<input maxLength={1000} value={returnNote} onChange={(event) => setReturnNote(event.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 font-normal" /></label>
           <div className="flex gap-3 sm:col-span-2"><button disabled={saving} className="rounded-md bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-60">{saving ? 'Procesando…' : 'Confirmar devolución'}</button><button type="button" disabled={saving} onClick={() => setReturning(null)} className="text-slate-700 underline">Cancelar</button></div>
