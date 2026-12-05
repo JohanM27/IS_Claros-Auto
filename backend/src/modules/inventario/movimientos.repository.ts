@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { Prisma } from '../../generated/prisma/client.js'
+import { Prisma, type MotivoMovimientoInventario } from '../../generated/prisma/client.js'
 import { prisma } from '../../config/database.js'
 import { HttpError } from '../../utils/httpError.js'
 import type {
@@ -9,7 +9,17 @@ import type {
 } from './movimientos.validation.js'
 import { permiteFracciones } from './existencias.js'
 
-type MovementInput = EntradaInventarioInput | SalidaInventarioInput
+type OrderMovementInput = {
+  repuestoId: string
+  cantidad: string
+  motivo: 'CONSUMO_ORDEN_TRABAJO' | 'DEVOLUCION_ORDEN_TRABAJO'
+  referencia: string
+  observaciones: string | null
+  costoUnitario?: string | null
+  movimientoOrigenId?: string | null
+  claveIdempotencia: string
+}
+type MovementInput = EntradaInventarioInput | SalidaInventarioInput | OrderMovementInput
 type MovementType = 'ENTRADA' | 'SALIDA'
 const MAX_STOCK = new Prisma.Decimal('999999999.999')
 const MAX_MOVEMENT_COST = new Prisma.Decimal('999999999999.99')
@@ -103,13 +113,17 @@ export async function registrarMovimiento(
   tipoMovimiento: MovementType,
   input: MovementInput,
   usuarioId: string,
+  transaction?: Prisma.TransactionClient,
+  context?: { repuestoOrdenId: string; operacionId: string },
 ) {
   const fingerprint = crearHuellaMovimiento(tipoMovimiento, input)
-  const prior = await readIdempotentResult(input.claveIdempotencia, fingerprint)
-  if (prior) return prior
+  if (!transaction) {
+    const prior = await readIdempotentResult(input.claveIdempotencia, fingerprint)
+    if (prior) return prior
+  }
 
   try {
-    return await prisma.$transaction(async (transaction) => {
+    const operation = async (transaction: Prisma.TransactionClient) => {
       const locked = await transaction.$queryRaw<Array<{ id: string }>>`
         SELECT "id" FROM "Repuesto" WHERE "id" = ${input.repuestoId} FOR UPDATE
       `
@@ -160,7 +174,7 @@ export async function registrarMovimiento(
       if (input.movimientoOrigenId) {
         const origin = await transaction.movimientoInventario.findUnique({
           where: { id: input.movimientoOrigenId },
-          select: { id: true, repuestoId: true },
+          select: { id: true, repuestoId: true, repuestoOrdenId: true, motivo: true },
         })
         if (!origin)
           throw new HttpError(
@@ -172,6 +186,16 @@ export async function registrarMovimiento(
           conflict(
             'ORIGIN_PRODUCT_MISMATCH',
             'El movimiento de corrección debe pertenecer al mismo repuesto.',
+          )
+        }
+        if (
+          input.motivo === 'DEVOLUCION_ORDEN_TRABAJO' &&
+          (origin.motivo !== 'CONSUMO_ORDEN_TRABAJO' ||
+            origin.repuestoOrdenId !== context?.repuestoOrdenId)
+        ) {
+          conflict(
+            'INVALID_WORK_ORDER_RETURN_ORIGIN',
+            'La devolución debe referenciar el consumo original de este repuesto en la orden.',
           )
         }
       }
@@ -213,7 +237,7 @@ export async function registrarMovimiento(
         data: {
           repuestoId: input.repuestoId,
           tipoMovimiento,
-          motivo: input.motivo,
+          motivo: input.motivo as MotivoMovimientoInventario,
           cantidad: quantity,
           stockAnterior: previousStock,
           stockPosterior: resultingStock,
@@ -224,14 +248,18 @@ export async function registrarMovimiento(
           observaciones: input.observaciones ?? null,
           usuarioId,
           movimientoOrigenId: input.movimientoOrigenId ?? null,
+          repuestoOrdenId: context?.repuestoOrdenId ?? null,
+          operacionId: context?.operacionId ?? null,
           claveIdempotencia: input.claveIdempotencia,
           huellaSolicitud: fingerprint,
         },
         select: movementSelect,
       })
       return serialize(movement)
-    })
+    }
+    return transaction ? await operation(transaction) : await prisma.$transaction(operation)
   } catch (error) {
+    if (transaction) throw error
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       const retried = await readIdempotentResult(input.claveIdempotencia, fingerprint)
       if (retried) return retried

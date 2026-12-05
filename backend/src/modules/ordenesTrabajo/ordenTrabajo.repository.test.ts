@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Prisma } from '../../generated/prisma/client.js'
-import { crearWhereOrdenesTrabajo, cambiarEstadoOrdenTrabajo } from './ordenTrabajo.repository.js'
+import {
+  crearWhereOrdenesTrabajo,
+  cambiarEstadoOrdenTrabajo,
+  tieneRepuestosProcesadosInconsistentes,
+} from './ordenTrabajo.repository.js'
 
 describe('filtros de órdenes de trabajo', () => {
   it('busca por número de orden, cliente o placa', () => {
@@ -52,6 +56,7 @@ describe('actualización transaccional de estado', () => {
     let persistedState = options.initialState ?? 'ABIERTA'
     let persistedHistory: unknown[] = []
     const transaction = {
+      $queryRaw: vi.fn(async () => []),
       workOrder: {
         findUnique: vi.fn(async () => ({ estado: persistedState })),
         updateMany: vi.fn(async ({ data }: { data: { estado: string } }) => {
@@ -68,7 +73,14 @@ describe('actualización transaccional de estado', () => {
           return data
         }),
       },
-      ordenTrabajoRepuesto: { count: vi.fn(async () => options.pendingParts ?? 0) },
+      ordenTrabajoRepuesto: {
+        count: vi.fn(async () => options.pendingParts ?? 0),
+        findMany: vi.fn(async () =>
+          options.pendingParts
+            ? [{ estadoInventario: 'PENDIENTE', movimientosInventario: [] }]
+            : [],
+        ),
+      },
     } as unknown as Prisma.TransactionClient
 
     const transactionRunner = async <T>(
@@ -99,6 +111,7 @@ describe('actualización transaccional de estado', () => {
     estadoNuevo: 'EN_DIAGNOSTICO' as const,
     observaciones: 'Revisión inicial',
     usuarioId: 'staff-1',
+    usuarioRol: 'ADMINISTRADOR' as const,
   }
 
   it('cambia el estado y registra el actor autenticado dentro de una transacción', async () => {
@@ -150,5 +163,57 @@ describe('actualización transaccional de estado', () => {
     })
     expect(harness.readState()).toBe('EN_PROCESO')
     expect(harness.readHistory()).toEqual([])
+  })
+})
+
+describe('integridad de repuestos antes de finalizar', () => {
+  const movement = (motivo: 'CONSUMO_ORDEN_TRABAJO' | 'DEVOLUCION_ORDEN_TRABAJO', cantidad: string) => ({
+    motivo,
+    cantidad: new Prisma.Decimal(cantidad),
+  })
+
+  it('acepta cantidades consumidas y devueltas que cuadran con el estado', () => {
+    expect(
+      tieneRepuestosProcesadosInconsistentes([
+        {
+          estadoInventario: 'DESCONTADO',
+          cantidad: new Prisma.Decimal('4'),
+          movimientosInventario: [movement('CONSUMO_ORDEN_TRABAJO', '4')],
+        },
+        {
+          estadoInventario: 'DEVUELTO_PARCIALMENTE',
+          cantidad: new Prisma.Decimal('5'),
+          movimientosInventario: [
+            movement('CONSUMO_ORDEN_TRABAJO', '5'),
+            movement('DEVOLUCION_ORDEN_TRABAJO', '2'),
+          ],
+        },
+        {
+          estadoInventario: 'DEVUELTO',
+          cantidad: new Prisma.Decimal('2'),
+          movimientosInventario: [
+            movement('CONSUMO_ORDEN_TRABAJO', '2'),
+            movement('DEVOLUCION_ORDEN_TRABAJO', '2'),
+          ],
+        },
+      ]),
+    ).toBe(false)
+  })
+
+  it('rechaza pendientes y estados cuyo total de movimientos no corresponde', () => {
+    expect(
+      tieneRepuestosProcesadosInconsistentes([
+        { estadoInventario: 'PENDIENTE', cantidad: new Prisma.Decimal('1'), movimientosInventario: [] },
+      ]),
+    ).toBe(true)
+    expect(
+      tieneRepuestosProcesadosInconsistentes([
+        {
+          estadoInventario: 'DESCONTADO',
+          cantidad: new Prisma.Decimal('4'),
+          movimientosInventario: [movement('CONSUMO_ORDEN_TRABAJO', '3')],
+        },
+      ]),
+    ).toBe(true)
   })
 })

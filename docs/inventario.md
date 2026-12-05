@@ -34,7 +34,7 @@ El costo unitario de una entrada es opcional: `null` significa desconocido y `0.
 
 La clave UUID de idempotencia y una huella SHA-256 de los datos normalizados impiden duplicar el movimiento y cambiar existencias dos veces ante reintentos. Reutilizar la clave con datos distintos produce `409 IDEMPOTENCY_KEY_REUSED`. El frontend conserva la misma clave al reintentar el mismo formulario y crea otra al modificar datos.
 
-Las órdenes de trabajo pueden consultar el catálogo paginado y asociar productos al estimado de materiales. Esa asociación conserva el precio histórico y vuelve a validar la cantidad acumulada contra el stock; todavía no reserva ni modifica existencias y no crea movimientos. El descuento automático se implementará en un avance posterior.
+Las órdenes de trabajo pueden consultar el catálogo paginado y asociar productos al estimado de materiales. Esa asociación conserva el precio histórico y vuelve a validar la cantidad acumulada contra el stock. La confirmación crea salidas `CONSUMO_ORDEN_TRABAJO`; las devoluciones de piezas reutilizables crean entradas `DEVOLUCION_ORDEN_TRABAJO`. Estos dos motivos no se admiten desde los formularios ni endpoints manuales: solo los generan las operaciones protegidas de la orden dentro de la transacción que actualiza existencias y estado de la línea. Consulta el flujo y sus permisos en [ordenes-trabajo.md](ordenes-trabajo.md).
 
 ## Endpoints
 
@@ -69,7 +69,7 @@ Los roles se verifican en Express en cada solicitud. Los mecánicos no tienen cu
 
 El commit 35 añade `MovimientoInventario`, enums controlados, relaciones restrictivas con repuesto y `StaffProfile`, relación opcional de corrección, índices históricos, restricción única de idempotencia e índice parcial que permite un único inventario inicial por producto. La migración `20261127100000_movimientos_inventario` habilita RLS y revoca privilegios a `anon` y `authenticated`.
 
-La migración `20261127100000_movimientos_inventario` se aplicó a la base Supabase configurada antes de este avance y `prisma migrate status` reportó que el esquema está actualizado. El commit 36 no modifica el esquema, por lo que no requiere otra migración. Las pruebas automatizadas de este avance no escriben en Supabase; no se ejecutó una operación de persistencia de prueba contra la base real.
+La migración `20261127100000_movimientos_inventario` ya se había aplicado a Supabase antes de este avance. El commit 38 prepara `20261205100000_descuento_repuestos_orden`; no se ha ejecutado en la base remota. Antes de desplegar el backend con este esquema, revisa el SQL y confirma el destino de `backend/.env`, luego aplica las migraciones pendientes. No ejecutes `migrate reset`.
 
 ## Pruebas
 

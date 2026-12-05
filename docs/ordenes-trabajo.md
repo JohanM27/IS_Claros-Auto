@@ -14,9 +14,17 @@ Los subtotales, el total de repuestos y el total general estimado se calculan en
 
 Se pueden editar cantidad y observaciones, o retirar una línea mediante retiro lógico. Las operaciones requieren una orden en estado `ABIERTA`, `EN_DIAGNOSTICO` o `EN_PROCESO`, verifican permisos y registran el actor en `WorkOrderRecordHistory`. Los datos históricos no se eliminan físicamente.
 
-### Existencias y limitaciones actuales
+### Confirmación, descuento y devoluciones
 
-Los repuestos agregados son estimaciones pendientes de procesar: esta versión no reserva ni descuenta existencias, ni crea movimientos de inventario. La disponibilidad puede cambiar entre la consulta y el procesamiento futuro. La API vuelve a validar el stock actual al agregar o actualizar, pero el descuento definitivo y atómico pertenece al commit 38. Por eso no se permite finalizar una orden con repuestos activos pendientes; las órdenes sin repuestos mantienen su transición normal.
+Los repuestos recién agregados quedan en `PENDIENTE` y no cambian el stock. ADMINISTRADOR y RECEPCIONISTA pueden confirmar una línea o todos los pendientes de una orden. El servidor vuelve a validar el estado de la orden, producto, unidad y existencias dentro de una transacción serializable; bloquea la orden y los productos en orden de ID. Si falta stock en una confirmación conjunta, la operación completa se revierte y devuelve el detalle de los productos con faltante. Cada consumo genera un movimiento `SALIDA / CONSUMO_ORDEN_TRABAJO` vinculado a la línea y la operación, y deja el estado `DESCONTADO`.
+
+Las confirmaciones y devoluciones requieren claves de idempotencia UUID. Una clave repetida con la misma solicitud devuelve el resultado anterior; reutilizarla con otros datos genera conflicto. Si se desconoce si una solicitud se completó, reintentar con la misma clave evita descontar dos veces. Una línea confirmada no se edita directamente; se puede agregar otra línea pendiente para cantidades adicionales.
+
+La devolución parcial o total de unidades reutilizables crea un movimiento `ENTRADA / DEVOLUCION_ORDEN_TRABAJO` relacionado con el consumo original, actualiza existencias y recalcula la cantidad neta utilizada. No se admiten devoluciones por encima del saldo descontado. Piezas dañadas o consumidas no se devuelven mediante esta acción; se registran por los flujos de inventario que correspondan. El historial de movimientos se muestra en la orden; recepción no recibe costos de compra.
+
+El total estimado incluye lo pendiente más el neto utilizado. `totalFinal` incluye únicamente los repuestos netos procesados y la mano de obra activa. No es una factura ni un cobro confirmado.
+
+Al finalizar una orden se bloquea la transición mientras haya líneas activas pendientes o estados/movimientos inconsistentes. Las líneas `RETIRADO` no generan movimientos. Cancelar una orden con movimientos requiere ADMINISTRADOR; cancelar no repone stock automáticamente. Antes de cancelar, las piezas físicamente recuperables se devuelven mediante el flujo autorizado, mientras que consumos y pérdidas conservan su salida histórica.
 
 ### Endpoints
 
@@ -28,12 +36,16 @@ Todos los endpoints requieren autenticación Bearer y rol administrativo autoriz
 | POST   | `/api/admin/ordenes/:id/repuestos`                 | Agregar o sumar cantidad, con idempotencia         |
 | PATCH  | `/api/admin/ordenes/:id/repuestos/:lineId`         | Cambiar cantidad y observaciones                   |
 | PATCH  | `/api/admin/ordenes/:id/repuestos/:lineId/retirar` | Retiro lógico                                      |
+| POST   | `/api/admin/ordenes/:id/repuestos/:lineId/confirmar` | Confirmar y descontar una línea pendiente          |
+| POST   | `/api/admin/ordenes/:id/repuestos/confirmar-pendientes` | Confirmación atómica de todos los pendientes       |
+| POST   | `/api/admin/ordenes/:id/repuestos/:lineId/devolver` | Devolución parcial o total con motivo               |
+| GET    | `/api/admin/ordenes/:id/movimientos-inventario`    | Historial de consumos y devoluciones de la orden   |
 
 El POST recibe únicamente `repuestoId`, `cantidad`, `observaciones` opcionales y `idempotencyKey`; el backend resuelve los precios y los datos históricos. Repetir un producto activo suma cantidad a su línea si el precio del catálogo sigue igual y la suma cabe en el stock actual. Si el precio cambió, la operación informa del cambio y conserva la línea existente; no mezcla precios.
 
 ## Migración y pruebas
 
-El commit 37 prepara `20261203120000_orden_trabajo_repuestos`. La migración añade la relación histórica, restricciones e índices, amplía el tipo de auditoría y aplica RLS con privilegios revocados para `anon` y `authenticated`. No se ejecutó contra Supabase. Antes de aplicarla al proyecto remoto, revisar el SQL y confirmar el destino configurado en `backend/.env`; luego usar `npm --prefix backend run db:migrate:deploy`. No usar `migrate reset`.
+El commit 37 prepara `20261203120000_orden_trabajo_repuestos`; el commit 38 prepara `20261205100000_descuento_repuestos_orden`, con estados, operaciones idempotentes y relaciones normalizadas para movimientos de órdenes. Esta migración nueva no se ha aplicado a Supabase. Revisa el SQL y confirma que `backend/.env` apunta a la base de datos correcta antes de ejecutarla con `npm --prefix backend run db:migrate:deploy`. No uses `migrate reset`.
 
 Desde la raíz:
 

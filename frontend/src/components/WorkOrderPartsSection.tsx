@@ -1,25 +1,53 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { InventoryAvailabilityBadge } from './InventoryAvailabilityBadge'
 import {
+  ApiError,
   addWorkOrderPart,
+  confirmPendingWorkOrderParts,
+  confirmWorkOrderPart,
   getInventoryCategories,
   getInventoryParts,
+  getWorkOrderInventoryMovements,
   getWorkOrderParts,
+  returnWorkOrderPart,
   retireWorkOrderPart,
   updateWorkOrderPart,
   type InventoryCategory,
   type InventoryPart,
   type WorkOrderPartLine,
   type WorkOrderPartsSummary,
+  type WorkOrderInventoryMovement,
 } from '../services/api'
 
 const emptySummary: WorkOrderPartsSummary = {
   repuestos: [],
   totalRepuestos: '0.00',
+  totalConfirmadoRepuestos: '0.00',
   totalManoObra: '0.00',
   totalGeneral: '0.00',
+  totalFinal: '0.00',
   moneda: 'HNL',
+}
+const workOrderPartStateLabels: Record<WorkOrderPartLine['estadoInventario'], string> = {
+  PENDIENTE: 'Pendiente',
+  DESCONTADO: 'Descontado',
+  DEVUELTO_PARCIALMENTE: 'Devuelto parcialmente',
+  DEVUELTO: 'Devuelto',
+  RETIRADO: 'Retirado',
+}
+function describeRequestError(cause: unknown, fallback: string) {
+  if (!(cause instanceof ApiError)) return cause instanceof Error ? cause.message : fallback
+  const details = cause.details
+  if (typeof details === 'object' && details !== null && 'productos' in details) {
+    const products = (details as { productos?: Array<Record<string, string>> }).productos
+    if (products?.length) {
+      return `${cause.message} ${products
+        .map((item) => `${item.producto ?? item.sku}: solicitadas ${item.cantidadSolicitada}, disponibles ${item.cantidadDisponible}, faltan ${item.cantidadFaltante}.`)
+        .join(' ')}`
+    }
+  }
+  return cause.message
 }
 const formatMoney = (value: string) => {
   const [whole = '0', fraction = ''] = value.split('.')
@@ -36,6 +64,27 @@ function estimateSubtotal(quantity: string, unitPrice: string) {
   const roundedCents = (thousandths * cents + 500n) / 1000n
   return `${new Intl.NumberFormat('es-HN').format(roundedCents / 100n)}.${String(roundedCents % 100n).padStart(2, '0')}`
 }
+function estimateStockAfter(stock: string, quantity: string) {
+  const toThousandths = (value: string) => {
+    const [whole = '0', fraction = ''] = value.split('.')
+    return BigInt(whole || '0') * 1000n + BigInt(fraction.padEnd(3, '0').slice(0, 3) || '0')
+  }
+  const result = toThousandths(stock) - toThousandths(quantity)
+  const sign = result < 0n ? '-' : ''
+  const absolute = result < 0n ? -result : result
+  const fraction = String(absolute % 1000n).padStart(3, '0').replace(/0+$/, '')
+  return `${sign}${new Intl.NumberFormat('es-HN').format(absolute / 1000n)}${fraction ? `.${fraction}` : ''}`
+}
+function confirmPreview(line: WorkOrderPartLine) {
+  return [
+    `${line.nombreHistorico} · SKU ${line.skuHistorico}`,
+    `Cantidad: ${line.cantidad} ${line.unidadMedidaHistorica.toLowerCase()}`,
+    `Stock actual: ${line.disponibilidad.stockActual}`,
+    `Stock posterior estimado: ${estimateStockAfter(line.disponibilidad.stockActual, line.cantidad)}`,
+    `Precio unitario histórico: HNL ${formatMoney(line.precioUnitario)}`,
+    `Subtotal: HNL ${formatMoney(line.subtotalPendiente)}`,
+  ].join('\n')
+}
 
 export function WorkOrderPartsSection({
   accessToken,
@@ -49,6 +98,7 @@ export function WorkOrderPartsSection({
   const { employee } = useAuth()
   const canReadCosts = employee?.role === 'ADMINISTRADOR'
   const [summary, setSummary] = useState(emptySummary)
+  const [movements, setMovements] = useState<WorkOrderInventoryMovement[]>([])
   const [parts, setParts] = useState<InventoryPart[]>([])
   const [categories, setCategories] = useState<InventoryCategory[]>([])
   const [query, setQuery] = useState('')
@@ -66,9 +116,27 @@ export function WorkOrderPartsSection({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [returning, setReturning] = useState<WorkOrderPartLine | null>(null)
+  const [returnQuantity, setReturnQuantity] = useState('')
+  const [returnReason, setReturnReason] = useState('')
+  const [returnNote, setReturnNote] = useState('')
+  const operationKeys = useRef(new Map<string, string>())
+
+  function operationKey(scope: string) {
+    const existing = operationKeys.current.get(scope)
+    if (existing) return existing
+    const next = crypto.randomUUID()
+    operationKeys.current.set(scope, next)
+    return next
+  }
 
   async function reloadSummary() {
-    setSummary(await getWorkOrderParts(accessToken, orderId))
+    const [result, history] = await Promise.all([
+      getWorkOrderParts(accessToken, orderId),
+      getWorkOrderInventoryMovements(accessToken, orderId),
+    ])
+    setSummary(result)
+    setMovements(history)
   }
 
   useEffect(() => {
@@ -76,11 +144,13 @@ export function WorkOrderPartsSection({
     void Promise.all([
       getWorkOrderParts(accessToken, orderId),
       getInventoryCategories(accessToken, { estado: 'ACTIVAS', page: 1, pageSize: 50 }),
+      getWorkOrderInventoryMovements(accessToken, orderId),
     ])
-      .then(([result, categoryPage]) => {
+      .then(([result, categoryPage, movementResult]) => {
         if (active) {
           setSummary(result)
           setCategories(categoryPage.data.filter((item) => item.activo))
+          setMovements(movementResult)
         }
       })
       .catch((cause: unknown) => {
@@ -147,7 +217,7 @@ export function WorkOrderPartsSection({
       setNote('')
       await reloadSummary()
       setMessage(
-        'El repuesto quedó registrado en la orden. Las existencias no se han reservado ni descontado.',
+        'El repuesto quedó registrado como pendiente; las existencias se descontarán al confirmarlo.',
       )
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo agregar el repuesto.')
@@ -201,6 +271,79 @@ export function WorkOrderPartsSection({
     }
   }
 
+  async function confirmPart(line: WorkOrderPartLine) {
+    if (!window.confirm(`¿Confirmar este repuesto y descontar existencias?\n\n${confirmPreview(line)}`))
+      return
+    setSaving(true)
+    setError('')
+    setMessage('')
+    try {
+      await confirmWorkOrderPart(accessToken, orderId, line.id, operationKey(`confirm:${line.id}`))
+      operationKeys.current.delete(`confirm:${line.id}`)
+      await reloadSummary()
+      setMessage('El repuesto se descontó del inventario y quedó vinculado con un movimiento de salida.')
+    } catch (cause) {
+      setError(describeRequestError(cause, 'No se pudo confirmar el repuesto.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function confirmPending() {
+    const pending = summary.repuestos.filter((line) => line.activo && line.estadoInventario === 'PENDIENTE')
+    if (!pending.length) return
+    const preview = pending.map(confirmPreview).join('\n\n')
+    if (!window.confirm(`¿Confirmar y descontar los ${pending.length} repuestos pendientes? Si uno no tiene stock suficiente, no se descontará ninguno.\n\n${preview}`))
+      return
+    setSaving(true)
+    setError('')
+    setMessage('')
+    try {
+      await confirmPendingWorkOrderParts(accessToken, orderId, operationKey('confirm:pending'))
+      operationKeys.current.delete('confirm:pending')
+      await reloadSummary()
+      setMessage('Se confirmaron todos los repuestos pendientes de forma conjunta.')
+    } catch (cause) {
+      setError(describeRequestError(cause, 'No se pudieron confirmar los repuestos pendientes.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function beginReturn(line: WorkOrderPartLine) {
+    setReturning(line)
+    setReturnQuantity('')
+    setReturnReason('')
+    setReturnNote('')
+  }
+
+  async function submitReturn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!returning) return
+    if (!window.confirm(`¿Devolver ${returnQuantity} ${returning.unidadMedidaHistorica} de ${returning.nombreHistorico} al inventario?`))
+      return
+    const scope = `return:${returning.id}`
+    setSaving(true)
+    setError('')
+    setMessage('')
+    try {
+      await returnWorkOrderPart(accessToken, orderId, returning.id, {
+        cantidad: returnQuantity,
+        motivo: returnReason,
+        observaciones: returnNote.trim() || null,
+        idempotencyKey: operationKey(scope),
+      })
+      operationKeys.current.delete(scope)
+      setReturning(null)
+      await reloadSummary()
+      setMessage('La devolución se registró y el stock se actualizó en una transacción.')
+    } catch (cause) {
+      setError(describeRequestError(cause, 'No se pudo registrar la devolución.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
   function beginEdit(line: WorkOrderPartLine) {
     setEditing(line)
     setEditQuantity(line.cantidad)
@@ -213,13 +356,13 @@ export function WorkOrderPartsSection({
         <div>
           <h3 className="text-lg font-bold">Repuestos y materiales</h3>
           <p className="mt-1 text-sm text-slate-600">
-            Importes estimados en HNL. Agregar repuestos no reserva ni descuenta existencias.
+            El stock solo cambia al confirmar el repuesto o registrar una devolución autorizada.
           </p>
         </div>
-        {summary.repuestos.length > 0 && (
-          <p className="rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-900">
-            Pendiente de procesar en inventario
-          </p>
+        {!readOnly && summary.repuestos.some((line) => line.activo && line.estadoInventario === 'PENDIENTE') && (
+          <button type="button" disabled={saving} onClick={() => void confirmPending()} className="rounded-md bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-60">
+            {saving ? 'Procesando…' : 'Confirmar repuestos pendientes'}
+          </button>
         )}
       </div>
       {loading ? (
@@ -264,10 +407,16 @@ export function WorkOrderPartsSection({
                       <p className="text-xs text-slate-600">{line.observaciones}</p>
                     )}
                   </td>
-                  <td className="p-2">{line.cantidad}</td>
-                  <td className="p-2">HNL {formatMoney(line.precioUnitario)}</td>
-                  <td className="p-2">HNL {formatMoney(line.subtotal)}</td>
                   <td className="p-2">
+                    <strong>{line.cantidad}</strong>
+                    <p className="text-xs text-slate-600">Descontado: {line.cantidadDescontada}</p>
+                    <p className="text-xs text-slate-600">Devuelto: {line.cantidadDevuelta}</p>
+                    <p className="text-xs text-slate-600">Neto usado: {line.cantidadNetaUtilizada}</p>
+                  </td>
+                  <td className="p-2">HNL {formatMoney(line.precioUnitario)}</td>
+                  <td className="p-2">HNL {formatMoney(line.subtotal)}{Number(line.subtotalPendiente) > 0 ? <p className="text-xs text-slate-600">Pendiente: HNL {formatMoney(line.subtotalPendiente)}</p> : null}</td>
+                  <td className="p-2">
+                    <span className="font-semibold">{workOrderPartStateLabels[line.estadoInventario]}</span>
                     <InventoryAvailabilityBadge status={line.disponibilidad.estado} />
                     <p className="mt-1 text-xs text-slate-600">
                       Stock actual: {line.disponibilidad.stockActual}
@@ -286,7 +435,7 @@ export function WorkOrderPartsSection({
                     </td>
                   )}
                   <td className="p-2">
-                    {!readOnly && (
+                    {!readOnly && line.activo && line.estadoInventario === 'PENDIENTE' && (
                       <div className="flex gap-2">
                         <button
                           type="button"
@@ -304,7 +453,11 @@ export function WorkOrderPartsSection({
                         >
                           Retirar
                         </button>
+                        <button type="button" disabled={saving} onClick={() => void confirmPart(line)} className="text-green-800 underline">Confirmar repuesto</button>
                       </div>
+                    )}
+                    {!readOnly && line.activo && ['DESCONTADO', 'DEVUELTO_PARCIALMENTE'].includes(line.estadoInventario) && (
+                      <button type="button" disabled={saving} onClick={() => beginReturn(line)} className="text-blue-700 underline">Devolver repuesto</button>
                     )}
                   </td>
                 </tr>
@@ -319,14 +472,28 @@ export function WorkOrderPartsSection({
           <dd>HNL {formatMoney(summary.totalManoObra)}</dd>
         </div>
         <div className="flex justify-between">
-          <dt>Total repuestos</dt>
+          <dt>Total estimado de repuestos</dt>
           <dd>HNL {formatMoney(summary.totalRepuestos)}</dd>
+        </div>
+        <div className="flex justify-between">
+          <dt>Total repuestos netos confirmados</dt>
+          <dd>HNL {formatMoney(summary.totalConfirmadoRepuestos)}</dd>
         </div>
         <div className="flex justify-between border-t border-slate-300 pt-2 text-lg font-bold">
           <dt>Total general estimado</dt>
           <dd>HNL {formatMoney(summary.totalGeneral)}</dd>
         </div>
+        <div className="flex justify-between border-t border-slate-300 pt-2 font-bold">
+          <dt>Total final (mano de obra + repuestos netos)</dt>
+          <dd>HNL {formatMoney(summary.totalFinal)}</dd>
+        </div>
       </dl>
+      <section className="mt-5 border-t border-slate-200 pt-5">
+        <h4 className="font-bold">Movimientos de inventario</h4>
+        {movements.length === 0 ? <p className="mt-2 text-sm text-slate-600">Todavía no hay movimientos asociados a esta orden.</p> : (
+          <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[750px] text-left text-sm"><thead><tr className="border-b"><th className="p-2">Fecha</th><th className="p-2">Producto</th><th className="p-2">Movimiento</th><th className="p-2">Cantidad</th><th className="p-2">Stock resultante</th><th className="p-2">Responsable</th><th className="p-2">Estado</th></tr></thead><tbody>{movements.map((item) => <tr key={item.id} className="border-b border-slate-100"><td className="p-2">{new Intl.DateTimeFormat('es-HN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(item.fechaCreacion))}</td><td className="p-2">{item.producto}<p className="text-xs text-slate-600">SKU {item.sku}</p></td><td className="p-2">{item.tipoMovimiento} · {item.motivo}</td><td className="p-2">{item.cantidad} {item.unidadMedida.toLowerCase()}</td><td className="p-2">{item.stockAnterior} → {item.stockPosterior}</td><td className="p-2">{item.usuario.displayName ?? item.usuario.userId}</td><td className="p-2">{item.estado}</td></tr>)}</tbody></table></div>
+        )}
+      </section>
       {!readOnly && (
         <div className="mt-5 border-t border-slate-200 pt-5">
           <h4 className="font-bold">Agregar repuesto</h4>
@@ -519,6 +686,16 @@ export function WorkOrderPartsSection({
             </div>
           </form>
         </div>
+      )}
+      {returning && (
+        <form onSubmit={(event) => void submitReturn(event)} className="mt-4 grid gap-3 rounded-md border border-blue-200 bg-blue-50 p-4 sm:grid-cols-2">
+          <h4 className="font-bold sm:col-span-2">Devolver {returning.nombreHistorico}</h4>
+          <p className="text-sm text-slate-700 sm:col-span-2">Descontado: {returning.cantidadDescontada} · Devuelto: {returning.cantidadDevuelta} · Máximo por devolver: {(Number(returning.cantidadDescontada) - Number(returning.cantidadDevuelta)).toFixed(3)} {returning.unidadMedidaHistorica.toLowerCase()}</p>
+          <label className="text-sm font-semibold">Cantidad a devolver<input type="number" required min="0.001" max={Number(returning.cantidadDescontada) - Number(returning.cantidadDevuelta)} step={['LITRO','GALON','MILILITRO','METRO','KILOGRAMO','GRAMO'].includes(returning.unidadMedidaHistorica) ? '0.001' : '1'} value={returnQuantity} onChange={(event) => setReturnQuantity(event.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 font-normal" /></label>
+          <label className="text-sm font-semibold">Motivo de devolución<input required maxLength={500} value={returnReason} onChange={(event) => setReturnReason(event.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 font-normal" /></label>
+          <label className="text-sm font-semibold sm:col-span-2">Observaciones (opcional)<input maxLength={1000} value={returnNote} onChange={(event) => setReturnNote(event.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 font-normal" /></label>
+          <div className="flex gap-3 sm:col-span-2"><button disabled={saving} className="rounded-md bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-60">{saving ? 'Procesando…' : 'Confirmar devolución'}</button><button type="button" disabled={saving} onClick={() => setReturning(null)} className="text-slate-700 underline">Cancelar</button></div>
+        </form>
       )}
       {(error || message) && (
         <p

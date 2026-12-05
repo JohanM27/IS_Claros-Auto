@@ -4,11 +4,11 @@
   "schema": "public",
   "source": "backend/prisma/schema.prisma",
   "enums": {
-    "StaffRole": ["ADMINISTRADOR", "RECEPCIONISTA", "MECANICO"],
-    "AppointmentStatus": ["PENDIENTE", "CONFIRMADA", "CANCELADA", "COMPLETADA"],
-    "WorkOrderStatus": ["ABIERTA", "EN_DIAGNOSTICO", "EN_PROCESO", "FINALIZADA", "CANCELADA"],
-    "WorkOrderRecordType": ["DIAGNOSTICO", "TRABAJO", "REPUESTO"],
-    "WorkOrderRecordAction": ["CREADO", "ACTUALIZADO", "RETIRADO"],
+    "StaffRole": [
+      "ADMINISTRADOR",
+      "RECEPCIONISTA",
+      "MECANICO"
+    ],
     "UnidadMedidaRepuesto": [
       "UNIDAD",
       "LITRO",
@@ -22,7 +22,10 @@
       "CAJA",
       "BOTELLA"
     ],
-    "TipoMovimientoInventario": ["ENTRADA", "SALIDA"],
+    "TipoMovimientoInventario": [
+      "ENTRADA",
+      "SALIDA"
+    ],
     "MotivoMovimientoInventario": [
       "INVENTARIO_INICIAL",
       "COMPRA",
@@ -32,7 +35,43 @@
       "PERDIDA",
       "DEVOLUCION_COMPRA",
       "AJUSTE_NEGATIVO",
-      "OTRO"
+      "OTRO",
+      "CONSUMO_ORDEN_TRABAJO",
+      "DEVOLUCION_ORDEN_TRABAJO"
+    ],
+    "EstadoInventarioOrdenRepuesto": [
+      "PENDIENTE",
+      "DESCONTADO",
+      "DEVUELTO_PARCIALMENTE",
+      "DEVUELTO",
+      "RETIRADO"
+    ],
+    "TipoOperacionInventarioOrden": [
+      "CONFIRMAR",
+      "DEVOLVER"
+    ],
+    "AppointmentStatus": [
+      "PENDIENTE",
+      "CONFIRMADA",
+      "CANCELADA",
+      "COMPLETADA"
+    ],
+    "WorkOrderStatus": [
+      "ABIERTA",
+      "EN_DIAGNOSTICO",
+      "EN_PROCESO",
+      "FINALIZADA",
+      "CANCELADA"
+    ],
+    "WorkOrderRecordType": [
+      "DIAGNOSTICO",
+      "TRABAJO",
+      "REPUESTO"
+    ],
+    "WorkOrderRecordAction": [
+      "CREADO",
+      "ACTUALIZADO",
+      "RETIRADO"
     ]
   },
   "models": [
@@ -113,6 +152,11 @@
           "cardinality": "one-to-many"
         },
         {
+          "field": "operacionesInventarioOrden",
+          "target": "OperacionInventarioOrden",
+          "cardinality": "one-to-many"
+        },
+        {
           "field": "repuestosOrdenCreados",
           "target": "OrdenTrabajoRepuesto",
           "cardinality": "one-to-many"
@@ -129,16 +173,49 @@
       "name": "CategoriaRepuesto",
       "table": "CategoriaRepuesto",
       "fields": [
-        { "name": "id", "type": "String" },
-        { "name": "nombre", "type": "String" },
-        { "name": "nombreNormalizado", "type": "String" },
-        { "name": "descripcion", "type": "String" },
-        { "name": "activo", "type": "Boolean" },
-        { "name": "fechaCreacion", "type": "DateTime" },
-        { "name": "fechaActualizacion", "type": "DateTime" }
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "nombre",
+          "type": "String"
+        },
+        {
+          "name": "nombreNormalizado",
+          "type": "String"
+        },
+        {
+          "name": "descripcion",
+          "type": "String",
+          "optional": true
+        },
+        {
+          "name": "activo",
+          "type": "Boolean"
+        },
+        {
+          "name": "fechaCreacion",
+          "type": "DateTime"
+        },
+        {
+          "name": "fechaActualizacion",
+          "type": "DateTime"
+        }
       ],
-      "relations": [{ "field": "repuestos", "target": "Repuesto", "cardinality": "one-to-many" }],
-      "indexes": [["activo", "nombre"]]
+      "relations": [
+        {
+          "field": "repuestos",
+          "target": "Repuesto",
+          "cardinality": "one-to-many"
+        }
+      ],
+      "indexes": [
+        [
+          "activo",
+          "nombre"
+        ]
+      ]
     },
     {
       "name": "Repuesto",
@@ -150,7 +227,8 @@
         },
         {
           "name": "claveIdempotencia",
-          "type": "String"
+          "type": "String",
+          "optional": true
         },
         {
           "name": "sku",
@@ -158,7 +236,8 @@
         },
         {
           "name": "codigoBarras",
-          "type": "String"
+          "type": "String",
+          "optional": true
         },
         {
           "name": "nombre",
@@ -166,7 +245,8 @@
         },
         {
           "name": "descripcion",
-          "type": "String"
+          "type": "String",
+          "optional": true
         },
         {
           "name": "categoriaId",
@@ -174,11 +254,13 @@
         },
         {
           "name": "marca",
-          "type": "String"
+          "type": "String",
+          "optional": true
         },
         {
           "name": "numeroParte",
-          "type": "String"
+          "type": "String",
+          "optional": true
         },
         {
           "name": "unidadMedida",
@@ -247,23 +329,89 @@
       "name": "MovimientoInventario",
       "table": "MovimientoInventario",
       "fields": [
-        { "name": "id", "type": "String" },
-        { "name": "repuestoId", "type": "String" },
-        { "name": "tipoMovimiento", "type": "TipoMovimientoInventario" },
-        { "name": "motivo", "type": "MotivoMovimientoInventario" },
-        { "name": "cantidad", "type": "Decimal" },
-        { "name": "stockAnterior", "type": "Decimal" },
-        { "name": "stockPosterior", "type": "Decimal" },
-        { "name": "costoUnitario", "type": "Decimal" },
-        { "name": "costoTotal", "type": "Decimal" },
-        { "name": "costoEstimado", "type": "Boolean" },
-        { "name": "referencia", "type": "String" },
-        { "name": "observaciones", "type": "String" },
-        { "name": "usuarioId", "type": "String" },
-        { "name": "movimientoOrigenId", "type": "String" },
-        { "name": "claveIdempotencia", "type": "String" },
-        { "name": "huellaSolicitud", "type": "String" },
-        { "name": "fechaCreacion", "type": "DateTime" }
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "repuestoId",
+          "type": "String"
+        },
+        {
+          "name": "tipoMovimiento",
+          "type": "TipoMovimientoInventario"
+        },
+        {
+          "name": "motivo",
+          "type": "MotivoMovimientoInventario"
+        },
+        {
+          "name": "cantidad",
+          "type": "Decimal"
+        },
+        {
+          "name": "stockAnterior",
+          "type": "Decimal"
+        },
+        {
+          "name": "stockPosterior",
+          "type": "Decimal"
+        },
+        {
+          "name": "costoUnitario",
+          "type": "Decimal",
+          "optional": true
+        },
+        {
+          "name": "costoTotal",
+          "type": "Decimal",
+          "optional": true
+        },
+        {
+          "name": "costoEstimado",
+          "type": "Boolean"
+        },
+        {
+          "name": "referencia",
+          "type": "String",
+          "optional": true
+        },
+        {
+          "name": "observaciones",
+          "type": "String",
+          "optional": true
+        },
+        {
+          "name": "usuarioId",
+          "type": "String"
+        },
+        {
+          "name": "movimientoOrigenId",
+          "type": "String",
+          "optional": true
+        },
+        {
+          "name": "repuestoOrdenId",
+          "type": "String",
+          "optional": true
+        },
+        {
+          "name": "operacionId",
+          "type": "String",
+          "optional": true
+        },
+        {
+          "name": "claveIdempotencia",
+          "type": "String"
+        },
+        {
+          "name": "huellaSolicitud",
+          "type": "String"
+        },
+        {
+          "name": "fechaCreacion",
+          "type": "DateTime"
+        }
       ],
       "relations": [
         {
@@ -281,17 +429,48 @@
         {
           "field": "movimientoOrigen",
           "target": "MovimientoInventario",
-          "cardinality": "many-to-one",
-          "foreignKey": "MovimientoInventario.movimientoOrigenId"
+          "cardinality": "one-to-one-optional",
+          "foreignKey": "MovimientoInventario.movimientoOrigenId",
+          "optional": true
         },
-        { "field": "correcciones", "target": "MovimientoInventario", "cardinality": "one-to-many" }
+        {
+          "field": "correcciones",
+          "target": "MovimientoInventario",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "repuestoOrden",
+          "target": "OrdenTrabajoRepuesto",
+          "cardinality": "one-to-one-optional",
+          "optional": true
+        },
+        {
+          "field": "operacion",
+          "target": "OperacionInventarioOrden",
+          "cardinality": "one-to-one-optional",
+          "optional": true
+        }
       ],
       "indexes": [
-        ["claveIdempotencia"],
-        ["repuestoId", "fechaCreacion DESC"],
-        ["tipoMovimiento", "fechaCreacion DESC"],
-        ["motivo", "fechaCreacion DESC"],
-        ["usuarioId", "fechaCreacion DESC"]
+        [
+          "claveIdempotencia"
+        ],
+        [
+          "repuestoId",
+          "fechaCreacion DESC"
+        ],
+        [
+          "tipoMovimiento",
+          "fechaCreacion DESC"
+        ],
+        [
+          "motivo",
+          "fechaCreacion DESC"
+        ],
+        [
+          "usuarioId",
+          "fechaCreacion DESC"
+        ]
       ]
     },
     {
@@ -342,7 +521,11 @@
           "foreignKey": "Appointment.serviceId"
         }
       ],
-      "indexes": [["isActive"]]
+      "indexes": [
+        [
+          "isActive"
+        ]
+      ]
     },
     {
       "name": "Customer",
@@ -398,7 +581,11 @@
           "foreignKey": "WorkOrder.clienteId"
         }
       ],
-      "indexes": [["phone"]]
+      "indexes": [
+        [
+          "phone"
+        ]
+      ]
     },
     {
       "name": "Vehicle",
@@ -467,7 +654,14 @@
           "foreignKey": "WorkOrder.vehiculoId"
         }
       ],
-      "indexes": [["customerId"], ["plate"]]
+      "indexes": [
+        [
+          "customerId"
+        ],
+        [
+          "plate"
+        ]
+      ]
     },
     {
       "name": "Appointment",
@@ -555,14 +749,28 @@
         {
           "field": "workOrder",
           "target": "WorkOrder",
-          "cardinality": "one-to-one",
+          "cardinality": "one-to-one-optional",
           "foreignKey": "WorkOrder.citaId",
           "optional": true,
           "onDelete": "SET NULL",
           "onUpdate": "CASCADE"
         }
       ],
-      "indexes": [["customerId"], ["vehicleId"], ["serviceId"], ["status", "requestedAt"]]
+      "indexes": [
+        [
+          "customerId"
+        ],
+        [
+          "vehicleId"
+        ],
+        [
+          "serviceId"
+        ],
+        [
+          "status",
+          "requestedAt"
+        ]
+      ]
     },
     {
       "name": "WorkOrder",
@@ -681,7 +889,7 @@
         {
           "field": "cita",
           "target": "Appointment",
-          "cardinality": "one-to-one",
+          "cardinality": "one-to-one-optional",
           "foreignKey": "citaId",
           "optional": true,
           "onDelete": "SET NULL",
@@ -696,7 +904,8 @@
         {
           "field": "diagnostico",
           "target": "DiagnosticoOrden",
-          "cardinality": "one-to-one-optional"
+          "cardinality": "one-to-one-optional",
+          "optional": true
         },
         {
           "field": "trabajos",
@@ -711,6 +920,11 @@
         {
           "field": "repuestos",
           "target": "OrdenTrabajoRepuesto",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "operacionesInventario",
+          "target": "OperacionInventarioOrden",
           "cardinality": "one-to-many"
         }
       ],
@@ -792,7 +1006,15 @@
           "onUpdate": "CASCADE"
         }
       ],
-      "indexes": [["ordenTrabajoId", "fechaCambio"], ["usuarioId"]]
+      "indexes": [
+        [
+          "ordenTrabajoId",
+          "fechaCambio"
+        ],
+        [
+          "usuarioId"
+        ]
+      ]
     },
     {
       "name": "DiagnosticoOrden",
@@ -812,15 +1034,18 @@
         },
         {
           "name": "causaIdentificada",
-          "type": "String"
+          "type": "String",
+          "optional": true
         },
         {
           "name": "recomendaciones",
-          "type": "String"
+          "type": "String",
+          "optional": true
         },
         {
           "name": "observaciones",
-          "type": "String"
+          "type": "String",
+          "optional": true
         },
         {
           "name": "usuarioRegistroId",
@@ -888,15 +1113,18 @@
         },
         {
           "name": "causaIdentificada",
-          "type": "String"
+          "type": "String",
+          "optional": true
         },
         {
           "name": "recomendaciones",
-          "type": "String"
+          "type": "String",
+          "optional": true
         },
         {
           "name": "observaciones",
-          "type": "String"
+          "type": "String",
+          "optional": true
         },
         {
           "name": "usuarioId",
@@ -941,7 +1169,8 @@
         },
         {
           "name": "descripcion",
-          "type": "String"
+          "type": "String",
+          "optional": true
         },
         {
           "name": "cantidad",
@@ -953,7 +1182,8 @@
         },
         {
           "name": "mecanicoResponsable",
-          "type": "String"
+          "type": "String",
+          "optional": true
         },
         {
           "name": "usuarioRegistroId",
@@ -977,7 +1207,8 @@
         },
         {
           "name": "fechaRetiro",
-          "type": "DateTime"
+          "type": "DateTime",
+          "optional": true
         },
         {
           "name": "fechaCreacion",
@@ -1006,59 +1237,6 @@
           "target": "StaffProfile",
           "cardinality": "many-to-one",
           "foreignKey": "usuarioActualizacionId"
-        }
-      ],
-      "indexes": []
-    },
-    {
-      "name": "WorkOrderRecordHistory",
-      "table": "WorkOrderRecordHistory",
-      "fields": [
-        {
-          "name": "id",
-          "type": "String"
-        },
-        {
-          "name": "ordenTrabajoId",
-          "type": "String"
-        },
-        {
-          "name": "tipo",
-          "type": "WorkOrderRecordType"
-        },
-        {
-          "name": "accion",
-          "type": "WorkOrderRecordAction"
-        },
-        {
-          "name": "registroId",
-          "type": "String"
-        },
-        {
-          "name": "usuarioId",
-          "type": "String"
-        },
-        {
-          "name": "snapshot",
-          "type": "Json"
-        },
-        {
-          "name": "fechaCambio",
-          "type": "DateTime"
-        }
-      ],
-      "relations": [
-        {
-          "field": "ordenTrabajo",
-          "target": "WorkOrder",
-          "cardinality": "many-to-one",
-          "foreignKey": "ordenTrabajoId"
-        },
-        {
-          "field": "usuario",
-          "target": "StaffProfile",
-          "cardinality": "many-to-one",
-          "foreignKey": "usuarioId"
         }
       ],
       "indexes": []
@@ -1148,6 +1326,10 @@
           "optional": true
         },
         {
+          "name": "estadoInventario",
+          "type": "EstadoInventarioOrdenRepuesto"
+        },
+        {
           "name": "fechaCreacion",
           "type": "DateTime",
           "databaseType": "TIMESTAMPTZ(3)"
@@ -1195,6 +1377,11 @@
           "field": "solicitudes",
           "target": "OrdenTrabajoRepuestoSolicitud",
           "cardinality": "one-to-many"
+        },
+        {
+          "field": "movimientosInventario",
+          "target": "MovimientoInventario",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": [
@@ -1214,6 +1401,58 @@
           "usuarioActualizacionId"
         ]
       ]
+    },
+    {
+      "name": "OperacionInventarioOrden",
+      "table": "OperacionInventarioOrden",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "ordenTrabajoId",
+          "type": "String"
+        },
+        {
+          "name": "usuarioId",
+          "type": "String"
+        },
+        {
+          "name": "tipo",
+          "type": "TipoOperacionInventarioOrden"
+        },
+        {
+          "name": "idempotencyKey",
+          "type": "String"
+        },
+        {
+          "name": "requestHash",
+          "type": "String"
+        },
+        {
+          "name": "fechaCreacion",
+          "type": "DateTime"
+        }
+      ],
+      "relations": [
+        {
+          "field": "ordenTrabajo",
+          "target": "WorkOrder",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "usuario",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "movimientos",
+          "target": "MovimientoInventario",
+          "cardinality": "one-to-many"
+        }
+      ],
+      "indexes": []
     },
     {
       "name": "OrdenTrabajoRepuestoSolicitud",
@@ -1263,6 +1502,59 @@
           "fechaCreacion"
         ]
       ]
+    },
+    {
+      "name": "WorkOrderRecordHistory",
+      "table": "WorkOrderRecordHistory",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "ordenTrabajoId",
+          "type": "String"
+        },
+        {
+          "name": "tipo",
+          "type": "WorkOrderRecordType"
+        },
+        {
+          "name": "accion",
+          "type": "WorkOrderRecordAction"
+        },
+        {
+          "name": "registroId",
+          "type": "String"
+        },
+        {
+          "name": "usuarioId",
+          "type": "String"
+        },
+        {
+          "name": "snapshot",
+          "type": "Json"
+        },
+        {
+          "name": "fechaCambio",
+          "type": "DateTime"
+        }
+      ],
+      "relations": [
+        {
+          "field": "ordenTrabajo",
+          "target": "WorkOrder",
+          "cardinality": "many-to-one",
+          "foreignKey": "ordenTrabajoId"
+        },
+        {
+          "field": "usuario",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one",
+          "foreignKey": "usuarioId"
+        }
+      ],
+      "indexes": []
     }
   ]
 }

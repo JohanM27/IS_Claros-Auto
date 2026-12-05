@@ -10,6 +10,12 @@ import {
   listarRepuestosOrden,
   retirarRepuestoOrden,
 } from './ordenTrabajo.repuestos.repository.js'
+import {
+  confirmarRepuestoOrden,
+  confirmarRepuestosPendientes,
+  devolverRepuestoOrden,
+  listarMovimientosInventarioOrden,
+} from './ordenTrabajo.inventario.repository.js'
 
 const allowedRoles: EmployeeIdentity['role'][] = ['ADMINISTRADOR', 'RECEPCIONISTA']
 const quantity = z
@@ -38,6 +44,15 @@ const editSchema = z
 const removeSchema = z
   .object({ fechaActualizacionEsperada: z.iso.datetime({ offset: true }) })
   .strict()
+const confirmSchema = z.object({ idempotencyKey: z.uuid() }).strict()
+const returnSchema = z
+  .object({
+    idempotencyKey: z.uuid(),
+    cantidad: quantity,
+    motivo: z.string().trim().min(1).max(500),
+    observaciones: note,
+  })
+  .strict()
 
 function parseId(value: unknown) {
   const id = z.uuid().safeParse(value)
@@ -52,6 +67,10 @@ export function crearRutasRepuestosOrdenTrabajo(
     add: typeof agregarRepuestoOrden
     edit: typeof editarRepuestoOrden
     remove: typeof retirarRepuestoOrden
+    confirm: typeof confirmarRepuestoOrden
+    confirmPending: typeof confirmarRepuestosPendientes
+    returnPart: typeof devolverRepuestoOrden
+    movements: typeof listarMovimientosInventarioOrden
   }> = {},
 ) {
   const router = Router()
@@ -60,6 +79,79 @@ export function crearRutasRepuestosOrdenTrabajo(
   const add = dependencies.add ?? agregarRepuestoOrden
   const edit = dependencies.edit ?? editarRepuestoOrden
   const remove = dependencies.remove ?? retirarRepuestoOrden
+  const confirm = dependencies.confirm ?? confirmarRepuestoOrden
+  const confirmPending = dependencies.confirmPending ?? confirmarRepuestosPendientes
+  const returnPart = dependencies.returnPart ?? devolverRepuestoOrden
+  const movements = dependencies.movements ?? listarMovimientosInventarioOrden
+
+  router.post('/:id/repuestos/confirmar-pendientes', ...authorize, async (request, response, next) => {
+    try {
+      const orderId = parseId(request.params.id)
+      const body = confirmSchema.safeParse(request.body)
+      if (!body.success)
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Actualiza la orden e inténtalo de nuevo.', {
+          fieldErrors: body.error.flatten().fieldErrors,
+        })
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const data = await confirmPending(orderId, employee.userId, body.data.idempotencyKey)
+      response.set('Cache-Control', 'no-store').json({ data })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.post('/:id/repuestos/:lineId/confirmar', ...authorize, async (request, response, next) => {
+    try {
+      const orderId = parseId(request.params.id)
+      const lineId = parseId(request.params.lineId)
+      const body = confirmSchema.safeParse(request.body)
+      if (!body.success)
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Actualiza la orden e inténtalo de nuevo.', {
+          fieldErrors: body.error.flatten().fieldErrors,
+        })
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const data = await confirm(orderId, lineId, employee.userId, body.data.idempotencyKey)
+      response.set('Cache-Control', 'no-store').json({ data })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.post('/:id/repuestos/:lineId/devolver', ...authorize, async (request, response, next) => {
+    try {
+      const orderId = parseId(request.params.id)
+      const lineId = parseId(request.params.lineId)
+      const body = returnSchema.safeParse(request.body)
+      if (!body.success)
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Revisa la cantidad y el motivo de devolución.', {
+          fieldErrors: body.error.flatten().fieldErrors,
+        })
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const data = await returnPart(orderId, lineId, employee.userId, {
+        ...body.data,
+        observaciones: body.data.observaciones ?? null,
+      })
+      response.set('Cache-Control', 'no-store').json({ data })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.get('/:id/movimientos-inventario', ...authorize, async (request, response, next) => {
+    try {
+      const orderId = parseId(request.params.id)
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      response
+        .set('Cache-Control', 'no-store')
+        .json({ data: await movements(orderId, employee.role === 'ADMINISTRADOR') })
+    } catch (error) {
+      next(error)
+    }
+  })
 
   router.get('/:id/repuestos', ...authorize, async (request, response, next) => {
     try {

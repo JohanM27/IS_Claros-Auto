@@ -45,6 +45,13 @@ const inventoryMovementsMigration = readFileSync(
   ),
   'utf8',
 )
+const workOrderInventoryMigration = readFileSync(
+  new URL(
+    '../prisma/migrations/20261205100000_descuento_repuestos_orden/migration.sql',
+    import.meta.url,
+  ),
+  'utf8',
+)
 const modelData = JSON.parse(
   readFileSync(new URL('../../docs/modelo-datos.json', import.meta.url), 'utf8'),
 ) as {
@@ -157,5 +164,25 @@ describe('modelo Prisma documentado', () => {
     expect(inventoryMovementsMigration).toContain('NOT "costoEstimado" OR')
     expect(inventoryMovementsMigration).toContain('ENABLE ROW LEVEL SECURITY')
     expect(inventoryMovementsMigration).not.toMatch(/proveedor|ubicaci[oó]n|bodega|estante|gaveta/i)
+  })
+
+  it('vincula descuentos y devoluciones a órdenes mediante operaciones protegidas', () => {
+    expect(workOrderInventoryMigration).toContain('CREATE TYPE "EstadoInventarioOrdenRepuesto"')
+    expect(workOrderInventoryMigration).toContain('CREATE TYPE "TipoOperacionInventarioOrden"')
+    expect(workOrderInventoryMigration).toContain('CREATE TABLE "OperacionInventarioOrden"')
+    expect(workOrderInventoryMigration).toContain('MovimientoInventario_repuestoOrdenId_fkey')
+    expect(workOrderInventoryMigration).toContain('MovimientoInventario_operacionId_fkey')
+    expect(workOrderInventoryMigration).toContain('CONSUMO_ORDEN_TRABAJO')
+    expect(workOrderInventoryMigration).toContain('DEVOLUCION_ORDEN_TRABAJO')
+    expect(workOrderInventoryMigration).toContain('REVOKE ALL ON TABLE "OperacionInventarioOrden" FROM anon, authenticated')
+    expect(modelData.enums.MotivoMovimientoInventario).toContain('CONSUMO_ORDEN_TRABAJO')
+    expect(modelData.enums.MotivoMovimientoInventario).toContain('DEVOLUCION_ORDEN_TRABAJO')
+    expect(modelData.enums.EstadoInventarioOrdenRepuesto).toEqual([
+      'PENDIENTE',
+      'DESCONTADO',
+      'DEVUELTO_PARCIALMENTE',
+      'DEVUELTO',
+      'RETIRADO',
+    ])
   })
 })
