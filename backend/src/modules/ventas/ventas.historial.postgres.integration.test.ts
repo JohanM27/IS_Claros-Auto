@@ -8,6 +8,7 @@ if (testDatabaseUrl) process.env.DATABASE_URL = testDatabaseUrl
 
 const { prisma } = await import('../../config/database.js')
 const { Prisma } = await import('../../generated/prisma/client.js')
+const { generarNumeroVenta } = await import('./ventas.number.js')
 const { listarVentas, consultarResumenFiltradoVentas, exportarVentas } = await import('./ventas.repository.js')
 const run = enabled ? describe : describe.skip
 const userId = randomUUID()
@@ -19,7 +20,7 @@ async function createSale(state: 'CONFIRMADA' | 'BORRADOR' | 'ANULADA', total: s
   return prisma.venta.create({
     data: {
       id,
-      numeroVenta: `VEN-${id.replaceAll('-', '').slice(0, 12)}`,
+      numeroVenta: await generarNumeroVenta(),
       tipoVenta: 'VENTA_DIRECTA',
       usuarioRegistroId: userId,
       estado: state,
