@@ -730,12 +730,15 @@ export type CreateWorkOrderInput = {
 
 export type SaleType = 'VENTA_DIRECTA' | 'ORDEN_TRABAJO'
 export type SaleStatus = 'BORRADOR' | 'CONFIRMADA' | 'ANULADA'
+export type PaymentStatus = 'PENDIENTE' | 'PAGO_PARCIAL' | 'PAGADO'
 export type Sale = {
   id: string
   numeroVenta: string
   tipoVenta: SaleType
   estado: SaleStatus
-  estadoPago: null
+  estadoPago: PaymentStatus
+  totalPagado: string
+  saldoPendiente: string
   moneda: 'HNL'
   subtotal: string
   descuentoTotal: string
@@ -788,6 +791,7 @@ export type SaleDetail = Sale & {
     subtotal: string
     fechaCreacion: string
   }>
+  historialPagos: PaymentOperation[]
 }
 export type SaleFilters = {
   q?: string
@@ -809,11 +813,100 @@ export type SalesSummary = {
   totalVendidoHoy: string
   ventasMes: number
   totalVendidoMes: string
-  totalCobrado: null
-  saldoPendiente: null
+  totalCobrado: string | null
+  saldoPendiente: string | null
+  ventasPagadas: number | null
+  ventasPendientesPago: number | null
+  totalCobradoHoy: string | null
+  totalCobradoMes: string | null
+  pagosPorMetodoHoy: Record<PaymentMethod, string> | null
+  pagosPorMetodoMes: Record<PaymentMethod, string> | null
   gananciaBrutaEstimada: null
-  pagosDisponibles: false
+  pagosDisponibles: true
+  resumenFinancieroDisponible: boolean
   moneda: 'HNL'
+}
+
+export type PaymentMethod = 'EFECTIVO' | 'TARJETA_DEBITO' | 'TARJETA_CREDITO' | 'TRANSFERENCIA_BANCARIA'
+export type PaymentLine = {
+  id: string
+  numeroPago?: number
+  metodoPago: PaymentMethod
+  monto: string
+  moneda?: 'HNL'
+  referencia: string | null
+  entidadBancaria: string | null
+  observaciones: string | null
+  fechaRegistro: string
+  usuarioRegistro: { userId: string; displayName: string | null }
+}
+export type PaymentOperation = {
+  id: string
+  numeroCobro: string
+  ventaId: string
+  totalCobrado: string
+  efectivoRecibido: string
+  cambioEntregado: string
+  observaciones: string | null
+  fechaRegistro: string
+  usuarioRegistro: { userId: string; displayName: string | null }
+  pagos: PaymentLine[]
+}
+export type PaymentSummary = {
+  id: string
+  numeroVenta: string
+  estado: SaleStatus
+  estadoPago: PaymentStatus
+  tipoVenta: SaleType
+  moneda: 'HNL'
+  total: string
+  totalPagado: string
+  saldoPendiente: string
+  cliente: { id: string; name: string; phone: string; email: string | null } | null
+  ordenTrabajo: { id: string; numeroOrden: string; vehiculo: { make: string; model: string; year: number; plate: string | null } } | null
+}
+
+export function getPaymentSummary(accessToken: string, saleId: string) {
+  return authenticatedRequest<PaymentSummary>(`/ventas/${encodeURIComponent(saleId)}/resumen-pago`, accessToken, undefined, true)
+}
+
+export function getSalePayments(accessToken: string, saleId: string) {
+  return authenticatedRequest<PaymentOperation[]>(`/ventas/${encodeURIComponent(saleId)}/pagos`, accessToken, undefined, true)
+}
+
+export function registerSalePayment(accessToken: string, saleId: string, input: {
+  claveIdempotencia: string
+  pagos: Array<{ metodoPago: PaymentMethod; monto: string; referencia?: string; entidadBancaria?: string; observaciones?: string }>
+  efectivoRecibido: string
+  observaciones?: string
+}) {
+  return authenticatedRequest<PaymentOperation>(`/ventas/${encodeURIComponent(saleId)}/pagos`, accessToken, {
+    method: 'POST', body: JSON.stringify(input),
+  })
+}
+
+export type PaymentHistoryPage = {
+  data: Array<PaymentOperation & {
+    venta: { id: string; numeroVenta: string; tipoVenta: SaleType; cliente: { name: string } | null }
+    metodosPago: PaymentMethod[]
+  }>
+  pagination: { page: number; pageSize: number; total: number; totalPages: number }
+}
+
+export function getPayments(accessToken: string, filters: {
+  q?: string; metodoPago?: PaymentMethod; fechaDesde?: string; fechaHasta?: string; page?: number; pageSize?: number
+} = {}) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== '') query.set(key, String(value))
+  return authenticatedRequest<PaymentHistoryPage>(`/ventas/pagos${query.size ? `?${query.toString()}` : ''}`, accessToken, undefined, true)
+}
+
+export function getPaymentsSummary(accessToken: string) {
+  return authenticatedRequest<{
+    totalCobrado: string; cobrosHoy: string; cobrosMes: string;
+    pagosPorMetodoHoy: Record<PaymentMethod, string>; pagosPorMetodoMes: Record<PaymentMethod, string>;
+    ventasPagadas: number; ventasPendientesPago: number; saldoPendiente: string; moneda: 'HNL'
+  }>('/ventas/pagos/resumen', accessToken, undefined, true)
 }
 
 export function getSales(accessToken: string, filters: SaleFilters = {}) {

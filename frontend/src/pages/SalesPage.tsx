@@ -15,6 +15,12 @@ import {
 } from '../services/api'
 
 const pageSize = 10
+const paymentMethodLabels = {
+  EFECTIVO: 'Efectivo',
+  TARJETA_DEBITO: 'Tarjeta de débito',
+  TARJETA_CREDITO: 'Tarjeta de crédito',
+  TRANSFERENCIA_BANCARIA: 'Transferencias',
+} as const
 
 function formatMoney(value: string) {
   return new Intl.NumberFormat('es-HN', {
@@ -35,10 +41,6 @@ function formatDate(value: string) {
 
 function saleTypeLabel(sale: Sale) {
   return sale.tipoVenta === 'ORDEN_TRABAJO' ? 'Orden de trabajo' : 'Venta directa'
-}
-
-function unavailable() {
-  return 'No disponible · módulo de pagos pendiente'
 }
 
 export function SalesPage() {
@@ -157,8 +159,7 @@ export function SalesPage() {
         ) : (
           <>
             <p className="mb-6 text-lg text-slate-600">
-              Registro inicial de ventas y consulta de importes históricos. Esta pantalla todavía no
-              permite emitir facturas ni procesar cobros.
+              Ventas internas, facturación desde órdenes y cobros registrados.
             </p>
             <section aria-labelledby="sales-summary-heading" className="mb-8">
               <h2 id="sales-summary-heading" className="mb-4 text-xl font-bold">
@@ -172,6 +173,14 @@ export function SalesPage() {
                   ['Total vendido hoy', summary ? formatMoney(summary.totalVendidoHoy) : null],
                   ['Ventas del mes', summary ? String(summary.ventasMes) : null],
                   ['Total vendido del mes', summary ? formatMoney(summary.totalVendidoMes) : null],
+                  ...(isAdmin ? [
+                    ['Total cobrado', summary?.totalCobrado ? formatMoney(summary.totalCobrado) : null],
+                    ['Saldo pendiente', summary?.saldoPendiente ? formatMoney(summary.saldoPendiente) : null],
+                    ['Ventas pagadas', summary?.ventasPagadas === null || summary?.ventasPagadas === undefined ? null : String(summary.ventasPagadas)],
+                    ['Ventas pendientes de pago', summary?.ventasPendientesPago === null || summary?.ventasPendientesPago === undefined ? null : String(summary.ventasPendientesPago)],
+                    ['Cobrado hoy', summary?.totalCobradoHoy ? formatMoney(summary.totalCobradoHoy) : null],
+                    ['Cobrado este mes', summary?.totalCobradoMes ? formatMoney(summary.totalCobradoMes) : null],
+                  ] as Array<[string, string | null]> : []),
                 ].map(([label, value]) => (
                   <article
                     key={label}
@@ -183,21 +192,26 @@ export function SalesPage() {
                     </p>
                   </article>
                 ))}
-                {['Total cobrado', 'Saldo pendiente', 'Ganancia bruta'].map((label) => (
-                  <article
-                    key={label}
-                    className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-                  >
-                    <h3 className="font-semibold">{label}</h3>
-                    <p className="mt-2 text-slate-600">{unavailable()}</p>
-                  </article>
-                ))}
               </div>
               {isAdmin && (
                 <p className="mt-3 text-sm text-slate-500">
-                  Los costos de referencia solo se muestran a administración dentro del detalle. No
-                  representan pagos ni ganancia contable.
+                  El total cobrado refleja pagos registrados, no ganancias ni efectivo físico en caja.
                 </p>
+              )}
+              {isAdmin && summary?.pagosPorMetodoHoy && summary.pagosPorMetodoMes && (
+                <div className="mt-5 overflow-x-auto rounded-lg border bg-white">
+                  <h3 className="px-4 pt-4 font-bold">Cobros por método</h3>
+                  <table className="w-full min-w-[480px] text-left text-sm">
+                    <thead><tr className="border-b text-slate-600"><th className="p-3">Método</th><th className="p-3">Hoy</th><th className="p-3">Este mes</th></tr></thead>
+                    <tbody>{Object.entries(paymentMethodLabels).map(([method, label]) => (
+                      <tr className="border-b last:border-0" key={method}>
+                        <th scope="row" className="p-3 font-medium">{label}</th>
+                        <td className="p-3">{formatMoney(summary.pagosPorMetodoHoy![method as keyof typeof paymentMethodLabels])}</td>
+                        <td className="p-3">{formatMoney(summary.pagosPorMetodoMes![method as keyof typeof paymentMethodLabels])}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
               )}
             </section>
 
@@ -209,6 +223,12 @@ export function SalesPage() {
                 Historial de ventas
               </h2>
               <div className="mb-4 flex flex-wrap justify-end gap-3">
+                <Link
+                  to="/admin/ventas/pagos"
+                  className="rounded-md border border-blue-700 px-4 py-2 font-semibold text-blue-700"
+                >
+                  Historial de cobros
+                </Link>
                 <Link
                   to="/admin/ventas/ordenes"
                   className="rounded-md border border-blue-700 px-4 py-2 font-semibold text-blue-700"
@@ -317,7 +337,7 @@ export function SalesPage() {
                             </td>
                             <td className="p-3">{sale.estado}</td>
                             <td className="p-3">{formatMoney(sale.total)}</td>
-                            <td className="p-3 text-slate-500">No disponible</td>
+                            <td className="p-3">{sale.estadoPago}{sale.estadoPago !== 'PAGADO' && sale.estado === 'CONFIRMADA' && <Link className="ml-2 whitespace-nowrap font-semibold text-blue-700 underline" to={`/admin/ventas/${sale.id}/cobrar`}>Registrar cobro</Link>}</td>
                             <td className="p-3">
                               {sale.tipoVenta === 'VENTA_DIRECTA' ? (
                                 <Link
@@ -469,9 +489,17 @@ export function SalesPage() {
                   <p className="mt-4 text-right text-lg font-bold">
                     Total: {formatMoney(selected.total)}
                   </p>
-                  <p className="mt-2 text-sm text-slate-500">
-                    Estado de pago: No disponible · módulo de pagos pendiente
-                  </p>
+                  <section className="mt-5 rounded-lg border p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="font-bold">Estado de pago: {selected.estadoPago}</h3>
+                        <p>Total pagado: {formatMoney(selected.totalPagado)} · Saldo pendiente: {formatMoney(selected.saldoPendiente)}</p>
+                      </div>
+                      {selected.estado === 'CONFIRMADA' && <Link className="rounded bg-blue-700 px-4 py-2 font-semibold text-white" to={selected.estadoPago === 'PAGADO' ? '/admin/ventas/pagos' : `/admin/ventas/${selected.id}/cobrar`}>{selected.estadoPago === 'PAGADO' ? 'Ver pagos' : 'Registrar cobro'}</Link>}
+                    </div>
+                    <h4 className="mt-4 font-semibold">Historial de pagos</h4>
+                    {selected.historialPagos.length === 0 ? <p className="mt-2 text-sm text-slate-600">Todavía no hay pagos registrados.</p> : <div className="mt-2 space-y-3">{selected.historialPagos.map((operation) => <article key={operation.id} className="rounded border bg-slate-50 p-3"><p className="font-semibold">{operation.numeroCobro} · {formatDate(operation.fechaRegistro)} · {operation.usuarioRegistro.displayName ?? 'Empleado'}</p>{operation.pagos.map((payment) => <p key={payment.id} className="mt-1 text-sm">{payment.metodoPago.replaceAll('_', ' ')} · {formatMoney(payment.monto)}{payment.referencia ? ` · Ref. ${payment.referencia}` : ''}{payment.entidadBancaria ? ` · ${payment.entidadBancaria}` : ''} · {payment.usuarioRegistro.displayName ?? 'Empleado'}</p>)}{Number(operation.efectivoRecibido) > 0 && <p className="text-sm">Efectivo recibido {formatMoney(operation.efectivoRecibido)} · cambio {formatMoney(operation.cambioEntregado)}</p>}{operation.observaciones && <p className="text-sm">{operation.observaciones}</p>}</article>)}</div>}
+                  </section>
                 </>
               )
             )}

@@ -324,7 +324,7 @@ export function DirectSalePage() {
         fechaActualizacionEsperada: draft.fechaActualizacion,
       })
       setSale(confirmed)
-      setNotice('Venta confirmada y existencias descontadas. Los pagos aún no están habilitados.')
+      setNotice('Venta confirmada y existencias descontadas. Ahora puedes registrar su cobro.')
       setMovements(await getDirectSaleMovements(token, confirmed.id))
     } catch (e) {
       const detail =
@@ -422,6 +422,7 @@ export function DirectSalePage() {
               </p>
               <p>Responsable: {sale?.usuarioRegistro.displayName ?? 'Empleado'}</p>
             </header>
+            {sale?.estado === 'CONFIRMADA' && <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4"><div><p className="font-bold">Estado de pago: {sale.estadoPago}</p><p>Total pagado: {money(sale.totalPagado)} · Saldo pendiente: {money(sale.saldoPendiente)}</p></div><Link className="rounded bg-blue-700 px-4 py-2 font-semibold text-white" to={sale.estadoPago === 'PAGADO' ? '/admin/ventas/pagos' : `/admin/ventas/${sale.id}/cobrar`}>{sale.estadoPago === 'PAGADO' ? 'Ver pagos' : 'Registrar cobro'}</Link></section>}
             {sale?.tipoVenta === 'ORDEN_TRABAJO' && sale.snapshotFacturacion && (
               <section className="grid gap-4 rounded-lg bg-slate-50 p-4 sm:grid-cols-2">
                 <div>
@@ -482,7 +483,7 @@ export function DirectSalePage() {
               </p>
             )}
             <p className="text-right text-xl font-bold">Total: {money(sale?.total ?? '0')}</p>
-            <p className="text-right text-sm text-slate-600">Estado de pago: no disponible · módulo de pagos pendiente.</p>
+            <section className="rounded-lg border p-4"><h3 className="font-bold">Historial de pagos</h3>{!sale?.historialPagos.length ? <p className="mt-2 text-sm text-slate-600">Todavía no hay pagos registrados.</p> : <div className="mt-3 space-y-3">{sale.historialPagos.map((operation) => <article key={operation.id} className="rounded border bg-slate-50 p-3"><p className="font-semibold">{operation.numeroCobro} · {new Intl.DateTimeFormat('es-HN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Tegucigalpa' }).format(new Date(operation.fechaRegistro))} · {operation.usuarioRegistro.displayName ?? 'Empleado'}</p>{operation.pagos.map((payment) => <p key={payment.id} className="mt-1 text-sm">{payment.metodoPago.replaceAll('_', ' ')} · {money(payment.monto)}{payment.referencia ? ` · Ref. ${payment.referencia}` : ''}{payment.entidadBancaria ? ` · ${payment.entidadBancaria}` : ''} · {payment.usuarioRegistro.displayName ?? 'Empleado'}</p>)}{Number(operation.efectivoRecibido) > 0 && <p className="text-sm">Efectivo recibido: {money(operation.efectivoRecibido)} · Cambio: {money(operation.cambioEntregado)}</p>}{operation.observaciones && <p className="text-sm">{operation.observaciones}</p>}</article>)}</div>}</section>
             {sale?.tipoVenta === 'VENTA_DIRECTA' && <>
               <h3 className="font-bold">Movimientos de inventario</h3>
               {movements.map((move) => (

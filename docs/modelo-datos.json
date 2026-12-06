@@ -87,6 +87,12 @@
       "REPUESTO",
       "SERVICIO",
       "MANO_OBRA"
+    ],
+    "MetodoPago": [
+      "EFECTIVO",
+      "TARJETA_DEBITO",
+      "TARJETA_CREDITO",
+      "TRANSFERENCIA_BANCARIA"
     ]
   },
   "models": [
@@ -184,6 +190,16 @@
         {
           "field": "ventasRegistradas",
           "target": "Venta",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "cobrosRegistrados",
+          "target": "OperacionCobro",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "pagosRegistrados",
+          "target": "Pago",
           "cardinality": "one-to-many"
         }
       ],
@@ -1802,6 +1818,16 @@
           "cardinality": "one-to-many",
           "target": "MovimientoInventario",
           "field": "movimientosInventario"
+        },
+        {
+          "field": "operacionesCobro",
+          "target": "OperacionCobro",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "pagos",
+          "target": "Pago",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": [
@@ -1984,6 +2010,140 @@
         [
           "trabajoRealizadoId"
         ]
+      ]
+    },
+    {
+      "name": "OperacionCobro",
+      "table": "OperacionCobro",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "numeroCobro",
+          "type": "String"
+        },
+        {
+          "name": "ventaId",
+          "type": "String"
+        },
+        {
+          "name": "efectivoRecibido",
+          "type": "Decimal"
+        },
+        {
+          "name": "cambioEntregado",
+          "type": "Decimal"
+        },
+        {
+          "name": "observaciones",
+          "type": "String"
+        },
+        {
+          "name": "usuarioRegistroId",
+          "type": "String"
+        },
+        {
+          "name": "claveIdempotencia",
+          "type": "String"
+        },
+        {
+          "name": "huellaSolicitud",
+          "type": "String"
+        },
+        {
+          "name": "fechaRegistro",
+          "type": "DateTime"
+        }
+      ],
+      "relations": [
+        {
+          "field": "venta",
+          "target": "Venta",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "usuarioRegistro",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "pagos",
+          "target": "Pago",
+          "cardinality": "one-to-many"
+        }
+      ]
+    },
+    {
+      "name": "Pago",
+      "table": "Pago",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "ventaId",
+          "type": "String"
+        },
+        {
+          "name": "operacionCobroId",
+          "type": "String"
+        },
+        {
+          "name": "numeroPago",
+          "type": "Int"
+        },
+        {
+          "name": "metodoPago",
+          "type": "MetodoPago"
+        },
+        {
+          "name": "monto",
+          "type": "Decimal"
+        },
+        {
+          "name": "moneda",
+          "type": "String"
+        },
+        {
+          "name": "referencia",
+          "type": "String"
+        },
+        {
+          "name": "entidadBancaria",
+          "type": "String"
+        },
+        {
+          "name": "observaciones",
+          "type": "String"
+        },
+        {
+          "name": "usuarioRegistroId",
+          "type": "String"
+        },
+        {
+          "name": "fechaRegistro",
+          "type": "DateTime"
+        }
+      ],
+      "relations": [
+        {
+          "field": "venta",
+          "target": "Venta",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "operacionCobro",
+          "target": "OperacionCobro",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "usuarioRegistro",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one"
+        }
       ]
     }
   ]

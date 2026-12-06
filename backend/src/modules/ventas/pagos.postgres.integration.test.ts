@@ -1,0 +1,134 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, describe, expect, it } from 'vitest'
+
+const enabled = process.env.RUN_INVENTORY_PG_TESTS === '1'
+const testDatabaseUrl = process.env.INVENTORY_TEST_DATABASE_URL
+if (enabled && !testDatabaseUrl) throw new Error('Usa una base PostgreSQL aislada para las pruebas de cobros.')
+if (testDatabaseUrl) process.env.DATABASE_URL = testDatabaseUrl
+
+const { prisma } = await import('../../config/database.js')
+const { Prisma } = await import('../../generated/prisma/client.js')
+const { generarNumeroVenta } = await import('./ventas.number.js')
+const { consultarResumenPago, listarPagosVenta, registrarCobro } = await import('./pagos.repository.js')
+
+async function saleFixture(total: string, estado: 'CONFIRMADA' | 'BORRADOR' | 'ANULADA' = 'CONFIRMADA') {
+  const userId = randomUUID()
+  await prisma.$executeRaw`INSERT INTO auth.users (id) VALUES (${userId}::uuid) ON CONFLICT (id) DO NOTHING`
+  await prisma.staffProfile.create({ data: { userId, role: 'ADMINISTRADOR', displayName: 'Cobros de prueba' } })
+  const sale = await prisma.venta.create({
+    data: {
+      numeroVenta: await generarNumeroVenta(),
+      tipoVenta: 'VENTA_DIRECTA',
+      usuarioRegistroId: userId,
+      estado,
+      moneda: 'HNL',
+      subtotal: new Prisma.Decimal(total),
+      descuentoTotal: new Prisma.Decimal(0),
+      impuestoTotal: new Prisma.Decimal(0),
+      total: new Prisma.Decimal(total),
+    },
+  })
+  return { userId, sale }
+}
+
+const run = enabled ? describe : describe.skip
+
+run('integración PostgreSQL de cobros', () => {
+  afterAll(async () => { await prisma.$disconnect() })
+
+  it('registra el efectivo como importe asignado y calcula el cambio', async () => {
+    const { userId, sale } = await saleFixture('1430.00')
+    const operation = await registrarCobro(sale.id, userId, {
+      claveIdempotencia: randomUUID(),
+      pagos: [{ metodoPago: 'EFECTIVO', monto: '1430.00' }],
+      efectivoRecibido: '1500.00',
+    })
+    expect(operation.numeroCobro).toMatch(/^COB-\d{6,}$/)
+    expect(operation.totalCobrado).toBe('1430.00')
+    expect(operation.cambioEntregado).toBe('70.00')
+    expect((await consultarResumenPago(sale.id)).saldoPendiente).toBe('0.00')
+    expect((await consultarResumenPago(sale.id)).estadoPago).toBe('PAGADO')
+  })
+
+  it('registra los tres métodos combinados en una sola operación sin movimientos de inventario', async () => {
+    const { userId, sale } = await saleFixture('2230.00')
+    const operation = await registrarCobro(sale.id, userId, {
+      claveIdempotencia: randomUUID(),
+      pagos: [
+        { metodoPago: 'EFECTIVO', monto: '1000.00' },
+        { metodoPago: 'TARJETA_DEBITO', monto: '730.00', referencia: 'POS-730', entidadBancaria: 'Banco A' },
+        { metodoPago: 'TRANSFERENCIA_BANCARIA', monto: '500.00', referencia: 'TRX-500', entidadBancaria: 'Banco B' },
+      ],
+      efectivoRecibido: '1200.00',
+    })
+    expect(operation).toMatchObject({ totalCobrado: '2230.00', cambioEntregado: '200.00' })
+    expect(operation.pagos).toHaveLength(3)
+    expect(await prisma.operacionCobro.count({ where: { ventaId: sale.id } })).toBe(1)
+    expect(await prisma.movimientoInventario.count({ where: { ventaId: sale.id } })).toBe(0)
+    expect(await prisma.pago.count({ where: { ventaId: sale.id } })).toBe(3)
+  })
+
+  it('devuelve el cobro original para una repetición idempotente y rechaza la misma clave con datos distintos', async () => {
+    const { userId, sale } = await saleFixture('500.00')
+    const claveIdempotencia = randomUUID()
+    const input = { claveIdempotencia, pagos: [{ metodoPago: 'EFECTIVO' as const, monto: '500.00' }], efectivoRecibido: '500.00' }
+    const first = await registrarCobro(sale.id, userId, input)
+    const repeated = await registrarCobro(sale.id, userId, input)
+    expect(repeated.numeroCobro).toBe(first.numeroCobro)
+    await expect(registrarCobro(sale.id, userId, { ...input, pagos: [{ metodoPago: 'EFECTIVO', monto: '400.00' }] })).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' })
+    expect(await prisma.operacionCobro.count({ where: { ventaId: sale.id } })).toBe(1)
+  })
+
+  it('recupera el mismo resultado cuando la misma clave se confirma concurrentemente', async () => {
+    const { userId, sale } = await saleFixture('350.00')
+    const input = {
+      claveIdempotencia: randomUUID(),
+      pagos: [{ metodoPago: 'EFECTIVO' as const, monto: '350.00' }],
+      efectivoRecibido: '350.00',
+    }
+    const results = await Promise.all([
+      registrarCobro(sale.id, userId, input),
+      registrarCobro(sale.id, userId, input),
+    ])
+    expect(results[0]?.numeroCobro).toBe(results[1]?.numeroCobro)
+    expect(await prisma.operacionCobro.count({ where: { ventaId: sale.id } })).toBe(1)
+    expect(await prisma.pago.count({ where: { ventaId: sale.id } })).toBe(1)
+  })
+
+  it('serializa dos intentos simultáneos y no permite cobrar más que el saldo', async () => {
+    const { userId, sale } = await saleFixture('2000.00')
+    const create = () => registrarCobro(sale.id, userId, {
+      claveIdempotencia: randomUUID(),
+      pagos: [{ metodoPago: 'EFECTIVO', monto: '2000.00' }],
+      efectivoRecibido: '2000.00',
+    })
+    const results = await Promise.allSettled([create(), create()])
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1)
+    expect((await consultarResumenPago(sale.id)).totalPagado).toBe('2000.00')
+    expect(await prisma.pago.count({ where: { ventaId: sale.id } })).toBe(1)
+  })
+
+  it('rechaza abonos, ventas no confirmadas y efectivo insuficiente sin insertar registros', async () => {
+    const { userId, sale } = await saleFixture('100.00')
+    await expect(registrarCobro(sale.id, userId, { claveIdempotencia: randomUUID(), pagos: [{ metodoPago: 'EFECTIVO', monto: '50.00' }], efectivoRecibido: '50.00' })).rejects.toMatchObject({ code: 'PAYMENT_MUST_COVER_BALANCE' })
+    await expect(registrarCobro(sale.id, userId, { claveIdempotencia: randomUUID(), pagos: [{ metodoPago: 'EFECTIVO', monto: '100.00' }], efectivoRecibido: '99.00' })).rejects.toMatchObject({ code: 'CASH_RECEIVED_INSUFFICIENT' })
+    const draft = await saleFixture('50.00', 'BORRADOR')
+    await expect(registrarCobro(draft.sale.id, draft.userId, { claveIdempotencia: randomUUID(), pagos: [{ metodoPago: 'EFECTIVO', monto: '50.00' }], efectivoRecibido: '50.00' })).rejects.toMatchObject({ code: 'SALE_NOT_PAYABLE' })
+    expect(await prisma.pago.count({ where: { ventaId: sale.id } })).toBe(0)
+    expect(await prisma.operacionCobro.count({ where: { ventaId: sale.id } })).toBe(0)
+  })
+
+  it('agrupa el historial por cobro y conserva referencias y responsables', async () => {
+    const { userId, sale } = await saleFixture('80.00')
+    const operation = await registrarCobro(sale.id, userId, {
+      claveIdempotencia: randomUUID(),
+      pagos: [{ metodoPago: 'TARJETA_CREDITO', monto: '80.00', referencia: 'AUTH-80', entidadBancaria: 'Banco C' }],
+      efectivoRecibido: '0',
+    })
+    const history = await listarPagosVenta(sale.id)
+    expect(history).toHaveLength(1)
+    expect(history[0]?.numeroCobro).toBe(operation.numeroCobro)
+    expect(history[0]?.pagos[0]).toMatchObject({ metodoPago: 'TARJETA_CREDITO', referencia: 'AUTH-80', monto: '80.00' })
+  })
+})

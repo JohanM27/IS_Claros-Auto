@@ -14,8 +14,15 @@ const summary = {
   totalVendidoMes: '0.00',
   totalCobrado: null,
   saldoPendiente: null,
+  ventasPagadas: null,
+  ventasPendientesPago: null,
+  totalCobradoHoy: null,
+  totalCobradoMes: null,
+  pagosPorMetodoHoy: null,
+  pagosPorMetodoMes: null,
   gananciaBrutaEstimada: null,
-  pagosDisponibles: false,
+  pagosDisponibles: true,
+  resumenFinancieroDisponible: false,
   moneda: 'HNL',
 }
 
@@ -29,6 +36,12 @@ function makeApp(
     orderPreview?: ReturnType<typeof vi.fn>
     confirmOrderSale?: ReturnType<typeof vi.fn>
     getOrderSale?: ReturnType<typeof vi.fn>
+    paymentSummary?: ReturnType<typeof vi.fn>
+    listSalePayments?: ReturnType<typeof vi.fn>
+    registerPayment?: ReturnType<typeof vi.fn>
+    listPayments?: ReturnType<typeof vi.fn>
+    getPayment?: ReturnType<typeof vi.fn>
+    paymentsSummary?: ReturnType<typeof vi.fn>
   } = {},
 ) {
   return createApp({
@@ -44,6 +57,12 @@ function makeApp(
       orderPreview: options.orderPreview ?? vi.fn().mockResolvedValue({ huellaVistaPrevia: 'a'.repeat(64) }),
       confirmOrderSale: options.confirmOrderSale ?? vi.fn().mockResolvedValue({ id: userId }),
       getOrderSale: options.getOrderSale ?? vi.fn().mockResolvedValue({ id: userId }),
+      paymentSummary: options.paymentSummary ?? vi.fn().mockResolvedValue({ id: userId, saldoPendiente: '20.00' }),
+      listSalePayments: options.listSalePayments ?? vi.fn().mockResolvedValue([]),
+      registerPayment: options.registerPayment ?? vi.fn().mockResolvedValue({ id: userId, numeroCobro: 'COB-000001' }),
+      listPayments: options.listPayments ?? vi.fn().mockResolvedValue({ data: [], pagination }),
+      getPayment: options.getPayment ?? vi.fn().mockResolvedValue(null),
+      paymentsSummary: options.paymentsSummary ?? vi.fn().mockResolvedValue({ totalCobrado: '0.00' }),
     },
   })
 }
@@ -216,5 +235,53 @@ describe('API inicial de ventas', () => {
       .send({ detalles: [] })
     expect(response.status).toBe(400)
     expect(response.body.error.code).toBe('VALIDATION_ERROR')
+  })
+
+  it('registra cobros completos desde el empleado autenticado y bloquea otros roles', async () => {
+    const registerPayment = vi.fn().mockResolvedValue({ id: userId, numeroCobro: 'COB-000001' })
+    const payload = {
+      claveIdempotencia: '81aa683b-2060-40bb-a7d1-723ca96e4488',
+      pagos: [{ metodoPago: 'EFECTIVO', monto: '20.00' }],
+      efectivoRecibido: '25.00',
+    }
+    const receptionist = await request(makeApp('RECEPCIONISTA', { registerPayment }))
+      .post(`/api/ventas/${userId}/pagos`)
+      .set('Authorization', 'Bearer staff')
+      .send(payload)
+    expect(receptionist.status).toBe(201)
+    expect(registerPayment).toHaveBeenCalledWith(userId, userId, payload)
+
+    const mechanicRegister = vi.fn()
+    const mechanic = await request(makeApp('MECANICO', { registerPayment: mechanicRegister }))
+      .post(`/api/ventas/${userId}/pagos`)
+      .set('Authorization', 'Bearer staff')
+      .send(payload)
+    expect(mechanic.status).toBe(403)
+    expect(mechanicRegister).not.toHaveBeenCalled()
+  })
+
+  it('valida referencias y reserva el resumen global de cobros al administrador', async () => {
+    const registerPayment = vi.fn()
+    const invalidPayment = await request(makeApp('RECEPCIONISTA', { registerPayment }))
+      .post(`/api/ventas/${userId}/pagos`)
+      .set('Authorization', 'Bearer staff')
+      .send({
+        claveIdempotencia: '81aa683b-2060-40bb-a7d1-723ca96e4488',
+        pagos: [{ metodoPago: 'TARJETA_DEBITO', monto: '20.00' }],
+      })
+    expect(invalidPayment.status).toBe(400)
+    expect(registerPayment).not.toHaveBeenCalled()
+
+    const paymentsSummary = vi.fn().mockResolvedValue({ totalCobrado: '20.00' })
+    const admin = await request(makeApp('ADMINISTRADOR', { paymentsSummary }))
+      .get('/api/ventas/pagos/resumen')
+      .set('Authorization', 'Bearer staff')
+    expect(admin.status).toBe(200)
+    expect(admin.body.data.totalCobrado).toBe('20.00')
+    const receptionist = await request(makeApp('RECEPCIONISTA', { paymentsSummary }))
+      .get('/api/ventas/pagos/resumen')
+      .set('Authorization', 'Bearer staff')
+    expect(receptionist.status).toBe(403)
+    expect(paymentsSummary).toHaveBeenCalledOnce()
   })
 })

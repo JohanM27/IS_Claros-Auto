@@ -31,6 +31,8 @@ model StaffProfile {
   repuestosOrdenCreados  OrdenTrabajoRepuesto[] @relation("WorkOrderPartCreatedBy")
   repuestosOrdenEditados OrdenTrabajoRepuesto[] @relation("WorkOrderPartUpdatedBy")
   ventasRegistradas     Venta[]
+  cobrosRegistrados     OperacionCobro[]
+  pagosRegistrados      Pago[]
 }
 
 enum UnidadMedidaRepuesto {
@@ -309,6 +311,13 @@ enum EstadoVenta {
   ANULADA
 }
 
+enum MetodoPago {
+  EFECTIVO
+  TARJETA_DEBITO
+  TARJETA_CREDITO
+  TRANSFERENCIA_BANCARIA
+}
+
 enum TipoDetalleVenta {
   REPUESTO
   SERVICIO
@@ -439,11 +448,56 @@ model Venta {
   usuarioRegistro    StaffProfile   @relation(fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   detalles           DetalleVenta[]
   movimientosInventario MovimientoInventario[]
+  operacionesCobro   OperacionCobro[]
+  pagos              Pago[]
 
   @@index([estado, fechaCreacion(sort: Desc)])
   @@index([tipoVenta, fechaCreacion(sort: Desc)])
   @@index([clienteId, fechaCreacion(sort: Desc)])
   @@index([usuarioRegistroId, fechaCreacion(sort: Desc)])
+}
+
+model OperacionCobro {
+  id                   String       @id @default(uuid()) @db.Uuid
+  numeroCobro          String       @unique @db.VarChar(20)
+  ventaId              String       @db.Uuid
+  efectivoRecibido     Decimal      @default(0) @db.Decimal(14, 2)
+  cambioEntregado      Decimal      @default(0) @db.Decimal(14, 2)
+  observaciones        String?      @db.VarChar(1000)
+  usuarioRegistroId    String       @db.Uuid
+  claveIdempotencia    String       @unique @db.Uuid
+  huellaSolicitud      String       @db.Char(64)
+  fechaRegistro        DateTime     @default(now()) @db.Timestamptz(3)
+  venta                Venta        @relation(fields: [ventaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  usuarioRegistro     StaffProfile @relation(fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  pagos                Pago[]
+
+  @@index([ventaId, fechaRegistro(sort: Desc)])
+  @@index([usuarioRegistroId, fechaRegistro(sort: Desc)])
+  @@unique([id, ventaId, usuarioRegistroId])
+}
+
+model Pago {
+  id                   String          @id @default(uuid()) @db.Uuid
+  ventaId              String          @db.Uuid
+  operacionCobroId     String          @db.Uuid
+  numeroPago           Int
+  metodoPago           MetodoPago
+  monto                Decimal         @db.Decimal(14, 2)
+  moneda               String          @default("HNL") @db.Char(3)
+  referencia           String?         @db.VarChar(150)
+  entidadBancaria      String?         @db.VarChar(120)
+  observaciones        String?         @db.VarChar(1000)
+  usuarioRegistroId    String          @db.Uuid
+  fechaRegistro        DateTime        @default(now()) @db.Timestamptz(3)
+  venta                Venta           @relation(fields: [ventaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  operacionCobro       OperacionCobro  @relation(fields: [operacionCobroId, ventaId, usuarioRegistroId], references: [id, ventaId, usuarioRegistroId], onDelete: Restrict, onUpdate: Cascade)
+  usuarioRegistro     StaffProfile    @relation(fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([operacionCobroId, numeroPago])
+  @@index([ventaId, fechaRegistro(sort: Desc)])
+  @@index([metodoPago, fechaRegistro(sort: Desc)])
+  @@index([usuarioRegistroId, fechaRegistro(sort: Desc)])
 }
 
 model DetalleVenta {
