@@ -32,6 +32,24 @@ function quantity(value: string) {
   return Number(value).toString()
 }
 
+function createUuid() {
+  const cryptoApi = globalThis.crypto
+  if (typeof cryptoApi?.randomUUID === 'function') return cryptoApi.randomUUID()
+
+  const bytes = new Uint8Array(16)
+  if (typeof cryptoApi?.getRandomValues === 'function') {
+    cryptoApi.getRandomValues(bytes)
+  } else {
+    for (let index = 0; index < bytes.length; index += 1) {
+      bytes[index] = Math.floor(Math.random() * 256)
+    }
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
 export function DirectSalePage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -61,7 +79,7 @@ export function DirectSalePage() {
   const [scanText, setScanText] = useState('')
   const scanInput = useRef<HTMLInputElement>(null)
   const scanKey = useRef<string | null>(null)
-  const createKey = useRef<string>(crypto.randomUUID())
+  const createKey = useRef<string | null>(null)
   const readOnly = Boolean(sale && sale.estado !== 'BORRADOR')
 
   useEffect(() => {
@@ -254,7 +272,7 @@ export function DirectSalePage() {
               ...saleInput,
               fechaActualizacionEsperada: sale.fechaActualizacion,
             })
-          : await createDirectSaleDraft(token, saleInput, createKey.current)
+          : await createDirectSaleDraft(token, saleInput, (createKey.current ??= createUuid()))
       setSale(saved)
       setNotice('Borrador guardado en el servidor.')
       if (!id) navigate(`/admin/ventas/${saved.id}`, { replace: true })
@@ -279,7 +297,7 @@ export function DirectSalePage() {
     try {
       let draft = sale
       if (!draft) {
-        draft = await createDirectSaleDraft(token, saleInput, createKey.current)
+        draft = await createDirectSaleDraft(token, saleInput, (createKey.current ??= createUuid()))
         setSale(draft)
         navigate(`/admin/ventas/${draft.id}`, { replace: true })
         if (cartPricesChanged(draft) || Number(draft.total) !== Number(total.toFixed(2))) {
@@ -302,7 +320,7 @@ export function DirectSalePage() {
         draft = refreshed
       }
       const confirmed = await confirmDirectSale(token, draft.id, {
-        claveIdempotencia: crypto.randomUUID(),
+        claveIdempotencia: createUuid(),
         fechaActualizacionEsperada: draft.fechaActualizacion,
       })
       setSale(confirmed)
