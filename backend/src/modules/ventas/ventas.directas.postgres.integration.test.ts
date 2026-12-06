@@ -175,11 +175,12 @@ describe.skipIf(!enabled)('ventas directas con PostgreSQL aislado', () => {
     ])
     expect(outcomes.filter((item) => item.status === 'fulfilled')).toHaveLength(1)
     expect(outcomes.filter((item) => item.status === 'rejected')).toHaveLength(1)
+    const expectedRemainingStock = outcomes[0]?.status === 'fulfilled' ? '1.000' : '2.000'
     const stock = await prisma.repuesto.findUniqueOrThrow({
       where: { id: f.productId },
       select: { stockActual: true },
     })
-    expect(stock.stockActual.toFixed(3)).toBe('1.000')
+    expect(stock.stockActual.toFixed(3)).toBe(expectedRemainingStock)
     expect(
       await prisma.movimientoInventario.count({
         where: { repuestoId: f.productId, motivo: 'VENTA_DIRECTA' },
