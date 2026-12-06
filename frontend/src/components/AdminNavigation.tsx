@@ -37,6 +37,9 @@ export function AdminNavigation({ title, employee, onSignOut }: AdminNavigationP
         <NavLink to="/admin/ventas" className={linkClassName}>
           Ventas y facturación
         </NavLink>
+        <NavLink to="/admin/ventas/pagos" className={linkClassName}>
+          Cobros
+        </NavLink>
         <NavLink to="/admin/inventario/categorias" className={linkClassName}>
           Categorías
         </NavLink>

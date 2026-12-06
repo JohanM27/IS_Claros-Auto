@@ -56,6 +56,10 @@ const salesMigration = readFileSync(
   new URL('../prisma/migrations/20261206100000_estructura_ventas/migration.sql', import.meta.url),
   'utf8',
 )
+const paymentsMigration = readFileSync(
+  new URL('../prisma/migrations/20261209100000_metodos_pago_ventas/migration.sql', import.meta.url),
+  'utf8',
+)
 const modelData = JSON.parse(
   readFileSync(new URL('../../docs/modelo-datos.json', import.meta.url), 'utf8'),
 ) as {
@@ -213,5 +217,24 @@ describe('modelo Prisma documentado', () => {
     expect(salesMigration).not.toMatch(
       /UPDATE "Repuesto"|UPDATE "MovimientoInventario"|INSERT INTO "MovimientoInventario"/,
     )
+  })
+
+  it('prepara pagos completos con numeración, integridad e historial inmutable', () => {
+    expect(paymentsMigration).toContain('CREATE TYPE "MetodoPago"')
+    expect(paymentsMigration).toContain('CREATE SEQUENCE "OperacionCobro_numeroCobro_seq"')
+    expect(paymentsMigration).toContain('CREATE TABLE "OperacionCobro"')
+    expect(paymentsMigration).toContain('CREATE TABLE "Pago"')
+    expect(paymentsMigration).toContain('"monto" DECIMAL(14,2) NOT NULL')
+    expect(paymentsMigration).toContain('OperacionCobro_pagos_required')
+    expect(paymentsMigration).toContain('OperacionCobro_inmutable')
+    expect(paymentsMigration).toContain('Pago_inmutable')
+    expect(paymentsMigration).toContain('ENABLE ROW LEVEL SECURITY')
+    expect(paymentsMigration).toContain('REVOKE ALL ON TABLE "OperacionCobro", "Pago" FROM anon, authenticated')
+    expect(modelData.enums.MetodoPago).toEqual([
+      'EFECTIVO',
+      'TARJETA_DEBITO',
+      'TARJETA_CREDITO',
+      'TRANSFERENCIA_BANCARIA',
+    ])
   })
 })

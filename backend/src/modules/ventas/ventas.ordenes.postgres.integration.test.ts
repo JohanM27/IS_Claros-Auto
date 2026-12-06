@@ -195,7 +195,7 @@ describe.skipIf(!enabled)('facturación desde órdenes · PostgreSQL aislado', (
     expect(await prisma.movimientoInventario.count({ where: { repuestoOrdenId: f.partLineId } })).toBe(2)
     expect((await prisma.repuesto.findUniqueOrThrow({ where: { id: f.productId } })).stockActual.toFixed(3)).toBe('9.500')
     expect(await prisma.venta.count({ where: { ordenTrabajoId: f.orderId, estado: 'CONFIRMADA' } })).toBe(1)
-    expect(sale?.estadoPago).toBeNull()
+      expect(sale?.estadoPago).toBe('PENDIENTE')
   })
 
   it('rechaza clave reutilizada con otra huella y evita facturar otra vez', async () => {

@@ -7,6 +7,15 @@ import { consultarResumenVentas, consultarVenta, listarVentas } from './ventas.r
 import type { FiltrosVentas } from './ventas.validation.js'
 import { filtrosVentasSchema } from './ventas.validation.js'
 import {
+  consultarOperacionCobro,
+  consultarResumenCobros,
+  consultarResumenPago,
+  listarOperacionesCobro,
+  listarPagosVenta,
+  registrarCobro,
+} from './pagos.repository.js'
+import { filtrosPagosSchema, registrarCobroSchema } from './pagos.validation.js'
+import {
   actualizarBorradorVentaDirecta,
   buscarCatalogoVentas,
   confirmarBorradorVentaDirecta,
@@ -49,6 +58,12 @@ export function crearRutasVentas(
     orderPreview?: typeof obtenerVistaPreviaOrden
     confirmOrderSale?: typeof confirmarVentaDesdeOrden
     getOrderSale?: typeof obtenerVentaDeOrden
+    paymentSummary?: typeof consultarResumenPago
+    listSalePayments?: typeof listarPagosVenta
+    registerPayment?: typeof registrarCobro
+    listPayments?: typeof listarOperacionesCobro
+    getPayment?: typeof consultarOperacionCobro
+    paymentsSummary?: typeof consultarResumenCobros
   } = {},
 ) {
   const router = Router()
@@ -59,7 +74,90 @@ export function crearRutasVentas(
   const orderPreview = dependencies.orderPreview ?? obtenerVistaPreviaOrden
   const confirmOrderSale = dependencies.confirmOrderSale ?? confirmarVentaDesdeOrden
   const getOrderSale = dependencies.getOrderSale ?? obtenerVentaDeOrden
+  const paymentSummary = dependencies.paymentSummary ?? consultarResumenPago
+  const listSalePayments = dependencies.listSalePayments ?? listarPagosVenta
+  const registerPayment = dependencies.registerPayment ?? registrarCobro
+  const listPayments = dependencies.listPayments ?? listarOperacionesCobro
+  const getPayment = dependencies.getPayment ?? consultarOperacionCobro
+  const paymentsSummary = dependencies.paymentsSummary ?? consultarResumenCobros
   const authorize = [authenticate, requireRoles('ADMINISTRADOR', 'RECEPCIONISTA')]
+
+  router.get('/pagos/resumen', authenticate, requireRoles('ADMINISTRADOR'), async (_request, response, next) => {
+    try {
+      response.set('Cache-Control', 'no-store').json({ data: await paymentsSummary() })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.get('/pagos', ...authorize, async (request, response, next) => {
+    try {
+      const parsed = filtrosPagosSchema.safeParse(request.query)
+      if (!parsed.success)
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Los filtros o la paginación no son válidos.', {
+          fieldErrors: parsed.error.flatten().fieldErrors,
+        })
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const result = await listPayments(parsed.data, employee.role === 'ADMINISTRADOR' ? undefined : employee.userId)
+      response.set('Cache-Control', 'no-store').json({ data: result.data, pagination: result.pagination })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.get('/pagos/:id', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.id)
+      if (!id.success) throw new HttpError(400, 'VALIDATION_ERROR', 'El identificador del cobro no es válido.')
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const payment = await getPayment(id.data)
+      if (!payment) throw new HttpError(404, 'PAYMENT_NOT_FOUND', 'No se encontró el cobro solicitado.')
+      if (employee.role !== 'ADMINISTRADOR' && payment.usuarioRegistro.userId !== employee.userId)
+        throw new HttpError(403, 'INSUFFICIENT_PERMISSIONS', 'Solo puedes consultar cobros registrados por tu cuenta.')
+      response.set('Cache-Control', 'no-store').json({ data: payment })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.get('/:ventaId/resumen-pago', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.ventaId)
+      if (!id.success) throw new HttpError(400, 'VALIDATION_ERROR', 'El identificador de venta no es válido.')
+      response.set('Cache-Control', 'no-store').json({ data: await paymentSummary(id.data) })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.get('/:ventaId/pagos', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.ventaId)
+      if (!id.success) throw new HttpError(400, 'VALIDATION_ERROR', 'El identificador de venta no es válido.')
+      response.set('Cache-Control', 'no-store').json({ data: await listSalePayments(id.data) })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.post('/:ventaId/pagos', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.ventaId)
+      const parsed = registrarCobroSchema.safeParse(request.body)
+      if (!id.success || !parsed.success)
+        throw new HttpError(400, 'VALIDATION_ERROR', 'La venta o los datos del cobro no son válidos.', {
+          fieldErrors: parsed.success ? undefined : parsed.error.flatten().fieldErrors,
+        })
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const operation = await registerPayment(id.data, employee.userId, parsed.data)
+      response.status(201).set('Cache-Control', 'no-store').json({ data: operation })
+    } catch (error) {
+      next(error)
+    }
+  })
 
   router.get('/ordenes-pendientes', ...authorize, async (request, response, next) => {
     try {
@@ -292,9 +390,10 @@ export function crearRutasVentas(
     }
   })
 
-  router.get('/resumen', ...authorize, async (_request, response, next) => {
+  router.get('/resumen', ...authorize, async (request, response, next) => {
     try {
-      response.set('Cache-Control', 'no-store').json({ data: await summary() })
+      const employee = request.employeeIdentity
+      response.set('Cache-Control', 'no-store').json({ data: await summary(employee?.role === 'ADMINISTRADOR') })
     } catch (error) {
       next(error)
     }

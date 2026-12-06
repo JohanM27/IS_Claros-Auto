@@ -35,7 +35,28 @@ flowchart TD
   H -.-> J[Sin pagos ni movimientos de inventario]
 ```
 
-El detalle de venta distingue el origen, presenta la orden original y el vehículo congelado. Los costos históricos se incluyen solo para administradores. El historial usa los filtros y la paginación existentes; el resumen suma ventas confirmadas, sin incrementar cobros ni ganancias realizadas.
+El detalle de venta distingue el origen, presenta la orden original y el vehículo congelado. Los costos históricos se incluyen solo para administradores. El historial muestra el total pagado y saldo pendiente calculados a partir de registros `Pago`; el resumen separa total vendido de total efectivamente cobrado. Los administradores ven indicadores globales y por método, sumados por la fecha real de cada pago; las recepcionistas no reciben resumen financiero administrativo.
+
+## Métodos de pago y registro de cobros
+
+La ruta `/admin/ventas/:ventaId/cobrar` registra un cobro completo de una venta confirmada. La página obtiene del servidor el total, pagos previos y saldo; permite efectivo, tarjeta de débito, tarjeta de crédito y transferencia, incluso combinados. La suma debe cubrir exactamente el saldo pendiente. Los pagos parciales y abonos en fechas distintas quedan para el commit 45.
+
+Cada confirmación crea una `OperacionCobro` (`COB-000001`, etc.) y uno o más registros `Pago` en una transacción serializable. La secuencia PostgreSQL es única y no reutiliza números. El servidor calcula el total, efectivo asignado y cambio con `Prisma.Decimal`, bloquea la venta y recalcula su saldo antes de escribir. La clave idempotente con huella evita duplicados; la autorización también vincula la repetición al usuario que creó la operación. El historial es inmutable en base de datos.
+
+Para efectivo se registra como pago únicamente la cantidad asignada a la venta; `efectivoRecibido` y `cambioEntregado` son datos de caja asociados a la operación. Tarjetas y transferencias se registran manualmente después de confirmar la aprobación en el POS o la recepción en el banco. Se almacenan referencias, nunca PAN, CVV, PIN, vencimiento ni credenciales. No existe integración automática con bancos o pasarelas.
+
+Registrar un pago no modifica ventas, existencias, movimientos de inventario ni estados de órdenes de trabajo. El estado de pago se deriva de pagos existentes: `PENDIENTE` sin pagos, `PAGADO` con saldo cero. `PAGO_PARCIAL` queda contemplado para futuras entregas y no es alcanzable mediante este flujo de pagos completos.
+
+### Endpoints de cobros
+
+- `GET /api/ventas/:ventaId/resumen-pago`: resumen de saldo, origen y cliente.
+- `POST /api/ventas/:ventaId/pagos`: registra una operación completa e idempotente.
+- `GET /api/ventas/:ventaId/pagos`: historial de la venta.
+- `GET /api/ventas/pagos`: historial paginado con búsqueda, método y fechas; administradores ven todo y recepcionistas solo sus operaciones.
+- `GET /api/ventas/pagos/:id`: detalle; recepcionistas solo consultan operaciones propias.
+- `GET /api/ventas/pagos/resumen`: indicadores globales y por método, solo administrador.
+
+La pantalla `/admin/ventas/pagos` permite buscar, filtrar y paginar operaciones. Las ventas directas y las ventas generadas desde órdenes enlazan a su pantalla de cobro o historial.
 
 ## Endpoints
 
@@ -47,7 +68,7 @@ Todos requieren un token de Supabase válido y rol `ADMINISTRADOR` o `RECEPCIONI
 - `GET /api/ventas/ordenes/:ordenId/venta`: consulta la venta relacionada, si existe.
 - `GET /api/ventas/:id`: detalle compartido de venta directa o desde orden.
 - `GET /api/ventas`: historial compartido con tipo, estado, cliente, número de orden y fechas.
-- `GET /api/ventas/resumen`: indicadores de ventas confirmadas, sin pagos.
+- `GET /api/ventas/resumen`: indicadores de ventas confirmadas y, solo para administradores, montos cobrados, saldos y desglose por método.
 
 La interfaz de órdenes usa `/admin/ventas/ordenes` y `/admin/ventas/facturar-orden/:ordenId`. El detalle de venta se consulta en `/admin/ventas/:id`.
 
@@ -55,16 +76,17 @@ La interfaz de órdenes usa `/admin/ventas/ordenes` y `/admin/ventas/facturar-or
 
 Se reutilizan `Venta`, `DetalleVenta`, `WorkOrder`, `OrdenTrabajoRepuesto`, `MovimientoInventario`, `Customer`, `Vehicle`, `StaffProfile` y `TrabajoRealizado`. El esquema ya disponía de la relación única entre venta y orden, tipos `ORDEN_TRABAJO`/`CONFIRMADA`, referencias históricas de detalle e idempotencia. La nueva columna nullable `Venta.snapshotFacturacion` conserva cliente, vehículo, placa, kilometraje, mecánico y fechas al confirmar.
 
-La migración aditiva `20261208100000_snapshot_facturacion_orden_trabajo` agrega únicamente esa columna JSONB. Está preparada en el repositorio; **no se aplicó a Supabase de producción**. Antes de desplegar el código, aplicar la migración en el entorno correspondiente de acuerdo con el procedimiento de despliegue. No usar `migrate reset` ni sobrescribir migraciones anteriores.
+La migración aditiva `20261208100000_snapshot_facturacion_orden_trabajo` agrega únicamente esa columna JSONB. La migración `20261209100000_metodos_pago_ventas` agrega el enum, tablas, secuencia, relaciones e integridad para cobros y pagos. Ambas están preparadas en el repositorio; **esta tarea no las aplica a Supabase de producción**. Antes de desplegar el código, aplicar las migraciones en el entorno correspondiente de acuerdo con el procedimiento de despliegue. No usar `migrate reset` ni sobrescribir migraciones anteriores.
 
 ## Funcionalidad pendiente
 
-No se implementan pagos, abonos, cuentas por cobrar, caja, descuentos, promociones, impuestos definitivos, CAI, numeración fiscal, anulaciones de ventas confirmadas ni impresión de documentos. Una venta confirmada no significa que esté pagada y no debe presentarse como factura fiscal ante el SAR.
+No se implementan pagos parciales o abonos en fechas diferentes, cuentas por cobrar, apertura/cierre/arqueo de caja, anulación o reembolso de pagos, descuentos, promociones, impuestos definitivos, CAI, numeración fiscal ni impresión de documentos. Una venta confirmada no significa que esté pagada y el número de cobro no es una autorización fiscal del SAR.
 
 ## Verificaciones
 
 - `npm test` ejecuta las pruebas unitarias y de API.
 - Las pruebas PostgreSQL de venta directa y facturación desde órdenes requieren `RUN_INVENTORY_PG_TESTS=1` y `INVENTORY_TEST_DATABASE_URL` apuntando a una base descartable con las migraciones aplicadas. No apuntar esas pruebas a la base real del taller.
+- Las pruebas PostgreSQL de cobros también son optativas mediante `RUN_INVENTORY_PG_TESTS=1` y `INVENTORY_TEST_DATABASE_URL`, y requieren una base descartable con las migraciones aplicadas. No se ejecutan contra `DATABASE_URL` normal.
 - `npm run lint` revisa frontend y backend.
 - `npm --prefix backend run db:validate` valida el esquema Prisma sin conectarse a la base.
 - `npm --prefix backend run build` y `npm --prefix frontend run build` compilan los servicios.

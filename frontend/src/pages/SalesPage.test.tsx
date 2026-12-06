@@ -50,10 +50,17 @@ beforeEach(() => {
     totalVendidoHoy: '0.00',
     ventasMes: 0,
     totalVendidoMes: '0.00',
-    totalCobrado: null,
-    saldoPendiente: null,
+    totalCobrado: '0.00',
+    saldoPendiente: '0.00',
+    ventasPagadas: 0,
+    ventasPendientesPago: 0,
+    totalCobradoHoy: '0.00',
+    totalCobradoMes: '0.00',
+    pagosPorMetodoHoy: { EFECTIVO: '0.00', TARJETA_DEBITO: '0.00', TARJETA_CREDITO: '0.00', TRANSFERENCIA_BANCARIA: '0.00' },
+    pagosPorMetodoMes: { EFECTIVO: '0.00', TARJETA_DEBITO: '0.00', TARJETA_CREDITO: '0.00', TRANSFERENCIA_BANCARIA: '0.00' },
     gananciaBrutaEstimada: null,
-    pagosDisponibles: false,
+    pagosDisponibles: true,
+    resumenFinancieroDisponible: true,
     moneda: 'HNL',
   })
 })
@@ -63,10 +70,12 @@ afterEach(() => {
 })
 
 describe('página inicial de ventas', () => {
-  it('muestra el estado vacío real y aclara que los pagos no están disponibles', async () => {
+  it('muestra el estado vacío y el resumen de cobros disponible', async () => {
     renderPage()
     expect(await screen.findByText('Todavía no hay ventas registradas.')).toBeTruthy()
-    expect(screen.getAllByText(/No disponible · módulo de pagos pendiente/)).toHaveLength(3)
+    expect(screen.getByText('Historial de cobros')).toBeTruthy()
+    expect(screen.getByText('Total cobrado')).toBeTruthy()
+    expect(screen.getByText('Cobros por método')).toBeTruthy()
     expect(mocks.list).toHaveBeenCalledWith('access-token', { page: 1, pageSize: 10 })
     expect(mocks.summary).toHaveBeenCalledOnce()
   })

@@ -1,6 +1,8 @@
 import { prisma } from '../../config/database.js'
 import { Prisma } from '../../generated/prisma/client.js'
 import type { FiltrosVentas } from './ventas.validation.js'
+import { calcularSaldoPendienteVenta } from './ventas.monetario.js'
+import { sumarImportesVenta } from './ventas.monetario.js'
 
 function dateBoundary(value: string, endExclusive = false) {
   const date = new Date(`${value}T00:00:00-06:00`)
@@ -62,7 +64,10 @@ function serializeSale(row: {
   cliente: { id: string; name: string; phone: string } | null
   ordenTrabajo: { id: string; numeroOrden: string; estado: string } | null
   usuarioRegistro: { userId: string; displayName: string | null }
+  pagos?: Array<{ monto: Prisma.Decimal }>
 }) {
+  const paid = sumarImportesVenta(row.pagos?.map((payment) => payment.monto) ?? [])
+  const balance = calcularSaldoPendienteVenta(row.total, row.pagos?.map((payment) => payment.monto) ?? [])
   const snapshot =
     row.snapshotFacturacion &&
     typeof row.snapshotFacturacion === 'object' &&
@@ -78,7 +83,9 @@ function serializeSale(row: {
     numeroVenta: row.numeroVenta,
     tipoVenta: row.tipoVenta,
     estado: row.estado,
-    estadoPago: null,
+    estadoPago: paid.isZero() ? 'PENDIENTE' : balance.isZero() ? 'PAGADO' : 'PAGO_PARCIAL',
+    totalPagado: paid.toFixed(2),
+    saldoPendiente: balance.toFixed(2),
     moneda: row.moneda.trim(),
     subtotal: row.subtotal.toFixed(2),
     descuentoTotal: row.descuentoTotal.toFixed(2),
@@ -126,6 +133,7 @@ export async function listarVentas(filters: FiltrosVentas) {
         cliente: { select: { id: true, name: true, phone: true } },
         ordenTrabajo: { select: { id: true, numeroOrden: true, estado: true } },
         usuarioRegistro: { select: { userId: true, displayName: true } },
+        pagos: { select: { monto: true } },
       },
     }),
   ])
@@ -181,6 +189,17 @@ export async function consultarVenta(id: string, includeCosts: boolean) {
         },
       },
       usuarioRegistro: { select: { userId: true, displayName: true } },
+      pagos: { select: { monto: true } },
+      operacionesCobro: {
+        orderBy: [{ fechaRegistro: 'desc' }, { id: 'desc' }],
+        include: {
+          usuarioRegistro: { select: { userId: true, displayName: true } },
+          pagos: {
+            orderBy: [{ numeroPago: 'asc' }],
+            include: { usuarioRegistro: { select: { userId: true, displayName: true } } },
+          },
+        },
+      },
       detalles: {
         orderBy: [{ fechaCreacion: 'asc' }, { id: 'asc' }],
         select: {
@@ -206,6 +225,26 @@ export async function consultarVenta(id: string, includeCosts: boolean) {
   if (!row) return null
   return {
     ...serializeSale(row),
+    historialPagos: row.operacionesCobro.map((operation) => ({
+      id: operation.id,
+      numeroCobro: operation.numeroCobro,
+      totalCobrado: sumarImportesVenta(operation.pagos.map((payment) => payment.monto)).toFixed(2),
+      fechaRegistro: operation.fechaRegistro.toISOString(),
+      efectivoRecibido: operation.efectivoRecibido.toFixed(2),
+      cambioEntregado: operation.cambioEntregado.toFixed(2),
+      observaciones: operation.observaciones,
+      usuarioRegistro: operation.usuarioRegistro,
+      pagos: operation.pagos.map((payment) => ({
+        id: payment.id,
+        metodoPago: payment.metodoPago,
+        monto: payment.monto.toFixed(2),
+        referencia: payment.referencia,
+        entidadBancaria: payment.entidadBancaria,
+        observaciones: payment.observaciones,
+        fechaRegistro: payment.fechaRegistro.toISOString(),
+        usuarioRegistro: payment.usuarioRegistro,
+      })),
+    })),
     detalles: row.detalles.map((detail) => ({
       ...detail,
       cantidad: detail.cantidad.toFixed(3),
@@ -225,15 +264,27 @@ function amount(value: Prisma.Decimal | null) {
   return (value ?? new Prisma.Decimal(0)).toFixed(2)
 }
 
-export async function consultarResumenVentas(now = new Date()) {
+export async function consultarResumenVentas(includeFinancials = false, now = new Date()) {
   const today = hondurasDate(now)
   const [year, month] = today.split('-')
   const todayStart = dateBoundary(today)
   const tomorrowStart = dateBoundary(today, true)
   const monthStart = dateBoundary(`${year}-${month}-01`)
   const confirmed = { estado: 'CONFIRMADA' as const }
-  const [ventasConfirmadas, all, ventasHoy, todayAggregate, ventasMes, monthAggregate] =
-    await Promise.all([
+  const [
+    ventasConfirmadas,
+    all,
+    ventasHoy,
+    todayAggregate,
+    ventasMes,
+    monthAggregate,
+    paid,
+    paidToday,
+    paidMonth,
+    balanceRows,
+    paidByMethodToday,
+    paidByMethodMonth,
+  ] = await Promise.all([
       prisma.venta.count({ where: confirmed }),
       prisma.venta.aggregate({ where: confirmed, _sum: { total: true } }),
       prisma.venta.count({
@@ -248,7 +299,42 @@ export async function consultarResumenVentas(now = new Date()) {
         where: { ...confirmed, fechaConfirmacion: { gte: monthStart } },
         _sum: { total: true },
       }),
+      prisma.pago.aggregate({ _sum: { monto: true } }),
+      prisma.pago.aggregate({ where: { fechaRegistro: { gte: todayStart, lt: tomorrowStart } }, _sum: { monto: true } }),
+      prisma.pago.aggregate({ where: { fechaRegistro: { gte: monthStart } }, _sum: { monto: true } }),
+      prisma.$queryRaw<Array<{ saldo: Prisma.Decimal | null; pagadas: bigint; pendientes: bigint }>>`
+        SELECT COALESCE(SUM(GREATEST(v."total" - COALESCE(p.total_pagado, 0), 0)), 0) AS saldo,
+               COUNT(*) FILTER (WHERE COALESCE(p.total_pagado, 0) >= v."total") AS pagadas,
+               COUNT(*) FILTER (WHERE COALESCE(p.total_pagado, 0) < v."total") AS pendientes
+        FROM "Venta" v
+        LEFT JOIN (SELECT "ventaId", SUM("monto") AS total_pagado FROM "Pago" GROUP BY "ventaId") p
+          ON p."ventaId" = v."id"
+        WHERE v."estado" = 'CONFIRMADA'
+      `,
+      includeFinancials
+        ? prisma.pago.groupBy({
+            by: ['metodoPago'],
+            where: { fechaRegistro: { gte: todayStart, lt: tomorrowStart } },
+            _sum: { monto: true },
+          })
+        : Promise.resolve([]),
+      includeFinancials
+        ? prisma.pago.groupBy({
+            by: ['metodoPago'],
+            where: { fechaRegistro: { gte: monthStart } },
+            _sum: { monto: true },
+          })
+        : Promise.resolve([]),
     ])
+  const paymentMethodTotals = (rows: typeof paidByMethodToday) =>
+    Object.fromEntries(
+      (['EFECTIVO', 'TARJETA_DEBITO', 'TARJETA_CREDITO', 'TRANSFERENCIA_BANCARIA'] as const).map(
+        (method) => [
+          method,
+          amount(rows.find((row) => row.metodoPago === method)?._sum.monto ?? null),
+        ],
+      ),
+    )
   return {
     ventasConfirmadas,
     totalVendido: amount(all._sum.total),
@@ -256,10 +342,17 @@ export async function consultarResumenVentas(now = new Date()) {
     totalVendidoHoy: amount(todayAggregate._sum.total),
     ventasMes,
     totalVendidoMes: amount(monthAggregate._sum.total),
-    totalCobrado: null,
-    saldoPendiente: null,
+    totalCobrado: includeFinancials ? amount(paid._sum.monto) : null,
+    saldoPendiente: includeFinancials ? (balanceRows[0]?.saldo ?? new Prisma.Decimal(0)).toFixed(2) : null,
+    ventasPagadas: includeFinancials ? Number(balanceRows[0]?.pagadas ?? 0) : null,
+    ventasPendientesPago: includeFinancials ? Number(balanceRows[0]?.pendientes ?? 0) : null,
+    totalCobradoHoy: includeFinancials ? amount(paidToday._sum.monto) : null,
+    totalCobradoMes: includeFinancials ? amount(paidMonth._sum.monto) : null,
+    pagosPorMetodoHoy: includeFinancials ? paymentMethodTotals(paidByMethodToday) : null,
+    pagosPorMetodoMes: includeFinancials ? paymentMethodTotals(paidByMethodMonth) : null,
     gananciaBrutaEstimada: null,
-    pagosDisponibles: false as const,
+    pagosDisponibles: true as const,
+    resumenFinancieroDisponible: includeFinancials,
     moneda: 'HNL' as const,
   }
 }
