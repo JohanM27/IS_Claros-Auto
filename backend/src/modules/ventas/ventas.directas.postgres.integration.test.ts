@@ -16,8 +16,18 @@ type Fixture = { userId: string; categoryId: string; productId: string; saleIds:
 const fixtures: Fixture[] = []
 
 async function fixture(stock = '5.000') {
-  const f: Fixture = { userId: randomUUID(), categoryId: randomUUID(), productId: '', saleIds: [] }
+  const f: Fixture = {
+    userId: randomUUID(),
+    categoryId: randomUUID(),
+    productId: randomUUID(),
+    saleIds: [],
+  }
   fixtures.push(f)
+  await prisma.$executeRaw`
+    INSERT INTO auth.users (id)
+    VALUES (${f.userId}::uuid)
+    ON CONFLICT (id) DO NOTHING
+  `
   await prisma.staffProfile.create({
     data: { userId: f.userId, role: 'ADMINISTRADOR', displayName: 'Venta de prueba' },
   })
@@ -78,6 +88,7 @@ async function cleanup(f: Fixture) {
   await prisma.repuesto.deleteMany({ where: { id: f.productId } })
   await prisma.categoriaRepuesto.deleteMany({ where: { id: f.categoryId } })
   await prisma.staffProfile.deleteMany({ where: { userId: f.userId } })
+  await prisma.$executeRaw`DELETE FROM auth.users WHERE id = ${f.userId}::uuid`
 }
 
 describe.skipIf(!enabled)('ventas directas con PostgreSQL aislado', () => {
