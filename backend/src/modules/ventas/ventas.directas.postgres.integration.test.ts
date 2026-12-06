@@ -38,9 +38,10 @@ async function fixture(stock = '5.000') {
       nombreNormalizado: `ventas-${f.categoryId}`,
     },
   })
+  const skuBase = BigInt(`0x${f.categoryId.replaceAll('-', '')}`) % 10_000_000_000_000n
   const product = await prisma.repuesto.create({
     data: {
-      sku: `VTA-${f.categoryId.slice(0, 8)}`,
+      sku: `REP-${skuBase}`,
       nombre: `Repuesto ${f.categoryId.slice(0, 8)}`,
       categoriaId: f.categoryId,
       unidadMedida: 'UNIDAD',
