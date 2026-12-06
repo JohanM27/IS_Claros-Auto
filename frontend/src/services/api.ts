@@ -739,6 +739,7 @@ export type Sale = {
   estadoPago: PaymentStatus
   totalPagado: string
   saldoPendiente: string
+  porcentajePagado: string
   moneda: 'HNL'
   subtotal: string
   descuentoTotal: string
@@ -845,6 +846,8 @@ export type PaymentOperation = {
   numeroCobro: string
   ventaId: string
   totalCobrado: string
+  saldoAnterior?: string
+  saldoPosterior?: string
   efectivoRecibido: string
   cambioEntregado: string
   observaciones: string | null
@@ -862,6 +865,7 @@ export type PaymentSummary = {
   total: string
   totalPagado: string
   saldoPendiente: string
+  porcentajePagado: string
   cliente: { id: string; name: string; phone: string; email: string | null } | null
   ordenTrabajo: { id: string; numeroOrden: string; vehiculo: { make: string; model: string; year: number; plate: string | null } } | null
 }
@@ -882,6 +886,12 @@ export function registerSalePayment(accessToken: string, saleId: string, input: 
 }) {
   return authenticatedRequest<PaymentOperation>(`/ventas/${encodeURIComponent(saleId)}/pagos`, accessToken, {
     method: 'POST', body: JSON.stringify(input),
+  })
+}
+
+export function associateSaleCustomer(accessToken: string, saleId: string, input: { clienteId: string; motivo: string }) {
+  return authenticatedRequest<{ ventaId: string; clienteId: string }>(`/ventas/${encodeURIComponent(saleId)}/cliente`, accessToken, {
+    method: 'PATCH', body: JSON.stringify(input),
   })
 }
 
@@ -907,6 +917,67 @@ export function getPaymentsSummary(accessToken: string) {
     pagosPorMetodoHoy: Record<PaymentMethod, string>; pagosPorMetodoMes: Record<PaymentMethod, string>;
     ventasPagadas: number; ventasPendientesPago: number; saldoPendiente: string; moneda: 'HNL'
   }>('/ventas/pagos/resumen', accessToken, undefined, true)
+}
+
+export type Receivable = {
+  id: string; numeroVenta: string; tipoVenta: SaleType; clienteId: string | null
+  cliente: { id: string; name: string; phone: string; email: string | null } | null
+  condicionPago: 'CONTADO' | 'CREDITO'; estadoPago: PaymentStatus
+  total: string; totalPagado: string; saldoPendiente: string; moneda: 'HNL'
+  fechaConfirmacion: string | null; fechaCreacion: string; fechaVencimiento: string | null
+  diasVencidos: number; estadoVencimiento: 'SIN_VENCIMIENTO' | 'POR_VENCER' | 'VENCE_HOY' | 'VENCIDA' | 'AL_DIA'
+}
+
+export type ReceivablesPage = {
+  data: Receivable[]
+  pagination: { page: number; pageSize: number; total: number; totalPages: number }
+}
+
+export function getReceivables(accessToken: string, filters: {
+  q?: string; condicionPago?: 'CONTADO' | 'CREDITO'; vencimiento?: Receivable['estadoVencimiento']; orden?: 'SALDO_DESC' | 'SALDO_ASC' | 'VENCIMIENTO_ASC' | 'CLIENTE_ASC'; page?: number; pageSize?: number
+} = {}) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== '') query.set(key, String(value))
+  return authenticatedRequest<ReceivablesPage>(`/cuentas-por-cobrar${query.size ? `?${query.toString()}` : ''}`, accessToken, undefined, true)
+}
+
+export function getReceivablesSummary(accessToken: string, range: { periodo?: 'HOY' | 'ULTIMOS_7' | 'ULTIMOS_30' | 'MES_ACTUAL' | 'PERSONALIZADO'; desde?: string; hasta?: string } = {}) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(range)) if (value !== undefined && value !== '') query.set(key, value)
+  return authenticatedRequest<{
+    fechaConsulta: string; moneda: 'HNL'; ventasConSaldo: number; saldoPendiente: string
+    saldoAsignadoAClientes: string; saldoCredito: string; saldoVencido: string; porVencer: string
+    venceHoy: string; sinCliente: number; ventasCreditoSinVencimiento: number; cuentasPorEstado: Record<string, number>
+    cobrosPeriodo: string; periodoCobros: { periodo: string; desde: string; hasta: string }
+    principalesClientes: Array<{ clienteId: string; cliente: string; ventasPendientes: number; saldoPendiente: string }>
+  }>(`/cuentas-por-cobrar/resumen${query.size ? `?${query.toString()}` : ''}`, accessToken, undefined, true)
+}
+
+export function getReceivablesAging(accessToken: string) {
+  return authenticatedRequest<Record<string, { cantidad: number; saldo: string }>>('/cuentas-por-cobrar/antiguedad', accessToken, undefined, true)
+}
+
+export function getReceivablesAlerts(accessToken: string) {
+  return authenticatedRequest<Array<Receivable & { tipo: string }>>('/cuentas-por-cobrar/alertas', accessToken, undefined, true)
+}
+
+export function getCustomerReceivables(accessToken: string, customerId: string) {
+  return authenticatedRequest<{
+    cliente: { id: string; name: string; phone: string; email: string | null }
+    resumen: { ventasConfirmadas: number; totalVendido: string; totalPagado: string; saldoPendiente: string; saldoVencido: string; ventasPendientes: number; ventasPagadas: number; ultimoPago: string | null }
+    ventasPendientes: Array<Receivable & { pagos: Array<{ id: string; monto: string; metodoPago: PaymentMethod; referencia: string | null; fechaRegistro: string; usuarioRegistro: { userId: string; displayName: string | null }; operacionCobroId: string }> }>
+    historialAbonos: Array<{ id: string; numeroCobro: string; ventaId: string; numeroVenta: string; fechaRegistro: string; observaciones: string | null; usuarioRegistro: { displayName: string | null }; pagos: Array<{ monto: string; metodoPago: PaymentMethod; referencia: string | null }>; totalCobrado: string }>
+    historialCredito: Array<{ id: string; accion: string; ventaId: string; numeroVenta: string; fechaVencimientoAnterior: string | null; fechaVencimientoNueva: string; motivo: string; fechaCambio: string; usuario: { displayName: string | null } }>
+    moneda: 'HNL'
+  }>(`/cuentas-por-cobrar/clientes/${encodeURIComponent(customerId)}`, accessToken, undefined, true)
+}
+
+export function authorizeSaleCredit(accessToken: string, saleId: string, input: { fechaVencimiento: string; motivo: string }) {
+  return authenticatedRequest<{ ventaId: string; condicionPago: 'CREDITO'; fechaVencimiento: string; plazoCreditoDias: number }>(`/cuentas-por-cobrar/ventas/${encodeURIComponent(saleId)}/autorizar-credito`, accessToken, { method: 'POST', body: JSON.stringify(input) })
+}
+
+export function updateSaleDueDate(accessToken: string, saleId: string, input: { fechaVencimiento: string; motivo: string }) {
+  return authenticatedRequest<{ ventaId: string; condicionPago: 'CREDITO'; fechaVencimiento: string; plazoCreditoDias: number }>(`/cuentas-por-cobrar/ventas/${encodeURIComponent(saleId)}/vencimiento`, accessToken, { method: 'PATCH', body: JSON.stringify(input) })
 }
 
 export function getSales(accessToken: string, filters: SaleFilters = {}) {

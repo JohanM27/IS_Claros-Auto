@@ -9,9 +9,9 @@ if (testDatabaseUrl) process.env.DATABASE_URL = testDatabaseUrl
 const { prisma } = await import('../../config/database.js')
 const { Prisma } = await import('../../generated/prisma/client.js')
 const { generarNumeroVenta } = await import('./ventas.number.js')
-const { consultarResumenPago, listarPagosVenta, registrarCobro } = await import('./pagos.repository.js')
+const { asociarClienteAVenta, consultarResumenPago, listarPagosVenta, registrarCobro } = await import('./pagos.repository.js')
 
-async function saleFixture(total: string, estado: 'CONFIRMADA' | 'BORRADOR' | 'ANULADA' = 'CONFIRMADA') {
+async function saleFixture(total: string, estado: 'CONFIRMADA' | 'BORRADOR' | 'ANULADA' = 'CONFIRMADA', clienteId?: string) {
   const userId = randomUUID()
   await prisma.$executeRaw`INSERT INTO auth.users (id) VALUES (${userId}::uuid) ON CONFLICT (id) DO NOTHING`
   await prisma.staffProfile.create({ data: { userId, role: 'ADMINISTRADOR', displayName: 'Cobros de prueba' } })
@@ -20,6 +20,7 @@ async function saleFixture(total: string, estado: 'CONFIRMADA' | 'BORRADOR' | 'A
       numeroVenta: await generarNumeroVenta(),
       tipoVenta: 'VENTA_DIRECTA',
       usuarioRegistroId: userId,
+      clienteId,
       estado,
       moneda: 'HNL',
       subtotal: new Prisma.Decimal(total),
@@ -111,12 +112,43 @@ run('integración PostgreSQL de cobros', () => {
 
   it('rechaza abonos, ventas no confirmadas y efectivo insuficiente sin insertar registros', async () => {
     const { userId, sale } = await saleFixture('100.00')
-    await expect(registrarCobro(sale.id, userId, { claveIdempotencia: randomUUID(), pagos: [{ metodoPago: 'EFECTIVO', monto: '50.00' }], efectivoRecibido: '50.00' })).rejects.toMatchObject({ code: 'PAYMENT_MUST_COVER_BALANCE' })
+    await expect(registrarCobro(sale.id, userId, { claveIdempotencia: randomUUID(), pagos: [{ metodoPago: 'EFECTIVO', monto: '50.00' }], efectivoRecibido: '50.00' })).rejects.toMatchObject({ code: 'PARTIAL_PAYMENT_CLIENT_REQUIRED' })
+    await expect(registrarCobro(sale.id, userId, { claveIdempotencia: randomUUID(), pagos: [{ metodoPago: 'EFECTIVO', monto: '101.00' }], efectivoRecibido: '101.00' })).rejects.toMatchObject({ code: 'PAYMENT_EXCEEDS_BALANCE' })
     await expect(registrarCobro(sale.id, userId, { claveIdempotencia: randomUUID(), pagos: [{ metodoPago: 'EFECTIVO', monto: '100.00' }], efectivoRecibido: '99.00' })).rejects.toMatchObject({ code: 'CASH_RECEIVED_INSUFFICIENT' })
     const draft = await saleFixture('50.00', 'BORRADOR')
     await expect(registrarCobro(draft.sale.id, draft.userId, { claveIdempotencia: randomUUID(), pagos: [{ metodoPago: 'EFECTIVO', monto: '50.00' }], efectivoRecibido: '50.00' })).rejects.toMatchObject({ code: 'SALE_NOT_PAYABLE' })
     expect(await prisma.pago.count({ where: { ventaId: sale.id } })).toBe(0)
     expect(await prisma.operacionCobro.count({ where: { ventaId: sale.id } })).toBe(0)
+  })
+
+  it('registra abonos sucesivos, deriva saldos y conserva una operación por abono', async () => {
+    const customer = await prisma.customer.create({ data: { name: 'Cliente abonos de prueba', phone: `+504${Date.now()}` } })
+    const { userId, sale } = await saleFixture('5000.00', 'CONFIRMADA', customer.id)
+    const first = await registrarCobro(sale.id, userId, { claveIdempotencia: randomUUID(), pagos: [{ metodoPago: 'EFECTIVO', monto: '2000.00' }], efectivoRecibido: '2050.00' })
+    expect(first.cambioEntregado).toBe('50.00')
+    expect(await consultarResumenPago(sale.id)).toMatchObject({ estadoPago: 'PAGO_PARCIAL', totalPagado: '2000.00', saldoPendiente: '3000.00', porcentajePagado: '40.00' })
+    await registrarCobro(sale.id, userId, { claveIdempotencia: randomUUID(), pagos: [{ metodoPago: 'EFECTIVO', monto: '1500.00' }], efectivoRecibido: '1500.00' })
+    await registrarCobro(sale.id, userId, { claveIdempotencia: randomUUID(), pagos: [{ metodoPago: 'EFECTIVO', monto: '1500.00' }], efectivoRecibido: '1500.00' })
+    expect(await consultarResumenPago(sale.id)).toMatchObject({ estadoPago: 'PAGADO', totalPagado: '5000.00', saldoPendiente: '0.00', porcentajePagado: '100.00' })
+    const history = await listarPagosVenta(sale.id)
+    expect(history).toHaveLength(3)
+    expect(history.map((item) => [item.saldoAnterior, item.saldoPosterior])).toEqual([
+      ['1500.00', '0.00'], ['3000.00', '1500.00'], ['5000.00', '3000.00'],
+    ])
+    expect(await prisma.operacionCobro.count({ where: { ventaId: sale.id } })).toBe(3)
+  })
+
+  it('exige cliente para dejar saldo, registra una asociación auditada y trata ventas de total cero como pagadas', async () => {
+    const { userId, sale } = await saleFixture('120.00')
+    const customer = await prisma.customer.create({ data: { name: 'Cliente asociado de prueba', phone: `+505${Date.now()}` } })
+    const partial = { claveIdempotencia: randomUUID(), pagos: [{ metodoPago: 'EFECTIVO' as const, monto: '20.00' }], efectivoRecibido: '20.00' }
+    await expect(registrarCobro(sale.id, userId, partial)).rejects.toMatchObject({ code: 'PARTIAL_PAYMENT_CLIENT_REQUIRED' })
+    await asociarClienteAVenta(sale.id, customer.id, userId, 'Identificación confirmada en mostrador.')
+    await registrarCobro(sale.id, userId, { ...partial, claveIdempotencia: randomUUID() })
+    expect(await prisma.ventaClienteAudit.count({ where: { ventaId: sale.id, clienteId: customer.id } })).toBe(1)
+    expect((await consultarResumenPago(sale.id)).cliente?.id).toBe(customer.id)
+    const zeroSale = await saleFixture('0.00')
+    expect((await consultarResumenPago(zeroSale.sale.id)).estadoPago).toBe('PAGADO')
   })
 
   it('agrupa el historial por cobro y conserva referencias y responsables', async () => {
