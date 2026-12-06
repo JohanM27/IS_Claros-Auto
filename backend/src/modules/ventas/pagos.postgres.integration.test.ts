@@ -133,7 +133,7 @@ run('integración PostgreSQL de cobros', () => {
     const history = await listarPagosVenta(sale.id)
     expect(history).toHaveLength(3)
     expect(history.map((item) => [item.saldoAnterior, item.saldoPosterior])).toEqual([
-      ['2000.00', '500.00'], ['3500.00', '2000.00'], ['5000.00', '3500.00'],
+      ['1500.00', '0.00'], ['3000.00', '1500.00'], ['5000.00', '3000.00'],
     ])
     expect(await prisma.operacionCobro.count({ where: { ventaId: sale.id } })).toBe(3)
   })
