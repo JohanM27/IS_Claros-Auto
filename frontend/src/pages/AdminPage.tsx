@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
 import {
@@ -7,6 +7,8 @@ import {
   getAdminAppointments,
   setAppointmentStatus,
   type AdminAppointment,
+  getReceivablesAlerts,
+  type Receivable,
 } from '../services/api'
 import { PageMetadata } from '../components/PageMetadata'
 import { supabase } from '../auth/supabaseClient'
@@ -37,6 +39,7 @@ export function AdminPage() {
   const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'live' | 'offline'>(() =>
     supabase ? 'connecting' : 'offline',
   )
+  const [receivableAlerts, setReceivableAlerts] = useState<Array<Receivable & { tipo: string }>>([])
   const visibleAppointments = employee
     ? appointmentsEmployeeId === employee.id
       ? appointments
@@ -124,6 +127,13 @@ export function AdminPage() {
     }
   }, [session, employee, employeeLoading, refreshAppointments])
 
+  useEffect(() => {
+    if (!session || employee?.role !== 'ADMINISTRADOR') return
+    let active = true
+    void getReceivablesAlerts(session.access_token).then((rows) => { if (active) setReceivableAlerts(rows) }).catch(() => { if (active) setReceivableAlerts([]) })
+    return () => { active = false }
+  }, [session, employee?.role])
+
   if (authLoading) return <main className="p-10 text-center">Verificando sesión…</main>
   if (!session) return <Navigate to="/login" replace state={{ from: { pathname: '/admin' } }} />
 
@@ -189,6 +199,7 @@ export function AdminPage() {
             {error}
           </p>
         )}
+        {employee?.role === 'ADMINISTRADOR' && <section className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">Alertas de cuentas por cobrar</h2><Link className="font-semibold text-blue-700 underline" to="/admin/ventas/cuentas-por-cobrar">Abrir cartera</Link></div>{receivableAlerts.length ? <ul className="mt-2 grid gap-2 md:grid-cols-2">{receivableAlerts.slice(0, 6).map((alert, index) => <li key={`${alert.id}-${alert.tipo}-${index}`} className="rounded border border-amber-200 bg-white p-3"><Link className="font-semibold text-blue-700 underline" to={alert.clienteId ? `/admin/ventas/cuentas-por-cobrar/clientes/${alert.clienteId}` : `/admin/ventas/${alert.id}`}>{alert.numeroVenta} · {alert.cliente?.name ?? 'Sin cliente'}</Link><p>{alert.tipo.replaceAll('_', ' ')} · saldo HNL {alert.saldoPendiente}</p></li>)}</ul> : <p className="mt-2 text-sm text-slate-600">No hay alertas actualmente.</p>}</section>}
         {isLoading ? (
           <p role="status">Cargando citas…</p>
         ) : !error && visibleAppointments.length === 0 ? (

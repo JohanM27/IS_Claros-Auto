@@ -34,6 +34,8 @@ model StaffProfile {
   cobrosRegistrados     OperacionCobro[]
   pagosRegistrados      Pago[]
   ventasClienteAuditoria VentaClienteAudit[]
+  creditosAutorizados Venta[] @relation("CreditoAutorizadoPor")
+  auditoriasCredito VentaCreditoAudit[]
 }
 
 enum UnidadMedidaRepuesto {
@@ -313,6 +315,16 @@ enum EstadoVenta {
   ANULADA
 }
 
+enum CondicionPagoVenta {
+  CONTADO
+  CREDITO
+}
+
+enum AccionCreditoVenta {
+  CREDITO_AUTORIZADO
+  VENCIMIENTO_ACTUALIZADO
+}
+
 enum MetodoPago {
   EFECTIVO
   TARJETA_DEBITO
@@ -453,11 +465,20 @@ model Venta {
   operacionesCobro   OperacionCobro[]
   pagos              Pago[]
   historialCliente   VentaClienteAudit[]
+  condicionPago      CondicionPagoVenta @default(CONTADO)
+  fechaAutorizacionCredito DateTime? @db.Timestamptz(3)
+  creditoAutorizadoPorId String? @db.Uuid
+  plazoCreditoDias Int?
+  fechaVencimiento DateTime? @db.Date
+  creditoAutorizadoPor StaffProfile? @relation("CreditoAutorizadoPor", fields: [creditoAutorizadoPorId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  auditoriasCredito VentaCreditoAudit[]
 
   @@index([estado, fechaCreacion(sort: Desc)])
   @@index([tipoVenta, fechaCreacion(sort: Desc)])
   @@index([clienteId, fechaCreacion(sort: Desc)])
   @@index([usuarioRegistroId, fechaCreacion(sort: Desc)])
+  @@index([condicionPago, fechaVencimiento])
+  @@index([estado, fechaVencimiento])
 }
 
 model VentaClienteAudit {
@@ -473,6 +494,24 @@ model VentaClienteAudit {
 
   @@index([ventaId, fechaCambio, id])
   @@index([clienteId, fechaCambio])
+}
+
+model VentaCreditoAudit {
+  id                       String             @id @default(uuid()) @db.Uuid
+  ventaId                  String             @db.Uuid
+  usuarioId                String             @db.Uuid
+  accion                   AccionCreditoVenta
+  condicionAnterior        CondicionPagoVenta?
+  condicionNueva           CondicionPagoVenta
+  fechaVencimientoAnterior DateTime?           @db.Date
+  fechaVencimientoNueva    DateTime            @db.Date
+  motivo                   String              @db.VarChar(500)
+  fechaCambio              DateTime            @default(now()) @db.Timestamptz(3)
+  venta                    Venta               @relation(fields: [ventaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  usuario                  StaffProfile        @relation(fields: [usuarioId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([ventaId, fechaCambio, id])
+  @@index([usuarioId, fechaCambio])
 }
 
 model OperacionCobro {

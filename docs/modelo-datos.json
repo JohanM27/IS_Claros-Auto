@@ -93,6 +93,14 @@
       "TARJETA_DEBITO",
       "TARJETA_CREDITO",
       "TRANSFERENCIA_BANCARIA"
+    ],
+    "CondicionPagoVenta": [
+      "CONTADO",
+      "CREDITO"
+    ],
+    "AccionCreditoVenta": [
+      "CREDITO_AUTORIZADO",
+      "VENCIMIENTO_ACTUALIZADO"
     ]
   },
   "models": [
@@ -205,6 +213,16 @@
         {
           "field": "ventasClienteAuditoria",
           "target": "VentaClienteAudit",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "creditosAutorizados",
+          "target": "Venta",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "auditoriasCredito",
+          "target": "VentaCreditoAudit",
           "cardinality": "one-to-many"
         }
       ],
@@ -1791,6 +1809,36 @@
           "type": "String",
           "name": "huellaSolicitudConfirmacion",
           "optional": true
+        },
+        {
+          "name": "condicionPago",
+          "type": "CondicionPagoVenta",
+          "databaseType": "CondicionPagoVenta",
+          "default": "CONTADO"
+        },
+        {
+          "name": "fechaAutorizacionCredito",
+          "type": "DateTime",
+          "databaseType": "TIMESTAMPTZ(3)",
+          "optional": true
+        },
+        {
+          "name": "creditoAutorizadoPorId",
+          "type": "String",
+          "databaseType": "UUID",
+          "optional": true
+        },
+        {
+          "name": "plazoCreditoDias",
+          "type": "Int",
+          "databaseType": "INTEGER",
+          "optional": true
+        },
+        {
+          "name": "fechaVencimiento",
+          "type": "DateTime",
+          "databaseType": "DATE",
+          "optional": true
         }
       ],
       "relations": [
@@ -1842,6 +1890,17 @@
         {
           "field": "historialCliente",
           "target": "VentaClienteAudit",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "creditoAutorizadoPor",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one",
+          "foreignKey": "creditoAutorizadoPorId"
+        },
+        {
+          "field": "auditoriasCredito",
+          "target": "VentaCreditoAudit",
           "cardinality": "one-to-many"
         }
       ],
@@ -2227,6 +2286,92 @@
         ],
         [
           "clienteId",
+          "fechaCambio"
+        ]
+      ]
+    },
+    {
+      "name": "VentaCreditoAudit",
+      "table": "VentaCreditoAudit",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String",
+          "databaseType": "UUID",
+          "primaryKey": true,
+          "default": "uuid()"
+        },
+        {
+          "name": "ventaId",
+          "type": "String",
+          "databaseType": "UUID"
+        },
+        {
+          "name": "usuarioId",
+          "type": "String",
+          "databaseType": "UUID"
+        },
+        {
+          "name": "accion",
+          "type": "AccionCreditoVenta",
+          "databaseType": "AccionCreditoVenta"
+        },
+        {
+          "name": "condicionAnterior",
+          "type": "CondicionPagoVenta",
+          "databaseType": "CondicionPagoVenta",
+          "optional": true
+        },
+        {
+          "name": "condicionNueva",
+          "type": "CondicionPagoVenta",
+          "databaseType": "CondicionPagoVenta"
+        },
+        {
+          "name": "fechaVencimientoAnterior",
+          "type": "DateTime",
+          "databaseType": "DATE",
+          "optional": true
+        },
+        {
+          "name": "fechaVencimientoNueva",
+          "type": "DateTime",
+          "databaseType": "DATE"
+        },
+        {
+          "name": "motivo",
+          "type": "String",
+          "databaseType": "VARCHAR(500)"
+        },
+        {
+          "name": "fechaCambio",
+          "type": "DateTime",
+          "databaseType": "TIMESTAMPTZ(3)",
+          "default": "now()"
+        }
+      ],
+      "relations": [
+        {
+          "field": "venta",
+          "target": "Venta",
+          "cardinality": "many-to-one",
+          "foreignKey": "ventaId"
+        },
+        {
+          "field": "usuario",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one",
+          "foreignKey": "usuarioId"
+        }
+      ],
+      "indexes": [
+        [
+          "ventaId",
+          "fechaCambio",
+          "id"
+        ],
+        [
+          "usuarioId",
           "fechaCambio"
         ]
       ]

@@ -102,7 +102,7 @@ function serializeSale(row: {
     fechaAnulacion: row.fechaAnulacion?.toISOString() ?? null,
     motivoAnulacion: row.motivoAnulacion,
     snapshotFacturacion: row.snapshotFacturacion,
-    cliente: snapshotCustomer ?? row.cliente,
+    cliente: row.cliente ?? snapshotCustomer,
     ordenTrabajo: row.ordenTrabajo,
     usuarioRegistro: row.usuarioRegistro,
   }
@@ -229,10 +229,12 @@ export async function consultarVenta(id: string, includeCosts: boolean) {
   if (!row) return null
   return {
     ...serializeSale(row),
-    historialPagos: row.operacionesCobro.map((operation) => ({
+    historialPagos: [...row.operacionesCobro].sort((a, b) => a.numeroCobro.localeCompare(b.numeroCobro)).map((operation, index, operations) => ({
       id: operation.id,
       numeroCobro: operation.numeroCobro,
       totalCobrado: sumarImportesVenta(operation.pagos.map((payment) => payment.monto)).toFixed(2),
+      saldoAnterior: calcularSaldoPendienteVenta(row.total, operations.slice(0, index).flatMap((item) => item.pagos.map((payment) => payment.monto))).toFixed(2),
+      saldoPosterior: calcularSaldoPendienteVenta(row.total, operations.slice(0, index + 1).flatMap((item) => item.pagos.map((payment) => payment.monto))).toFixed(2),
       fechaRegistro: operation.fechaRegistro.toISOString(),
       efectivoRecibido: operation.efectivoRecibido.toFixed(2),
       cambioEntregado: operation.cambioEntregado.toFixed(2),
@@ -248,7 +250,7 @@ export async function consultarVenta(id: string, includeCosts: boolean) {
         fechaRegistro: payment.fechaRegistro.toISOString(),
         usuarioRegistro: payment.usuarioRegistro,
       })),
-    })),
+    })).reverse(),
     detalles: row.detalles.map((detail) => ({
       ...detail,
       cantidad: detail.cantidad.toFixed(3),

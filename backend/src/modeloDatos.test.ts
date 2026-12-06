@@ -64,6 +64,10 @@ const installmentMigration = readFileSync(
   new URL('../prisma/migrations/20261210100000_pagos_parciales_abonos/migration.sql', import.meta.url),
   'utf8',
 )
+const receivablesMigration = readFileSync(
+  new URL('../prisma/migrations/20261211100000_cuentas_por_cobrar/migration.sql', import.meta.url),
+  'utf8',
+)
 const modelData = JSON.parse(
   readFileSync(new URL('../../docs/modelo-datos.json', import.meta.url), 'utf8'),
 ) as {
@@ -105,6 +109,18 @@ describe('modelo Prisma documentado', () => {
     expect(installmentMigration).toContain('VentaClienteAudit_clienteId_fkey')
     expect(installmentMigration).toContain('VentaClienteAudit_usuarioId_fkey')
     expect(installmentMigration).toContain('ENABLE ROW LEVEL SECURITY')
+  })
+
+  it('prepara crédito y vencimientos auditados sin cambiar ventas anteriores de contado', () => {
+    expect(modelData.enums.CondicionPagoVenta).toEqual(['CONTADO', 'CREDITO'])
+    expect(modelData.enums.AccionCreditoVenta).toEqual(['CREDITO_AUTORIZADO', 'VENCIMIENTO_ACTUALIZADO'])
+    expect(receivablesMigration).toContain('ALTER TABLE "Venta"')
+    expect(receivablesMigration).toContain("DEFAULT 'CONTADO'")
+    expect(receivablesMigration).toContain('CREATE TABLE "VentaCreditoAudit"')
+    expect(receivablesMigration).toContain('Venta_credito_datos_check')
+    expect(receivablesMigration).toContain('VentaCreditoAudit_ventaId_fkey')
+    expect(receivablesMigration).toContain('VentaCreditoAudit_usuarioId_fkey')
+    expect(receivablesMigration).toContain('ENABLE ROW LEVEL SECURITY')
   })
 
   it('mantiene el enum y las claves foráneas con restricciones en la migración', () => {
