@@ -869,7 +869,7 @@ export function searchSaleCatalog(
   return authenticatedRequest<{
     data: SaleCatalogProduct[]
     pagination: SalesPageData['pagination']
-  }>(`/ventas/directas/catalogo?${query}`, accessToken, undefined, true)
+  }>(`/ventas/directas/catalogo?${query}`, accessToken)
 }
 
 export function getSaleCategories(accessToken: string) {
