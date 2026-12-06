@@ -411,6 +411,9 @@ export function DirectSalePage() {
               <h2 className="text-xl font-bold">
                 {sale?.numeroVenta} · {sale?.estado}
               </h2>
+              <p className="text-sm font-semibold text-slate-600">
+                {sale?.tipoVenta === 'ORDEN_TRABAJO' ? 'Origen: Orden de trabajo' : 'Origen: Venta directa'}
+              </p>
               <p>
                 {sale?.cliente?.name ?? 'Consumidor final — sin cliente registrado'} ·{' '}
                 {sale?.fechaConfirmacion
@@ -419,11 +422,29 @@ export function DirectSalePage() {
               </p>
               <p>Responsable: {sale?.usuarioRegistro.displayName ?? 'Empleado'}</p>
             </header>
+            {sale?.tipoVenta === 'ORDEN_TRABAJO' && sale.snapshotFacturacion && (
+              <section className="grid gap-4 rounded-lg bg-slate-50 p-4 sm:grid-cols-2">
+                <div>
+                  <h3 className="font-bold">Orden original</h3>
+                  <Link className="text-blue-700 underline" to={`/admin/ordenes/${sale.snapshotFacturacion.ordenTrabajoId}`}>
+                    {sale.snapshotFacturacion.numeroOrden}
+                  </Link>
+                  <p>Finalizada: {sale.snapshotFacturacion.fechaFinalizacion ? new Date(sale.snapshotFacturacion.fechaFinalizacion).toLocaleString('es-HN') : 'No registrada'}</p>
+                  <p>Mecánico: {sale.snapshotFacturacion.mecanicoResponsable ?? 'Sin asignar'}</p>
+                </div>
+                <div>
+                  <h3 className="font-bold">Vehículo</h3>
+                  <p>{sale.snapshotFacturacion.vehiculo.make} {sale.snapshotFacturacion.vehiculo.model} · {sale.snapshotFacturacion.vehiculo.year}</p>
+                  <p>Placa: {sale.snapshotFacturacion.vehiculo.plate ?? 'No registrada'}</p>
+                  <p>Kilometraje: {sale.snapshotFacturacion.kilometraje?.toLocaleString('es-HN') ?? 'No registrado'}</p>
+                </div>
+              </section>
+            )}
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b">
-                    <th className="p-2">Producto / SKU</th>
+                    <th className="p-2">{sale?.tipoVenta === 'ORDEN_TRABAJO' ? 'Detalle facturado' : 'Producto / SKU'}</th>
                     <th>Cantidad</th>
                     <th>Precio</th>
                     {isAdmin && <th>Costo ref.</th>}
@@ -435,7 +456,8 @@ export function DirectSalePage() {
                     <tr key={line.id} className="border-b">
                       <td className="p-2">
                         {line.descripcionHistorica}
-                        <div className="text-slate-500">{line.skuHistorico}</div>
+                        {line.skuHistorico && <div className="text-slate-500">{line.skuHistorico}</div>}
+                        {sale?.tipoVenta === 'ORDEN_TRABAJO' && <div className="text-slate-500">{line.tipoDetalle === 'REPUESTO' ? 'Repuesto' : line.tipoDetalle === 'SERVICIO' ? 'Servicio' : 'Mano de obra'}</div>}
                       </td>
                       <td>
                         {line.cantidad} {line.unidadMedidaHistorica}
@@ -460,14 +482,16 @@ export function DirectSalePage() {
               </p>
             )}
             <p className="text-right text-xl font-bold">Total: {money(sale?.total ?? '0')}</p>
-            <p className="text-right text-sm text-slate-600">Registro de cobros no disponible.</p>
-            <h3 className="font-bold">Movimientos de inventario</h3>
-            {movements.map((move) => (
-              <p key={move.id}>
-                {move.repuesto.nombre} ({move.repuesto.sku}) · salida {move.cantidad} · stock{' '}
-                {move.stockAnterior} → {move.stockPosterior}
-              </p>
-            ))}
+            <p className="text-right text-sm text-slate-600">Estado de pago: no disponible · módulo de pagos pendiente.</p>
+            {sale?.tipoVenta === 'VENTA_DIRECTA' && <>
+              <h3 className="font-bold">Movimientos de inventario</h3>
+              {movements.map((move) => (
+                <p key={move.id}>
+                  {move.repuesto.nombre} ({move.repuesto.sku}) · salida {move.cantidad} · stock{' '}
+                  {move.stockAnterior} → {move.stockPosterior}
+                </p>
+              ))}
+            </>}
           </section>
         ) : (
           <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">

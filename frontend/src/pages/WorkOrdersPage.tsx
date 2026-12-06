@@ -5,6 +5,7 @@ import { AdminNavigation } from '../components/AdminNavigation'
 import { PageMetadata } from '../components/PageMetadata'
 import { WorkOrderPartsSection } from '../components/WorkOrderPartsSection'
 import {
+  ApiError,
   getAdminWorkOrder,
   getAdminWorkOrders,
   getWorkOrderStatusHistory,
@@ -19,6 +20,8 @@ import {
   updateWorkOrderTask,
   removeWorkOrderTask,
   getWorkOrderRecordAudit,
+  getWorkOrderSale,
+  getWorkOrderInvoicePreview,
   type AdminWorkOrder,
   type AdminWorkOrderDetails,
   type AdminWorkOrderListItem,
@@ -509,6 +512,9 @@ function WorkOrderDetail({ accessToken, id }: { accessToken: string; id: string 
   const [nextStatus, setNextStatus] = useState<WorkOrderStatus | ''>('')
   const [observations, setObservations] = useState('')
   const [saving, setSaving] = useState(false)
+  const [billingAction, setBillingAction] = useState<
+    { kind: 'loading' | 'blocked' | 'eligible' } | { kind: 'billed'; saleId: string; numeroVenta: string }
+  >({ kind: 'loading' })
 
   useEffect(() => {
     let active = true
@@ -526,6 +532,22 @@ function WorkOrderDetail({ accessToken, id }: { accessToken: string; id: string 
     return () => {
       active = false
     }
+  }, [accessToken, id])
+
+  useEffect(() => {
+    let active = true
+    void getWorkOrderSale(accessToken, id)
+      .then((sale) => active && setBillingAction({ kind: 'billed', saleId: sale.id, numeroVenta: sale.numeroVenta }))
+      .catch((cause: unknown) => {
+        if (!(cause instanceof ApiError) || cause.status !== 404) {
+          if (active) setBillingAction({ kind: 'blocked' })
+          return
+        }
+        void getWorkOrderInvoicePreview(accessToken, id)
+          .then(() => active && setBillingAction({ kind: 'eligible' }))
+          .catch(() => active && setBillingAction({ kind: 'blocked' }))
+      })
+    return () => { active = false }
   }, [accessToken, id])
 
   useEffect(() => {
@@ -601,7 +623,15 @@ function WorkOrderDetail({ accessToken, id }: { accessToken: string; id: string 
             </p>
             <h2 className="mt-1 text-2xl font-black">{order.numeroOrden}</h2>
           </div>
-          <StatusBadge status={order.estado} />
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusBadge status={order.estado} />
+            {order.estado === 'FINALIZADA' && billingAction.kind === 'eligible' && (
+              <Link to={`/admin/ventas/facturar-orden/${order.id}`} className="rounded-md bg-blue-700 px-4 py-2 font-semibold text-white">Generar venta</Link>
+            )}
+            {order.estado === 'FINALIZADA' && billingAction.kind === 'billed' && (
+              <Link to={`/admin/ventas/${billingAction.saleId}`} className="rounded-md border border-blue-700 px-4 py-2 font-semibold text-blue-700">Ver venta · {billingAction.numeroVenta}</Link>
+            )}
+          </div>
         </div>
         <dl className="mt-5 grid gap-4 sm:grid-cols-2">
           <DetailItem label="Fecha de ingreso" value={formatDate(order.fechaIngreso, true)} />

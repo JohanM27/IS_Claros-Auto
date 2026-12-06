@@ -37,6 +37,8 @@ const mocks = vi.hoisted(() => ({
   confirmPart: vi.fn(),
   confirmPending: vi.fn(),
   returnPart: vi.fn(),
+  getOrderSale: vi.fn(),
+  getOrderInvoicePreview: vi.fn(),
   signOut: vi.fn(),
 }))
 
@@ -70,6 +72,8 @@ vi.mock('../services/api', () => ({
   updateWorkOrderTask: mocks.updateTask,
   removeWorkOrderTask: mocks.removeTask,
   getWorkOrderRecordAudit: mocks.recordAudit,
+  getWorkOrderSale: mocks.getOrderSale,
+  getWorkOrderInvoicePreview: mocks.getOrderInvoicePreview,
   searchWorkOrderCustomers: mocks.customerSearch,
   getWorkOrderAppointments: mocks.appointments,
   createWorkOrder: mocks.createOrder,
@@ -140,6 +144,8 @@ beforeEach(() => {
   mocks.getDiagnosis.mockResolvedValue(null)
   mocks.getTasks.mockResolvedValue({ trabajos: [], totalManoObra: '0.00', moneda: 'HNL' })
   mocks.recordAudit.mockResolvedValue([])
+  mocks.getOrderSale.mockResolvedValue({ id: 'sale-1', numeroVenta: 'VEN-000001' })
+  mocks.getOrderInvoicePreview.mockResolvedValue({ huellaVistaPrevia: 'a'.repeat(64) })
   mocks.saveDiagnosis.mockResolvedValue({})
   mocks.createTask.mockResolvedValue({ trabajo: { id: 'task-1' }, duplicate: false })
   mocks.updateTask.mockResolvedValue({})

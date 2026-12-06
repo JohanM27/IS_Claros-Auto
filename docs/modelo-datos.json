@@ -1741,6 +1741,12 @@
           "optional": true
         },
         {
+          "name": "snapshotFacturacion",
+          "type": "Json",
+          "databaseType": "JSONB",
+          "optional": true
+        },
+        {
           "type": "String",
           "name": "claveIdempotenciaCreacion",
           "optional": true

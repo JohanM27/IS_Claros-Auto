@@ -24,6 +24,16 @@ import {
   descartarVentaDirectaSchema,
 } from './ventas.directas.validation.js'
 import { buscarClientes } from '../ordenesTrabajo/ordenTrabajo.repository.js'
+import {
+  confirmarVentaDesdeOrden,
+  listarOrdenesPendientesFacturacion,
+  obtenerVentaDeOrden,
+  obtenerVistaPreviaOrden,
+} from './ventas.ordenes.repository.js'
+import {
+  confirmarVentaOrdenSchema,
+  filtrosOrdenesPendientesSchema,
+} from './ventas.ordenes.validation.js'
 
 type ListSales = typeof listarVentas
 type GetSale = typeof consultarVenta
@@ -35,13 +45,91 @@ export function crearRutasVentas(
     list?: ListSales
     get?: GetSale
     summary?: GetSalesSummary
+    pendingOrders?: typeof listarOrdenesPendientesFacturacion
+    orderPreview?: typeof obtenerVistaPreviaOrden
+    confirmOrderSale?: typeof confirmarVentaDesdeOrden
+    getOrderSale?: typeof obtenerVentaDeOrden
   } = {},
 ) {
   const router = Router()
   const list = dependencies.list ?? listarVentas
   const get = dependencies.get ?? consultarVenta
   const summary = dependencies.summary ?? consultarResumenVentas
+  const pendingOrders = dependencies.pendingOrders ?? listarOrdenesPendientesFacturacion
+  const orderPreview = dependencies.orderPreview ?? obtenerVistaPreviaOrden
+  const confirmOrderSale = dependencies.confirmOrderSale ?? confirmarVentaDesdeOrden
+  const getOrderSale = dependencies.getOrderSale ?? obtenerVentaDeOrden
   const authorize = [authenticate, requireRoles('ADMINISTRADOR', 'RECEPCIONISTA')]
+
+  router.get('/ordenes-pendientes', ...authorize, async (request, response, next) => {
+    try {
+      const parsed = filtrosOrdenesPendientesSchema.safeParse(request.query)
+      if (!parsed.success)
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Los filtros o la paginación no son válidos.', {
+          fieldErrors: parsed.error.flatten().fieldErrors,
+        })
+      const result = await pendingOrders(parsed.data)
+      response
+        .set('Cache-Control', 'no-store')
+        .json({ data: result.data, pagination: result.pagination })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.get('/ordenes/:ordenId/vista-previa', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.ordenId)
+      if (!id.success)
+        throw new HttpError(400, 'VALIDATION_ERROR', 'El identificador de la orden no es válido.')
+      const employee = request.employeeIdentity
+      if (!employee)
+        throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      response
+        .set('Cache-Control', 'no-store')
+        .json({ data: await orderPreview(id.data, employee.role === 'ADMINISTRADOR') })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.post('/ordenes/:ordenId/confirmar', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.ordenId)
+      const parsed = confirmarVentaOrdenSchema.safeParse(request.body)
+      if (!id.success || !parsed.success)
+        throw new HttpError(400, 'VALIDATION_ERROR', 'La orden o los datos de confirmación no son válidos.')
+      const employee = request.employeeIdentity
+      if (!employee)
+        throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const sale = await confirmOrderSale(
+        id.data,
+        employee.userId,
+        employee.role === 'ADMINISTRADOR',
+        parsed.data.idempotencyKey,
+        parsed.data.huellaVistaPrevia,
+      )
+      response.set('Cache-Control', 'no-store').json({ data: sale })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.get('/ordenes/:ordenId/venta', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.ordenId)
+      if (!id.success)
+        throw new HttpError(400, 'VALIDATION_ERROR', 'El identificador de la orden no es válido.')
+      const employee = request.employeeIdentity
+      if (!employee)
+        throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const sale = await getOrderSale(id.data, employee.role === 'ADMINISTRADOR')
+      if (!sale) throw new HttpError(404, 'SALE_NOT_FOUND', 'La orden todavía no tiene una venta asociada.')
+      response.set('Cache-Control', 'no-store').json({ data: sale })
+    } catch (error) {
+      next(error)
+    }
+  })
 
   router.get('/directas/catalogo', ...authorize, async (request, response, next) => {
     try {
