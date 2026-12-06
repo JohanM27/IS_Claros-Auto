@@ -1,5 +1,8 @@
 ALTER TYPE "MotivoMovimientoInventario" ADD VALUE IF NOT EXISTS 'VENTA_DIRECTA';
 
+ALTER TABLE "MovimientoInventario"
+  DROP CONSTRAINT "MovimientoInventario_motivo_tipo_check";
+
 ALTER TABLE "Venta"
   ADD COLUMN "claveIdempotenciaCreacion" UUID,
   ADD COLUMN "huellaSolicitudCreacion" CHAR(64),
@@ -33,3 +36,13 @@ CREATE UNIQUE INDEX "MovimientoInventario_detalleVentaId_key"
   ON "MovimientoInventario"("detalleVentaId");
 CREATE INDEX "MovimientoInventario_ventaId_fechaCreacion_idx"
   ON "MovimientoInventario"("ventaId", "fechaCreacion" DESC);
+
+ALTER TABLE "MovimientoInventario"
+  ADD CONSTRAINT "MovimientoInventario_motivo_tipo_check" CHECK (
+    ("motivo"::text IN ('INVENTARIO_INICIAL', 'COMPRA', 'DEVOLUCION_CLIENTE', 'AJUSTE_POSITIVO') AND "tipoMovimiento" = 'ENTRADA')
+    OR ("motivo"::text IN ('PRODUCTO_DANADO', 'PERDIDA', 'DEVOLUCION_COMPRA', 'AJUSTE_NEGATIVO') AND "tipoMovimiento" = 'SALIDA')
+    OR ("motivo"::text = 'OTRO')
+    OR ("motivo"::text = 'CONSUMO_ORDEN_TRABAJO' AND "tipoMovimiento" = 'SALIDA')
+    OR ("motivo"::text = 'DEVOLUCION_ORDEN_TRABAJO' AND "tipoMovimiento" = 'ENTRADA')
+    OR ("motivo"::text = 'VENTA_DIRECTA' AND "tipoMovimiento" = 'SALIDA')
+  );
