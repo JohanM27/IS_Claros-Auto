@@ -101,6 +101,11 @@
     "AccionCreditoVenta": [
       "CREDITO_AUTORIZADO",
       "VENCIMIENTO_ACTUALIZADO"
+    ],
+    "TipoDocumentoComercial": [
+      "COMPROBANTE_VENTA",
+      "COMPROBANTE_COBRO",
+      "ESTADO_CUENTA"
     ]
   },
   "models": [
@@ -223,6 +228,16 @@
         {
           "field": "auditoriasCredito",
           "target": "VentaCreditoAudit",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "configuracionesComerciales",
+          "target": "ConfiguracionComercial",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "documentosComerciales",
+          "target": "DocumentoComercial",
           "cardinality": "one-to-many"
         }
       ],
@@ -1902,6 +1917,11 @@
           "field": "auditoriasCredito",
           "target": "VentaCreditoAudit",
           "cardinality": "one-to-many"
+        },
+        {
+          "field": "documentosComerciales",
+          "target": "DocumentoComercial",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": [
@@ -2146,6 +2166,11 @@
           "field": "pagos",
           "target": "Pago",
           "cardinality": "one-to-many"
+        },
+        {
+          "field": "documentosComerciales",
+          "target": "DocumentoComercial",
+          "cardinality": "one-to-many"
         }
       ]
     },
@@ -2373,6 +2398,135 @@
         [
           "usuarioId",
           "fechaCambio"
+        ]
+      ]
+    },
+    {
+      "name": "ConfiguracionComercial",
+      "table": "ConfiguracionComercial",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "nombre",
+          "type": "String"
+        },
+        {
+          "name": "rtn",
+          "type": "String"
+        },
+        {
+          "name": "direccion",
+          "type": "String"
+        },
+        {
+          "name": "telefono",
+          "type": "String"
+        },
+        {
+          "name": "correo",
+          "type": "String"
+        },
+        {
+          "name": "mensajePie",
+          "type": "String"
+        },
+        {
+          "name": "actualizadoPor",
+          "type": "String"
+        },
+        {
+          "name": "actualizadoEn",
+          "type": "DateTime"
+        }
+      ],
+      "relations": [
+        {
+          "field": "actualizadoPorPerfil",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one",
+          "foreignKey": "actualizadoPor",
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "DocumentoComercial",
+      "table": "DocumentoComercial",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "tipo",
+          "type": "TipoDocumentoComercial"
+        },
+        {
+          "name": "ventaId",
+          "type": "String"
+        },
+        {
+          "name": "operacionCobroId",
+          "type": "String"
+        },
+        {
+          "name": "creadoPor",
+          "type": "String"
+        },
+        {
+          "name": "contenido",
+          "type": "Json"
+        },
+        {
+          "name": "fechaCreacion",
+          "type": "DateTime"
+        }
+      ],
+      "relations": [
+        {
+          "field": "venta",
+          "target": "Venta",
+          "cardinality": "many-to-one",
+          "foreignKey": "ventaId",
+          "optional": true,
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        },
+        {
+          "field": "operacionCobro",
+          "target": "OperacionCobro",
+          "cardinality": "many-to-one",
+          "foreignKey": "operacionCobroId",
+          "optional": true,
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        },
+        {
+          "field": "usuarioRegistro",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one",
+          "foreignKey": "creadoPor",
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        }
+      ],
+      "indexes": [
+        [
+          "ventaId",
+          "fechaCreacion DESC"
+        ],
+        [
+          "operacionCobroId",
+          "fechaCreacion DESC"
+        ],
+        [
+          "tipo",
+          "fechaCreacion DESC"
         ]
       ]
     }

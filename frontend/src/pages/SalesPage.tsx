@@ -19,6 +19,7 @@ import {
 } from '../services/api'
 
 const pageSize = 10
+const loginRedirectState = { from: { pathname: '/admin/ventas' } }
 const paymentMethodLabels = {
   EFECTIVO: 'Efectivo',
   TARJETA_DEBITO: 'Tarjeta de débito',
@@ -194,7 +195,7 @@ export function SalesPage() {
 
   if (loading) return <main className="p-10 text-center">Verificando sesión…</main>
   if (!session)
-    return <Navigate to="/login" replace state={{ from: { pathname: '/admin/ventas' } }} />
+    return <Navigate to="/login" replace state={loginRedirectState} />
 
   const list = listState?.key === filterKey ? listState : null
   const summary = summaryState && summaryState.token === accessToken ? summaryState.value : null
