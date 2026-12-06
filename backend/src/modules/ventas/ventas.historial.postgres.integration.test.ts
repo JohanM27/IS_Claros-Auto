@@ -19,7 +19,7 @@ async function createSale(state: 'CONFIRMADA' | 'BORRADOR' | 'ANULADA', total: s
   return prisma.venta.create({
     data: {
       id,
-      numeroVenta: `V-${id.slice(0, 12)}`,
+      numeroVenta: `VEN-${id.replaceAll('-', '').slice(0, 12)}`,
       tipoVenta: 'VENTA_DIRECTA',
       usuarioRegistroId: userId,
       estado: state,

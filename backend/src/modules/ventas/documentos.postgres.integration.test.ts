@@ -38,8 +38,16 @@ run('documentos comerciales con PostgreSQL aislado', () => {
           ],
         },
       })
-      await prisma.pago.deleteMany({ where: { ventaId: { in: fixture.saleIds } } })
-      await prisma.operacionCobro.deleteMany({ where: { ventaId: { in: fixture.saleIds } } })
+      // Los cobros son inmutables en producción; desactivamos solo sus
+      // triggers de inmutabilidad durante la limpieza de la BD aislada de CI.
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`ALTER TABLE "Pago" DISABLE TRIGGER "Pago_inmutable"`
+        await tx.$executeRaw`ALTER TABLE "OperacionCobro" DISABLE TRIGGER "OperacionCobro_inmutable"`
+        await tx.pago.deleteMany({ where: { ventaId: { in: fixture.saleIds } } })
+        await tx.operacionCobro.deleteMany({ where: { ventaId: { in: fixture.saleIds } } })
+        await tx.$executeRaw`ALTER TABLE "OperacionCobro" ENABLE TRIGGER "OperacionCobro_inmutable"`
+        await tx.$executeRaw`ALTER TABLE "Pago" ENABLE TRIGGER "Pago_inmutable"`
+      })
       await prisma.venta.deleteMany({ where: { id: { in: fixture.saleIds } } })
       await prisma.configuracionComercial.deleteMany({
         where: { id: 'TALLER', actualizadoPor: fixture.userId },
@@ -93,6 +101,8 @@ run('documentos comerciales con PostgreSQL aislado', () => {
     const first = await generarComprobanteVenta(f.saleId, f.userId)
     await guardarConfiguracionComercial({ nombre: 'Nombre actualizado' }, f.userId)
     const reprinted = await generarComprobanteVenta(f.saleId, f.userId)
+    if (!first || 'error' in first || !reprinted || 'error' in reprinted)
+      throw new Error('La venta confirmada debe generar su comprobante.')
     expect(first?.id).toBe(reprinted?.id)
     expect(reprinted?.contenido.taller.nombre).toBe('Claros Auto Test')
     expect(await prisma.pago.count({ where: { ventaId: f.saleId } })).toBe(0)
@@ -107,9 +117,11 @@ run('documentos comerciales con PostgreSQL aislado', () => {
       efectivoRecibido: '0.00',
     })
     const receipt = await generarComprobanteCobro(operation.id, f.userId)
+    if (!receipt || 'error' in receipt) throw new Error('El cobro debe generar su comprobante.')
     expect(JSON.stringify(receipt?.contenido)).not.toContain('4111111111111111')
     expect(JSON.stringify(receipt?.contenido)).toContain('1111')
     const statement = await generarEstadoCuenta(f.customerId, f.userId)
+    if (!statement || 'error' in statement) throw new Error('El cliente debe generar su estado de cuenta.')
     expect(statement?.contenido.totales).toContainEqual({
       etiqueta: 'Saldo pendiente',
       valor: '300.00',
