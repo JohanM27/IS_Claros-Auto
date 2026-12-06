@@ -750,6 +750,18 @@ export type Sale = {
   cliente: { id: string; name: string; phone: string; email?: string | null } | null
   ordenTrabajo: { id: string; numeroOrden: string; estado: string } | null
   usuarioRegistro: { userId: string; displayName: string | null }
+  snapshotFacturacion?: SaleWorkOrderSnapshot | null
+}
+export type SaleWorkOrderSnapshot = {
+  ordenTrabajoId: string
+  numeroOrden: string
+  fechaIngreso: string
+  fechaFinalizacion: string | null
+  mecanicoResponsable: string | null
+  kilometraje: number | null
+  observaciones: string | null
+  cliente: { id: string; name: string; phone: string; email: string | null }
+  vehiculo: { id: string; make: string; model: string; year: number; plate: string | null }
 }
 export type SaleDetail = Sale & {
   ordenTrabajo: (NonNullable<Sale['ordenTrabajo']> & {
@@ -763,6 +775,8 @@ export type SaleDetail = Sale & {
     id: string
     tipoDetalle: 'REPUESTO' | 'SERVICIO' | 'MANO_OBRA'
     repuestoId?: string | null
+    ordenTrabajoRepuestoId?: string | null
+    trabajoRealizadoId?: string | null
     skuHistorico: string | null
     descripcionHistorica: string
     unidadMedidaHistorica: string | null
@@ -809,6 +823,100 @@ export function getSales(accessToken: string, filters: SaleFilters = {}) {
   }
   const search = query.size ? `?${query.toString()}` : ''
   return authenticatedRequest<SalesPageData>(`/ventas${search}`, accessToken, undefined, true)
+}
+
+export type PendingInvoiceWorkOrder = {
+  id: string
+  numeroOrden: string
+  cliente: { id: string; name: string; phone: string; email: string | null }
+  vehiculo: { id: string; make: string; model: string; year: number; plate: string | null }
+  fechaIngreso: string
+  fechaFinalizacion: string | null
+  mecanicoResponsable: string | null
+  totalRepuestos: string
+  totalManoObra: string
+  total: string
+  estadoFacturacion: 'PENDIENTE'
+}
+export type PendingInvoiceOrdersPage = {
+  data: PendingInvoiceWorkOrder[]
+  pagination: { page: number; pageSize: number; total: number; totalPages: number }
+}
+export type WorkOrderInvoicePreview = {
+  orden: SaleWorkOrderSnapshot
+  estado: 'FINALIZADA'
+  venta: { id: string; numeroVenta: string; estado: SaleStatus } | null
+  detalles: Array<{
+    tipoDetalle: 'REPUESTO' | 'MANO_OBRA'
+    ordenTrabajoRepuestoId: string | null
+    trabajoRealizadoId: string | null
+    skuHistorico: string | null
+    descripcionHistorica: string
+    unidadMedidaHistorica: string | null
+    cantidad: string
+    precioUnitario: string
+    costoUnitarioReferencia?: string | null
+    subtotal: string
+  }>
+  totalServicios: string
+  totalManoObra: string
+  totalRepuestos: string
+  subtotal: string
+  total: string
+  observaciones: string | null
+  huellaVistaPrevia: string
+  moneda: 'HNL'
+}
+
+export function getPendingInvoiceWorkOrders(
+  accessToken: string,
+  filters: {
+    q?: string
+    numeroOrden?: string
+    clienteId?: string
+    placa?: string
+    fechaDesde?: string
+    fechaHasta?: string
+    page?: number
+    pageSize?: number
+  } = {},
+) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters))
+    if (value !== undefined && value !== '') query.set(key, String(value))
+  const search = query.size ? `?${query.toString()}` : ''
+  return authenticatedRequest<PendingInvoiceOrdersPage>(
+    `/ventas/ordenes-pendientes${search}`,
+    accessToken,
+    undefined,
+    true,
+  )
+}
+
+export function getWorkOrderInvoicePreview(accessToken: string, orderId: string) {
+  return authenticatedRequest<WorkOrderInvoicePreview>(
+    `/ventas/ordenes/${encodeURIComponent(orderId)}/vista-previa`,
+    accessToken,
+  )
+}
+
+export function confirmWorkOrderInvoice(
+  accessToken: string,
+  orderId: string,
+  input: { idempotencyKey: string; huellaVistaPrevia: string },
+) {
+  return authenticatedRequest<SaleDetail>(
+    `/ventas/ordenes/${encodeURIComponent(orderId)}/confirmar`,
+    accessToken,
+    { method: 'POST', body: JSON.stringify(input) },
+  )
+}
+
+export function getWorkOrderSale(accessToken: string, orderId: string) {
+  return authenticatedRequest<SaleDetail>(
+    `/ventas/ordenes/${encodeURIComponent(orderId)}/venta`,
+    accessToken,
+  )
 }
 
 export function getSalesSummary(accessToken: string) {

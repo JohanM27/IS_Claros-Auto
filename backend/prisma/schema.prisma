@@ -424,6 +424,7 @@ model Venta {
   impuestoTotal      Decimal        @default(0) @db.Decimal(14, 2)
   total              Decimal        @default(0) @db.Decimal(14, 2)
   observaciones      String?        @db.VarChar(2000)
+  snapshotFacturacion Json?          @db.JsonB
   fechaCreacion      DateTime       @default(now()) @db.Timestamptz(3)
   fechaActualizacion DateTime       @updatedAt @db.Timestamptz(3)
   fechaConfirmacion  DateTime?      @db.Timestamptz(3)

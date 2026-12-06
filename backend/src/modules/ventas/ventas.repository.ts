@@ -58,10 +58,21 @@ function serializeSale(row: {
   fechaConfirmacion: Date | null
   fechaAnulacion: Date | null
   motivoAnulacion: string | null
+  snapshotFacturacion: Prisma.JsonValue | null
   cliente: { id: string; name: string; phone: string } | null
   ordenTrabajo: { id: string; numeroOrden: string; estado: string } | null
   usuarioRegistro: { userId: string; displayName: string | null }
 }) {
+  const snapshot =
+    row.snapshotFacturacion &&
+    typeof row.snapshotFacturacion === 'object' &&
+    !Array.isArray(row.snapshotFacturacion)
+      ? row.snapshotFacturacion
+      : null
+  const snapshotCustomer =
+    snapshot?.cliente && typeof snapshot.cliente === 'object' && !Array.isArray(snapshot.cliente)
+      ? snapshot.cliente
+      : null
   return {
     id: row.id,
     numeroVenta: row.numeroVenta,
@@ -79,7 +90,8 @@ function serializeSale(row: {
     fechaConfirmacion: row.fechaConfirmacion?.toISOString() ?? null,
     fechaAnulacion: row.fechaAnulacion?.toISOString() ?? null,
     motivoAnulacion: row.motivoAnulacion,
-    cliente: row.cliente,
+    snapshotFacturacion: row.snapshotFacturacion,
+    cliente: snapshotCustomer ?? row.cliente,
     ordenTrabajo: row.ordenTrabajo,
     usuarioRegistro: row.usuarioRegistro,
   }
@@ -110,6 +122,7 @@ export async function listarVentas(filters: FiltrosVentas) {
         fechaConfirmacion: true,
         fechaAnulacion: true,
         motivoAnulacion: true,
+        snapshotFacturacion: true,
         cliente: { select: { id: true, name: true, phone: true } },
         ordenTrabajo: { select: { id: true, numeroOrden: true, estado: true } },
         usuarioRegistro: { select: { userId: true, displayName: true } },
@@ -146,6 +159,7 @@ export async function consultarVenta(id: string, includeCosts: boolean) {
       fechaConfirmacion: true,
       fechaAnulacion: true,
       motivoAnulacion: true,
+      snapshotFacturacion: true,
       cliente: { select: { id: true, name: true, phone: true, email: true } },
       ordenTrabajo: {
         select: {
@@ -154,6 +168,14 @@ export async function consultarVenta(id: string, includeCosts: boolean) {
           estado: true,
           fechaIngreso: true,
           descripcionProblema: true,
+          mecanicoResponsable: true,
+          kilometraje: true,
+          historialEstados: {
+            where: { estadoNuevo: 'FINALIZADA' },
+            orderBy: [{ fechaCambio: 'desc' }, { id: 'desc' }],
+            take: 1,
+            select: { fechaCambio: true },
+          },
           cliente: { select: { id: true, name: true } },
           vehiculo: { select: { make: true, model: true, year: true, plate: true } },
         },

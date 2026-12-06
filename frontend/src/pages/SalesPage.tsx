@@ -208,7 +208,13 @@ export function SalesPage() {
               <h2 id="sales-history-heading" className="mb-4 text-xl font-bold">
                 Historial de ventas
               </h2>
-              <div className="mb-4 flex justify-end">
+              <div className="mb-4 flex flex-wrap justify-end gap-3">
+                <Link
+                  to="/admin/ventas/ordenes"
+                  className="rounded-md border border-blue-700 px-4 py-2 font-semibold text-blue-700"
+                >
+                  Facturar órdenes de trabajo
+                </Link>
                 <Link
                   to="/admin/ventas/nueva"
                   className="rounded-md bg-blue-700 px-4 py-2 font-semibold text-white"
@@ -408,11 +414,20 @@ export function SalesPage() {
                     {selected.fechaCreacion && formatDate(selected.fechaCreacion)}
                   </p>
                   {selected.ordenTrabajo && (
-                    <p className="mb-4">
-                      Orden: {selected.ordenTrabajo.numeroOrden} ·{' '}
-                      {selected.ordenTrabajo.vehiculo.make} {selected.ordenTrabajo.vehiculo.model}{' '}
-                      {selected.ordenTrabajo.vehiculo.year}
-                    </p>
+                    <div className="mb-4">
+                      <p>
+                        Orden: {selected.ordenTrabajo.numeroOrden} ·{' '}
+                        {selected.ordenTrabajo.vehiculo.make} {selected.ordenTrabajo.vehiculo.model}{' '}
+                        {selected.ordenTrabajo.vehiculo.year}
+                      </p>
+                      <Link className="font-semibold text-blue-700 underline" to={`/admin/ordenes/${selected.ordenTrabajo.id}`}>
+                        Consultar orden original
+                      </Link>
+                      {' · '}
+                      <Link className="font-semibold text-blue-700 underline" to={`/admin/ventas/${selected.id}`}>
+                        Abrir detalle completo
+                      </Link>
+                    </div>
                   )}
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[540px] text-left text-sm">

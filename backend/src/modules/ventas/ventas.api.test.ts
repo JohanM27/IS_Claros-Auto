@@ -25,6 +25,10 @@ function makeApp(
     list?: ReturnType<typeof vi.fn>
     get?: ReturnType<typeof vi.fn>
     summary?: ReturnType<typeof vi.fn>
+    pendingOrders?: ReturnType<typeof vi.fn>
+    orderPreview?: ReturnType<typeof vi.fn>
+    confirmOrderSale?: ReturnType<typeof vi.fn>
+    getOrderSale?: ReturnType<typeof vi.fn>
   } = {},
 ) {
   return createApp({
@@ -36,6 +40,10 @@ function makeApp(
       list: options.list ?? vi.fn().mockResolvedValue({ data: [], pagination }),
       get: options.get ?? vi.fn().mockResolvedValue(null),
       summary: options.summary ?? vi.fn().mockResolvedValue(summary),
+      pendingOrders: options.pendingOrders ?? vi.fn().mockResolvedValue({ data: [], pagination }),
+      orderPreview: options.orderPreview ?? vi.fn().mockResolvedValue({ huellaVistaPrevia: 'a'.repeat(64) }),
+      confirmOrderSale: options.confirmOrderSale ?? vi.fn().mockResolvedValue({ id: userId }),
+      getOrderSale: options.getOrderSale ?? vi.fn().mockResolvedValue({ id: userId }),
     },
   })
 }
@@ -147,6 +155,58 @@ describe('API inicial de ventas', () => {
       .send({})
     expect(catalog.status).toBe(403)
     expect(create.status).toBe(403)
+  })
+
+  it('protege las órdenes facturables y valida filtros con paginación backend', async () => {
+    const pendingOrders = vi.fn().mockResolvedValue({ data: [], pagination })
+    const app = makeApp('RECEPCIONISTA', { pendingOrders })
+    const response = await request(app)
+      .get('/api/ventas/ordenes-pendientes?q=OT-000042&placa=HAA-1234&fechaDesde=2026-12-01&page=2')
+      .set('Authorization', 'Bearer staff')
+    expect(response.status).toBe(200)
+    expect(response.body).toMatchObject({ data: [], pagination })
+    expect(pendingOrders).toHaveBeenCalledWith({
+      q: 'OT-000042',
+      placa: 'HAA-1234',
+      fechaDesde: '2026-12-01',
+      page: 2,
+      pageSize: 10,
+    })
+    const mechanic = await request(makeApp('MECANICO'))
+      .get('/api/ventas/ordenes-pendientes')
+      .set('Authorization', 'Bearer staff')
+    expect(mechanic.status).toBe(403)
+  })
+
+  it('permite vista previa a recepcionista sin costos y confirma solo con huella e idempotencia', async () => {
+    const orderPreview = vi.fn().mockResolvedValue({ huellaVistaPrevia: 'a'.repeat(64) })
+    const confirmOrderSale = vi.fn().mockResolvedValue({ id: userId, estado: 'CONFIRMADA' })
+    const app = makeApp('RECEPCIONISTA', { orderPreview, confirmOrderSale })
+    const preview = await request(app)
+      .get(`/api/ventas/ordenes/${userId}/vista-previa`)
+      .set('Authorization', 'Bearer staff')
+    expect(preview.status).toBe(200)
+    expect(orderPreview).toHaveBeenCalledWith(userId, false)
+
+    const invalid = await request(app)
+      .post(`/api/ventas/ordenes/${userId}/confirmar`)
+      .set('Authorization', 'Bearer staff')
+      .send({ idempotencyKey: 'bad', huellaVistaPrevia: 'bad' })
+    expect(invalid.status).toBe(400)
+    expect(confirmOrderSale).not.toHaveBeenCalled()
+
+    const valid = await request(app)
+      .post(`/api/ventas/ordenes/${userId}/confirmar`)
+      .set('Authorization', 'Bearer staff')
+      .send({ idempotencyKey: '81aa683b-2060-40bb-a7d1-723ca96e4488', huellaVistaPrevia: 'a'.repeat(64) })
+    expect(valid.status).toBe(200)
+    expect(confirmOrderSale).toHaveBeenCalledWith(
+      userId,
+      userId,
+      false,
+      '81aa683b-2060-40bb-a7d1-723ca96e4488',
+      'a'.repeat(64),
+    )
   })
 
   it('valida el contrato de creación e idempotencia antes de escribir', async () => {
