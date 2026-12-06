@@ -5,7 +5,8 @@ import type { EmployeeIdentity } from '../auth/auth.types.js'
 import { HttpError } from '../../utils/httpError.js'
 import { consultarConfiguracionComercial, guardarConfiguracionComercial, generarComprobanteVenta, generarComprobanteCobro, generarEstadoCuenta, consultarDocumento } from './documentos.repository.js'
 import { crearPdfDocumento, esFormatoDocumento } from './documentos.pdf.js'
-import { consultarResumenVentas, consultarVenta, listarVentas } from './ventas.repository.js'
+import { consultarResumenVentas, consultarVenta, listarVentas, consultarResumenFiltradoVentas, exportarVentas } from './ventas.repository.js'
+import { crearXlsx } from '../inventario/xlsx.js'
 import type { FiltrosVentas } from './ventas.validation.js'
 import { filtrosVentasSchema } from './ventas.validation.js'
 import {
@@ -73,6 +74,8 @@ export function crearRutasVentas(
     paymentDocument?: typeof generarComprobanteCobro
     statementDocument?: typeof generarEstadoCuenta
     document?: typeof consultarDocumento
+    filteredSummary?: typeof consultarResumenFiltradoVentas
+    exportSales?: typeof exportarVentas
   } = {},
 ) {
   const router = Router()
@@ -95,6 +98,8 @@ export function crearRutasVentas(
   const paymentDocument = dependencies.paymentDocument ?? generarComprobanteCobro
   const statementDocument = dependencies.statementDocument ?? generarEstadoCuenta
   const getDocument = dependencies.document ?? consultarDocumento
+  const filteredSummary = dependencies.filteredSummary ?? consultarResumenFiltradoVentas
+  const exportSales = dependencies.exportSales ?? exportarVentas
   const associateCustomer = asociarClienteAVenta
   const authorize = [authenticate, requireRoles('ADMINISTRADOR', 'RECEPCIONISTA')]
 
@@ -506,6 +511,35 @@ export function crearRutasVentas(
     } catch (error) {
       next(error)
     }
+  })
+
+  router.get('/historial/resumen', ...authorize, async (request, response, next) => {
+    try {
+      const parsed = filtrosVentasSchema.safeParse(request.query)
+      if (!parsed.success) throw new HttpError(400, 'VALIDATION_ERROR', 'Los filtros del resumen no son válidos.')
+      response.set('Cache-Control', 'no-store').json({ data: await filteredSummary(parsed.data) })
+    } catch (error) { next(error) }
+  })
+
+  router.get('/exportar', authenticate, requireRoles('ADMINISTRADOR'), async (request, response, next) => {
+    try {
+      const parsed = filtrosVentasSchema.safeParse(request.query)
+      if (!parsed.success) throw new HttpError(400, 'VALIDATION_ERROR', 'Los filtros de exportación no son válidos.')
+      const result = await exportSales(parsed.data)
+      if (result.excedido) throw new HttpError(413, 'EXPORT_LIMIT_EXCEEDED', 'Reduce los filtros: la exportación tiene un límite seguro de 5,000 ventas.')
+      const employee = request.employeeIdentity
+      const rows: unknown[][] = [
+        ['Claros Auto', 'Historial de ventas'],
+        ['Generado', new Date().toISOString()],
+        ['Usuario', employee?.displayName ?? employee?.email ?? 'Administrador'],
+        ['Zona horaria', 'America/Tegucigalpa'],
+        ['Filtros', JSON.stringify({ ...parsed.data, page: undefined, pageSize: undefined })],
+        [],
+        ['Venta', 'Fecha de registro', 'Fecha de confirmación', 'Tipo', 'Estado', 'Cliente', 'Teléfono', 'Orden', 'Placa', 'Responsable', 'Condición', 'Estado de pago', 'Total HNL', 'Pagado HNL', 'Saldo HNL', 'Métodos de pago'],
+        ...result.data.map((row) => [row.numeroVenta, row.fecha, row.confirmada, row.tipo, row.estado, row.cliente, row.telefono, row.orden, row.placa, row.responsable, row.condicionPago, row.estadoPago, row.total, row.pagado, row.saldo, row.metodosPago]),
+      ]
+      response.set({ 'Cache-Control': 'no-store', 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename="claros-auto-historial-ventas.xlsx"' }).send(crearXlsx('Ventas', rows))
+    } catch (error) { next(error) }
   })
 
   router.get('/:id', ...authorize, async (request, response, next) => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
 import { PageMetadata } from '../components/PageMetadata'
@@ -8,11 +8,14 @@ import {
   getSale,
   getSales,
   getSalesSummary,
+  getFilteredSalesSummary,
+  exportSalesHistory,
   type Sale,
   type SaleDetail,
   type SaleFilters,
   type SalesPageData,
   type SalesSummary,
+  type FilteredSalesSummary,
 } from '../services/api'
 
 const pageSize = 10
@@ -47,12 +50,28 @@ function saleTypeLabel(sale: Sale) {
 export function SalesPage() {
   const { session, employee, employeeLoading, loading, signOut } = useAuth()
   const accessToken = session?.access_token
+  const [searchParams] = useSearchParams()
+  const customerId = searchParams.get('clienteId') ?? undefined
+  const vehicleId = searchParams.get('vehiculoId') ?? undefined
   const canRead = employee?.role === 'ADMINISTRADOR' || employee?.role === 'RECEPCIONISTA'
   const isAdmin = employee?.role === 'ADMINISTRADOR'
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [type, setType] = useState<SaleFilters['tipoVenta']>()
   const [status, setStatus] = useState<SaleFilters['estado']>()
+  const [paymentStatus, setPaymentStatus] = useState<SaleFilters['estadoPago']>()
+  const [paymentMethod, setPaymentMethod] = useState<SaleFilters['metodoPago']>()
+  const [condition, setCondition] = useState<SaleFilters['condicionPago']>()
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
+  const [paymentFromDate, setPaymentFromDate] = useState('')
+  const [paymentToDate, setPaymentToDate] = useState('')
+  const [minAmount, setMinAmount] = useState('')
+  const [maxAmount, setMaxAmount] = useState('')
+  const [plate, setPlate] = useState('')
+  const [responsibleId, setResponsibleId] = useState('')
+  const [sort, setSort] = useState<SaleFilters['ordenarPor']>('fechaCreacion')
+  const [sortOrder, setSortOrder] = useState<SaleFilters['orden']>('desc')
   const [pageNumber, setPageNumber] = useState(1)
   const [listState, setListState] = useState<{
     key: string
@@ -64,8 +83,10 @@ export function SalesPage() {
     value: SalesSummary | null
     error: string
   } | null>(null)
+  const [filteredSummaryState, setFilteredSummaryState] = useState<{ key: string; value: FilteredSalesSummary | null; error: string } | null>(null)
   const [selected, setSelected] = useState<SaleDetail | null>(null)
   const [detailError, setDetailError] = useState('')
+  const [exportError, setExportError] = useState('')
   const [detailLoading, setDetailLoading] = useState(false)
 
   useEffect(() => {
@@ -73,7 +94,7 @@ export function SalesPage() {
     return () => window.clearTimeout(timer)
   }, [query])
 
-  const filterKey = `${accessToken ?? ''}|${debouncedQuery}|${type ?? ''}|${status ?? ''}|${pageNumber}`
+  const filterKey = `${accessToken ?? ''}|${JSON.stringify({ q: debouncedQuery, tipoVenta: type, estado: status, estadoPago: paymentStatus, metodoPago: paymentMethod, condicionPago: condition, fechaDesde: fromDate, fechaHasta: toDate, fechaPagoDesde: paymentFromDate, fechaPagoHasta: paymentToDate, montoMin: minAmount, montoMax: maxAmount, placa: plate, responsableId: responsibleId, ordenarPor: sort, orden: sortOrder, clienteId: customerId, vehiculoId: vehicleId, pageNumber })}`
   useEffect(() => {
     if (!accessToken || employeeLoading || !canRead) return
     let active = true
@@ -81,6 +102,21 @@ export function SalesPage() {
     if (debouncedQuery) filters.q = debouncedQuery
     if (type) filters.tipoVenta = type
     if (status) filters.estado = status
+    if (paymentStatus) filters.estadoPago = paymentStatus
+    if (paymentMethod) filters.metodoPago = paymentMethod
+    if (condition) filters.condicionPago = condition
+    if (fromDate) filters.fechaDesde = fromDate
+    if (toDate) filters.fechaHasta = toDate
+    if (paymentFromDate) filters.fechaPagoDesde = paymentFromDate
+    if (paymentToDate) filters.fechaPagoHasta = paymentToDate
+    if (minAmount) filters.montoMin = minAmount
+    if (maxAmount) filters.montoMax = maxAmount
+    if (plate) filters.placa = plate
+    if (responsibleId) filters.responsableId = responsibleId
+    if (customerId) filters.clienteId = customerId
+    if (vehicleId) filters.vehiculoId = vehicleId
+    filters.ordenarPor = sort
+    filters.orden = sortOrder
     void getSales(accessToken, filters)
       .then((value) => {
         if (active) setListState({ key: filterKey, value, error: '' })
@@ -96,7 +132,15 @@ export function SalesPage() {
     return () => {
       active = false
     }
-  }, [accessToken, canRead, debouncedQuery, employeeLoading, filterKey, pageNumber, status, type])
+  }, [accessToken, canRead, debouncedQuery, employeeLoading, filterKey, pageNumber, status, type, paymentStatus, paymentMethod, condition, fromDate, toDate, paymentFromDate, paymentToDate, minAmount, maxAmount, plate, responsibleId, customerId, vehicleId, sort, sortOrder])
+
+  useEffect(() => {
+    if (!accessToken || employeeLoading || !canRead) return
+    let active = true
+    const filters: SaleFilters = { q: debouncedQuery || undefined, tipoVenta: type, estado: status, estadoPago: paymentStatus, metodoPago: paymentMethod, condicionPago: condition, fechaDesde: fromDate || undefined, fechaHasta: toDate || undefined, fechaPagoDesde: paymentFromDate || undefined, fechaPagoHasta: paymentToDate || undefined, montoMin: minAmount || undefined, montoMax: maxAmount || undefined, placa: plate || undefined, responsableId: responsibleId || undefined, clienteId: customerId, vehiculoId: vehicleId, ordenarPor: sort, orden: sortOrder }
+    void getFilteredSalesSummary(accessToken, filters).then((value) => { if (active) setFilteredSummaryState({ key: filterKey, value, error: '' }) }).catch((error: unknown) => { if (active) setFilteredSummaryState({ key: filterKey, value: null, error: error instanceof Error ? error.message : 'No se pudo cargar el resumen filtrado.' }) })
+    return () => { active = false }
+  }, [accessToken, canRead, condition, customerId, debouncedQuery, employeeLoading, filterKey, fromDate, maxAmount, minAmount, paymentFromDate, paymentMethod, paymentStatus, paymentToDate, plate, responsibleId, sort, sortOrder, status, toDate, type, vehicleId])
 
   useEffect(() => {
     if (!accessToken || employeeLoading || !canRead) return
@@ -131,12 +175,30 @@ export function SalesPage() {
     }
   }
 
+  async function exportHistory() {
+    if (!accessToken || !isAdmin) return
+    setExportError('')
+    try {
+      await exportSalesHistory(accessToken, {
+        q: debouncedQuery || undefined, tipoVenta: type, estado: status, estadoPago: paymentStatus,
+        metodoPago: paymentMethod, condicionPago: condition, fechaDesde: fromDate || undefined,
+        fechaHasta: toDate || undefined, fechaPagoDesde: paymentFromDate || undefined,
+        fechaPagoHasta: paymentToDate || undefined, montoMin: minAmount || undefined,
+        montoMax: maxAmount || undefined, placa: plate || undefined, clienteId: customerId,
+        vehiculoId: vehicleId, responsableId: responsibleId || undefined, ordenarPor: sort, orden: sortOrder,
+      })
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'No se pudo exportar el historial.')
+    }
+  }
+
   if (loading) return <main className="p-10 text-center">Verificando sesión…</main>
   if (!session)
     return <Navigate to="/login" replace state={{ from: { pathname: '/admin/ventas' } }} />
 
   const list = listState?.key === filterKey ? listState : null
   const summary = summaryState && summaryState.token === accessToken ? summaryState.value : null
+  const filteredSummary = filteredSummaryState?.key === filterKey ? filteredSummaryState : null
 
   return (
     <main className="min-h-screen bg-slate-50 px-5 py-10 text-slate-950 sm:px-8">
@@ -224,6 +286,7 @@ export function SalesPage() {
                 Historial de ventas
               </h2>
               <div className="mb-4 flex flex-wrap justify-end gap-3">
+                {isAdmin && <button type="button" onClick={() => void exportHistory()} className="rounded-md border border-green-700 px-4 py-2 font-semibold text-green-800">Exportar a Excel</button>}
                 <Link
                   to="/admin/ventas/pagos"
                   className="rounded-md border border-blue-700 px-4 py-2 font-semibold text-blue-700"
@@ -243,6 +306,18 @@ export function SalesPage() {
                   Nueva venta directa
                 </Link>
               </div>
+              {(customerId || vehicleId) && <p className="mb-4 rounded-md bg-blue-50 p-3 text-sm">{customerId ? 'Historial de ventas del cliente seleccionado.' : 'Historial de ventas del vehículo seleccionado.'} <Link className="font-semibold underline" to="/admin/ventas">Ver todas las ventas</Link></p>}
+              {exportError && <p role="alert" className="mb-3 rounded border border-red-300 bg-red-50 p-3 text-red-900">{exportError}</p>}
+              <section aria-label="Resumen de los filtros" className="mb-5 rounded-lg bg-slate-50 p-4">
+                <h3 className="font-bold">Resumen de resultados</h3>
+                {!filteredSummary ? <p role="status" className="mt-2 text-sm text-slate-600">Calculando resumen…</p> : filteredSummary.error ? <p role="alert" className="mt-2 text-sm text-red-800">{filteredSummary.error}</p> : <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <p>{filteredSummary.value?.ventasEncontradas ?? 0} ventas encontradas</p>
+                  <p>{filteredSummary.value?.ventasConfirmadas ?? 0} confirmadas · {formatMoney(filteredSummary.value?.totalVentasConfirmadas ?? '0')}</p>
+                  <p>Saldo pendiente: {formatMoney(filteredSummary.value?.saldoPendiente ?? '0')}</p>
+                  <p>Cobros del período: {formatMoney(filteredSummary.value?.totalCobradoEnPeriodo ?? '0')} ({filteredSummary.value?.cobrosEnPeriodo ?? 0})</p>
+                </div>}
+                <p className="mt-2 text-xs text-slate-500">Ventas y saldos incluyen solo ventas confirmadas. El período de cobros usa las fechas de pago.</p>
+              </section>
               <div className="mb-5 grid gap-3 sm:grid-cols-3">
                 <label className="sm:col-span-1">
                   Buscar
@@ -288,6 +363,21 @@ export function SalesPage() {
                   </select>
                 </label>
               </div>
+              <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <label>Venta desde<input type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPageNumber(1) }} className="mt-1 w-full rounded-md border px-3 py-2" /></label>
+                <label>Venta hasta<input type="date" value={toDate} onChange={(event) => { setToDate(event.target.value); setPageNumber(1) }} className="mt-1 w-full rounded-md border px-3 py-2" /></label>
+                <label>Cobro desde<input type="date" value={paymentFromDate} onChange={(event) => { setPaymentFromDate(event.target.value); setPageNumber(1) }} className="mt-1 w-full rounded-md border px-3 py-2" /></label>
+                <label>Cobro hasta<input type="date" value={paymentToDate} onChange={(event) => { setPaymentToDate(event.target.value); setPageNumber(1) }} className="mt-1 w-full rounded-md border px-3 py-2" /></label>
+                <label>Estado de pago<select value={paymentStatus ?? ''} onChange={(event) => { setPaymentStatus((event.target.value || undefined) as SaleFilters['estadoPago']); setPageNumber(1) }} className="mt-1 w-full rounded-md border px-3 py-2"><option value="">Todos</option><option value="PENDIENTE">Pendiente</option><option value="PAGO_PARCIAL">Pago parcial</option><option value="PAGADO">Pagado</option></select></label>
+                <label>Método de pago<select value={paymentMethod ?? ''} onChange={(event) => { setPaymentMethod((event.target.value || undefined) as SaleFilters['metodoPago']); setPageNumber(1) }} className="mt-1 w-full rounded-md border px-3 py-2"><option value="">Todos</option><option value="EFECTIVO">Efectivo</option><option value="TARJETA_DEBITO">Tarjeta débito</option><option value="TARJETA_CREDITO">Tarjeta crédito</option><option value="TRANSFERENCIA_BANCARIA">Transferencia</option></select></label>
+                <label>Condición<select value={condition ?? ''} onChange={(event) => { setCondition((event.target.value || undefined) as SaleFilters['condicionPago']); setPageNumber(1) }} className="mt-1 w-full rounded-md border px-3 py-2"><option value="">Todas</option><option value="CONTADO">Contado</option><option value="CREDITO">Crédito</option></select></label>
+                <label>Placa<input value={plate} onChange={(event) => { setPlate(event.target.value); setPageNumber(1) }} className="mt-1 w-full rounded-md border px-3 py-2" placeholder="Placa del vehículo" /></label>
+                <label>ID responsable<input value={responsibleId} onChange={(event) => { setResponsibleId(event.target.value.trim()); setPageNumber(1) }} className="mt-1 w-full rounded-md border px-3 py-2" placeholder="UUID del empleado" /></label>
+                <label>Total mínimo<input type="number" min="0" step="0.01" value={minAmount} onChange={(event) => { setMinAmount(event.target.value); setPageNumber(1) }} className="mt-1 w-full rounded-md border px-3 py-2" /></label>
+                <label>Total máximo<input type="number" min="0" step="0.01" value={maxAmount} onChange={(event) => { setMaxAmount(event.target.value); setPageNumber(1) }} className="mt-1 w-full rounded-md border px-3 py-2" /></label>
+                <label>Ordenar por<select value={sort} onChange={(event) => setSort(event.target.value as SaleFilters['ordenarPor'])} className="mt-1 w-full rounded-md border px-3 py-2"><option value="fechaCreacion">Fecha</option><option value="total">Total</option><option value="numeroVenta">Número</option></select></label>
+                <label>Dirección<select value={sortOrder} onChange={(event) => setSortOrder(event.target.value as SaleFilters['orden'])} className="mt-1 w-full rounded-md border px-3 py-2"><option value="desc">Descendente</option><option value="asc">Ascendente</option></select></label>
+              </div>
               {list?.error && (
                 <p
                   role="alert"
@@ -328,10 +418,11 @@ export function SalesPage() {
                               {sale.ordenTrabajo && (
                                 <div className="text-slate-500">
                                   {sale.ordenTrabajo.numeroOrden}
+                                  {sale.ordenTrabajo.vehiculo?.id && <div><Link className="text-blue-700 underline" to={`/admin/ventas?vehiculoId=${encodeURIComponent(sale.ordenTrabajo.vehiculo.id)}`}>{sale.ordenTrabajo.vehiculo.plate ?? 'Historial del vehículo'}</Link></div>}
                                 </div>
                               )}
                             </td>
-                            <td className="p-3">{sale.cliente?.name ?? 'Sin cliente asociado'}</td>
+                            <td className="p-3">{sale.cliente?.id ? <Link className="text-blue-700 underline" to={`/admin/ventas?clienteId=${encodeURIComponent(sale.cliente.id)}`}>{sale.cliente.name}</Link> : sale.cliente?.name ?? 'Sin cliente asociado'}</td>
                             <td className="p-3">{formatDate(sale.fechaCreacion)}</td>
                             <td className="p-3">
                               {sale.usuarioRegistro.displayName ?? 'Empleado'}

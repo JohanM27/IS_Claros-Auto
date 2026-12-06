@@ -48,6 +48,8 @@ function makeApp(
     paymentDocument?: ReturnType<typeof vi.fn>
     statementDocument?: ReturnType<typeof vi.fn>
     document?: ReturnType<typeof vi.fn>
+    filteredSummary?: ReturnType<typeof vi.fn>
+    exportSales?: ReturnType<typeof vi.fn>
   } = {},
 ) {
   return createApp({
@@ -75,6 +77,8 @@ function makeApp(
       paymentDocument: options.paymentDocument ?? vi.fn().mockResolvedValue({ id: userId, tipo: 'COMPROBANTE_COBRO' }),
       statementDocument: options.statementDocument ?? vi.fn().mockResolvedValue({ id: userId, tipo: 'ESTADO_CUENTA' }),
       document: options.document ?? vi.fn().mockResolvedValue({ id: userId, tipo: 'COMPROBANTE_VENTA', contenido: { titulo: 'Venta' } }),
+      filteredSummary: options.filteredSummary ?? vi.fn().mockResolvedValue({ ventasConfirmadas: 1 }),
+      exportSales: options.exportSales ?? vi.fn().mockResolvedValue({ data: [], excedido: false, total: 0 }),
     },
   })
 }
@@ -104,6 +108,8 @@ describe('API inicial de ventas', () => {
       tipoVenta: 'VENTA_DIRECTA',
       page: 2,
       pageSize: 25,
+      ordenarPor: 'fechaCreacion',
+      orden: 'desc',
     })
     expect(response.headers['cache-control']).toBe('no-store')
   })
@@ -322,5 +328,29 @@ describe('API inicial de ventas', () => {
       .put('/api/ventas/configuracion-comercial').set('Authorization', 'Bearer staff').send({ nombre: 'Claros Auto' })
     expect(valid.status).toBe(200)
     expect(saveCommercialConfiguration).toHaveBeenCalledWith({ nombre: 'Claros Auto' }, userId)
+  })
+
+  it('valida los filtros del resumen de historial y limita la exportación a administradores', async () => {
+    const filteredSummary = vi.fn().mockResolvedValue({ ventasConfirmadas: 1 })
+    const summaryResponse = await request(makeApp('RECEPCIONISTA', { filteredSummary }))
+      .get('/api/ventas/historial/resumen?fechaDesde=2026-12-01&fechaPagoDesde=2026-12-02&metodoPago=EFECTIVO')
+      .set('Authorization', 'Bearer staff')
+    expect(summaryResponse.status).toBe(200)
+    expect(filteredSummary).toHaveBeenCalledWith(expect.objectContaining({ fechaDesde: '2026-12-01', fechaPagoDesde: '2026-12-02', metodoPago: 'EFECTIVO' }))
+
+    const responsibleFilter = vi.fn().mockResolvedValue({ data: [], pagination })
+    const responsibleResponse = await request(makeApp('RECEPCIONISTA', { list: responsibleFilter }))
+      .get(`/api/ventas?responsableId=${userId}`)
+      .set('Authorization', 'Bearer staff')
+    expect(responsibleResponse.status).toBe(200)
+    expect(responsibleFilter).toHaveBeenCalledWith(expect.objectContaining({ responsableId: userId }))
+
+    const exportSales = vi.fn().mockResolvedValue({ data: [], excedido: false, total: 0 })
+    const receptionist = await request(makeApp('RECEPCIONISTA', { exportSales })).get('/api/ventas/exportar').set('Authorization', 'Bearer staff')
+    expect(receptionist.status).toBe(403)
+    const admin = await request(makeApp('ADMINISTRADOR', { exportSales })).get('/api/ventas/exportar?ordenarPor=total&orden=asc').set('Authorization', 'Bearer staff')
+    expect(admin.status).toBe(200)
+    expect(admin.headers['content-type']).toContain('spreadsheetml.sheet')
+    expect(exportSales).toHaveBeenCalledOnce()
   })
 })

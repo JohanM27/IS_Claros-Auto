@@ -752,7 +752,7 @@ export type Sale = {
   fechaAnulacion: string | null
   motivoAnulacion: string | null
   cliente: { id: string; name: string; phone: string; email?: string | null } | null
-  ordenTrabajo: { id: string; numeroOrden: string; estado: string } | null
+  ordenTrabajo: { id: string; numeroOrden: string; estado: string; vehiculo?: { id: string; plate: string | null } } | null
   usuarioRegistro: { userId: string; displayName: string | null }
   snapshotFacturacion?: SaleWorkOrderSnapshot | null
 }
@@ -798,14 +798,38 @@ export type SaleFilters = {
   q?: string
   tipoVenta?: SaleType
   estado?: SaleStatus
+  estadoPago?: PaymentStatus
+  metodoPago?: PaymentMethod
+  condicionPago?: 'CONTADO' | 'CREDITO'
+  clienteId?: string
+  vehiculoId?: string
+  placa?: string
+  responsableId?: string
   fechaDesde?: string
   fechaHasta?: string
+  fechaPagoDesde?: string
+  fechaPagoHasta?: string
+  montoMin?: string
+  montoMax?: string
+  ordenarPor?: 'fechaCreacion' | 'total' | 'numeroVenta'
+  orden?: 'asc' | 'desc'
   page?: number
   pageSize?: 10 | 25 | 50 | 100
 }
 export type SalesPageData = {
   data: Sale[]
   pagination: { page: number; pageSize: number; total: number; totalPages: number }
+}
+export type FilteredSalesSummary = {
+  ventasEncontradas: number
+  ventasConfirmadas: number
+  ventasBorrador: number
+  ventasAnuladas: number
+  totalVentasConfirmadas: string
+  saldoPendiente: string
+  cobrosEnPeriodo: number
+  totalCobradoEnPeriodo: string
+  moneda: 'HNL'
 }
 export type SalesSummary = {
   ventasConfirmadas: number
@@ -987,6 +1011,29 @@ export function getSales(accessToken: string, filters: SaleFilters = {}) {
   }
   const search = query.size ? `?${query.toString()}` : ''
   return authenticatedRequest<SalesPageData>(`/ventas${search}`, accessToken, undefined, true)
+}
+
+export function getFilteredSalesSummary(accessToken: string, filters: SaleFilters = {}) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== '') query.set(key, String(value))
+  }
+  return authenticatedRequest<FilteredSalesSummary>(`/ventas/historial/resumen${query.size ? `?${query}` : ''}`, accessToken)
+}
+
+export async function exportSalesHistory(accessToken: string, filters: SaleFilters = {}) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (key !== 'page' && key !== 'pageSize' && value !== undefined && value !== '') query.set(key, String(value))
+  }
+  const response = await fetch(`${apiBaseUrl}/ventas/exportar?${query}`, { headers: { Authorization: `Bearer ${accessToken}` } })
+  if (!response.ok) throw new ApiError('No se pudo exportar el historial de ventas.', response.status)
+  const url = URL.createObjectURL(await response.blob())
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = 'claros-auto-historial-ventas.xlsx'
+  anchor.click()
+  URL.revokeObjectURL(url)
 }
 
 export type PendingInvoiceWorkOrder = {
