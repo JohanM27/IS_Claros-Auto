@@ -18,6 +18,8 @@ type Fixture = {
   productId: string
   partLineId: string
   taskId: string
+  consumeOperationId: string
+  returnOperationId: string
   saleId?: string
 }
 const fixtures: Fixture[] = []
@@ -32,6 +34,8 @@ async function createFixture(): Promise<Fixture> {
     productId: randomUUID(),
     partLineId: randomUUID(),
     taskId: randomUUID(),
+    consumeOperationId: randomUUID(),
+    returnOperationId: randomUUID(),
   }
   fixtures.push(ids)
   await prisma.$executeRaw`INSERT INTO auth.users (id) VALUES (${ids.userId}::uuid) ON CONFLICT (id) DO NOTHING`
@@ -62,6 +66,26 @@ async function createFixture(): Promise<Fixture> {
       },
     },
   })
+  await prisma.operacionInventarioOrden.createMany({
+    data: [
+      {
+        id: ids.consumeOperationId,
+        ordenTrabajoId: ids.orderId,
+        usuarioId: ids.userId,
+        tipo: 'CONFIRMAR',
+        idempotencyKey: randomUUID(),
+        requestHash: 'e'.repeat(64),
+      },
+      {
+        id: ids.returnOperationId,
+        ordenTrabajoId: ids.orderId,
+        usuarioId: ids.userId,
+        tipo: 'DEVOLVER',
+        idempotencyKey: randomUUID(),
+        requestHash: 'f'.repeat(64),
+      },
+    ],
+  })
   await prisma.ordenTrabajoRepuesto.create({
     data: {
       id: ids.partLineId,
@@ -80,6 +104,7 @@ async function createFixture(): Promise<Fixture> {
         create: [
           {
             repuestoId: product.id,
+            operacionId: ids.consumeOperationId,
             tipoMovimiento: 'SALIDA',
             motivo: 'CONSUMO_ORDEN_TRABAJO',
             cantidad: '1.000',
@@ -91,6 +116,7 @@ async function createFixture(): Promise<Fixture> {
           },
           {
             repuestoId: product.id,
+            operacionId: ids.returnOperationId,
             tipoMovimiento: 'ENTRADA',
             motivo: 'DEVOLUCION_ORDEN_TRABAJO',
             cantidad: '0.500',
@@ -132,6 +158,7 @@ async function cleanup(f: Fixture) {
   await prisma.movimientoInventario.deleteMany({ where: { repuestoOrdenId: f.partLineId } })
   await prisma.trabajoRealizado.deleteMany({ where: { id: f.taskId } })
   await prisma.ordenTrabajoRepuesto.deleteMany({ where: { id: f.partLineId } })
+  await prisma.operacionInventarioOrden.deleteMany({ where: { id: { in: [f.consumeOperationId, f.returnOperationId] } } })
   await prisma.workOrderStatusHistory.deleteMany({ where: { ordenTrabajoId: f.orderId } })
   await prisma.workOrder.deleteMany({ where: { id: f.orderId } })
   await prisma.repuesto.deleteMany({ where: { id: f.productId } })
