@@ -37,7 +37,8 @@
       "AJUSTE_NEGATIVO",
       "OTRO",
       "CONSUMO_ORDEN_TRABAJO",
-      "DEVOLUCION_ORDEN_TRABAJO"
+      "DEVOLUCION_ORDEN_TRABAJO",
+      "VENTA_DIRECTA"
     ],
     "EstadoInventarioOrdenRepuesto": [
       "PENDIENTE",
@@ -435,6 +436,16 @@
         {
           "name": "fechaCreacion",
           "type": "DateTime"
+        },
+        {
+          "type": "String",
+          "name": "ventaId",
+          "optional": true
+        },
+        {
+          "type": "String",
+          "name": "detalleVentaId",
+          "optional": true
         }
       ],
       "relations": [
@@ -473,6 +484,20 @@
           "target": "OperacionInventarioOrden",
           "cardinality": "one-to-one-optional",
           "optional": true
+        },
+        {
+          "cardinality": "many-to-one",
+          "foreignKey": "MovimientoInventario.ventaId",
+          "optional": true,
+          "target": "Venta",
+          "field": "venta"
+        },
+        {
+          "cardinality": "one-to-one-optional",
+          "foreignKey": "MovimientoInventario.detalleVentaId",
+          "optional": true,
+          "target": "DetalleVenta",
+          "field": "detalleVenta"
         }
       ],
       "indexes": [
@@ -1714,6 +1739,26 @@
           "type": "String",
           "databaseType": "VARCHAR(1000)",
           "optional": true
+        },
+        {
+          "type": "String",
+          "name": "claveIdempotenciaCreacion",
+          "optional": true
+        },
+        {
+          "type": "String",
+          "name": "huellaSolicitudCreacion",
+          "optional": true
+        },
+        {
+          "type": "String",
+          "name": "claveIdempotenciaConfirmacion",
+          "optional": true
+        },
+        {
+          "type": "String",
+          "name": "huellaSolicitudConfirmacion",
+          "optional": true
         }
       ],
       "relations": [
@@ -1746,6 +1791,11 @@
           "field": "detalles",
           "target": "DetalleVenta",
           "cardinality": "one-to-many"
+        },
+        {
+          "cardinality": "one-to-many",
+          "target": "MovimientoInventario",
+          "field": "movimientosInventario"
         }
       ],
       "indexes": [
@@ -1905,6 +1955,12 @@
           "foreignKey": "trabajoRealizadoId",
           "onDelete": "RESTRICT",
           "onUpdate": "CASCADE"
+        },
+        {
+          "cardinality": "one-to-one-optional",
+          "optional": true,
+          "target": "MovimientoInventario",
+          "field": "movimientoInventario"
         }
       ],
       "indexes": [

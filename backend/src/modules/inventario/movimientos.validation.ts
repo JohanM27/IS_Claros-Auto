@@ -90,6 +90,7 @@ export const filtrosMovimientosSchema = z
         ...motivosSalida.filter((reason) => reason !== 'OTRO'),
         'CONSUMO_ORDEN_TRABAJO',
         'DEVOLUCION_ORDEN_TRABAJO',
+        'VENTA_DIRECTA',
         'OTRO',
       ])
       .optional(),

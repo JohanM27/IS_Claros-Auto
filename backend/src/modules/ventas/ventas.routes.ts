@@ -6,6 +6,24 @@ import { HttpError } from '../../utils/httpError.js'
 import { consultarResumenVentas, consultarVenta, listarVentas } from './ventas.repository.js'
 import type { FiltrosVentas } from './ventas.validation.js'
 import { filtrosVentasSchema } from './ventas.validation.js'
+import {
+  actualizarBorradorVentaDirecta,
+  buscarCatalogoVentas,
+  confirmarBorradorVentaDirecta,
+  consultarVentaDirecta,
+  crearBorradorVentaDirecta,
+  descartarBorradorVentaDirecta,
+  listarCategoriasVentas,
+  listarMovimientosVenta,
+} from './ventas.directas.repository.js'
+import {
+  actualizarVentaDirectaSchema,
+  buscarCatalogoVentasSchema,
+  confirmarVentaDirectaSchema,
+  crearVentaDirectaSchema,
+  descartarVentaDirectaSchema,
+} from './ventas.directas.validation.js'
+import { buscarClientes } from '../ordenesTrabajo/ordenTrabajo.repository.js'
 
 type ListSales = typeof listarVentas
 type GetSale = typeof consultarVenta
@@ -24,6 +42,167 @@ export function crearRutasVentas(
   const get = dependencies.get ?? consultarVenta
   const summary = dependencies.summary ?? consultarResumenVentas
   const authorize = [authenticate, requireRoles('ADMINISTRADOR', 'RECEPCIONISTA')]
+
+  router.get('/directas/catalogo', ...authorize, async (request, response, next) => {
+    try {
+      const parsed = buscarCatalogoVentasSchema.safeParse(request.query)
+      if (!parsed.success)
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Los filtros de productos no son válidos.', {
+          fieldErrors: parsed.error.flatten().fieldErrors,
+        })
+      response
+        .set('Cache-Control', 'no-store')
+        .json({ data: await buscarCatalogoVentas(parsed.data) })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.get('/directas/categorias', ...authorize, async (_request, response, next) => {
+    try {
+      response.set('Cache-Control', 'no-store').json({ data: await listarCategoriasVentas() })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.get('/directas/clientes', ...authorize, async (request, response, next) => {
+    try {
+      const query = z.string().trim().min(2).max(100).safeParse(request.query.q)
+      if (!query.success)
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'Escribe al menos dos caracteres para buscar un cliente.',
+        )
+      response.set('Cache-Control', 'no-store').json({ data: await buscarClientes(query.data) })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.post('/directas', ...authorize, async (request, response, next) => {
+    try {
+      const parsed = crearVentaDirectaSchema.safeParse(request.body)
+      const key = z.uuid().safeParse(request.header('Idempotency-Key'))
+      if (!parsed.success || !key.success)
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'Revisa los datos y envía una clave de idempotencia UUID.',
+          { fieldErrors: parsed.success ? undefined : parsed.error.flatten().fieldErrors },
+        )
+      const employee = request.employeeIdentity
+      if (!employee)
+        throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const sale = await crearBorradorVentaDirecta(
+        parsed.data,
+        employee.userId,
+        key.data,
+        employee.role === 'ADMINISTRADOR',
+      )
+      response.status(201).set('Cache-Control', 'no-store').json({ data: sale })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.patch('/:id', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.id)
+      const parsed = actualizarVentaDirectaSchema.safeParse(request.body)
+      if (!id.success || !parsed.success)
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'El identificador o los datos del borrador no son válidos.',
+          { fieldErrors: parsed.success ? undefined : parsed.error.flatten().fieldErrors },
+        )
+      const employee = request.employeeIdentity
+      if (!employee)
+        throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const sale = await actualizarBorradorVentaDirecta(
+        id.data,
+        parsed.data,
+        employee.userId,
+        employee.role === 'ADMINISTRADOR',
+        employee.role === 'ADMINISTRADOR',
+      )
+      response.set('Cache-Control', 'no-store').json({ data: sale })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.post('/:id/confirmar', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.id)
+      const parsed = confirmarVentaDirectaSchema.safeParse(request.body)
+      if (!id.success || !parsed.success)
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'El identificador o los datos de confirmación no son válidos.',
+        )
+      const employee = request.employeeIdentity
+      if (!employee)
+        throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const sale = await confirmarBorradorVentaDirecta(
+        id.data,
+        employee.userId,
+        employee.role === 'ADMINISTRADOR',
+        parsed.data.claveIdempotencia,
+        parsed.data.fechaActualizacionEsperada,
+        employee.role === 'ADMINISTRADOR',
+      )
+      response.set('Cache-Control', 'no-store').json({ data: sale })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.post('/:id/descartar', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.id)
+      const parsed = descartarVentaDirectaSchema.safeParse(request.body)
+      if (!id.success || !parsed.success)
+        throw new HttpError(
+          400,
+          'VALIDATION_ERROR',
+          'El identificador o la fecha del borrador no son válidos.',
+        )
+      const employee = request.employeeIdentity
+      if (!employee)
+        throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      response
+        .set('Cache-Control', 'no-store')
+        .json({
+          data: await descartarBorradorVentaDirecta(
+            id.data,
+            employee.userId,
+            employee.role === 'ADMINISTRADOR',
+            parsed.data.fechaActualizacionEsperada,
+          ),
+        })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  router.get('/:id/movimientos-inventario', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.id)
+      if (!id.success)
+        throw new HttpError(400, 'VALIDATION_ERROR', 'El identificador de venta no es válido.')
+      const sale = await consultarVentaDirecta(id.data, false)
+      if (!sale) throw new HttpError(404, 'SALE_NOT_FOUND', 'No se encontró la venta solicitada.')
+      response
+        .set('Cache-Control', 'no-store')
+        .json({ data: await listarMovimientosVenta(id.data) })
+    } catch (error) {
+      next(error)
+    }
+  })
 
   router.get('/resumen', ...authorize, async (_request, response, next) => {
     try {

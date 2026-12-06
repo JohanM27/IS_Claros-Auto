@@ -46,6 +46,7 @@ const kardexSelect = {
   usuario: { select: { userId: true, displayName: true } },
   movimientoOrigen: { select: { id: true, motivo: true, tipoMovimiento: true, fechaCreacion: true } },
   repuestoOrden: { select: { id: true, ordenTrabajo: { select: { id: true, numeroOrden: true } } } },
+  venta: { select: { id: true, numeroVenta: true } },
 } satisfies Prisma.MovimientoInventarioSelect
 
 function boundary(value: string, end = false) {

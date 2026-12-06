@@ -64,6 +64,7 @@ enum MotivoMovimientoInventario {
   OTRO
   CONSUMO_ORDEN_TRABAJO
   DEVOLUCION_ORDEN_TRABAJO
+  VENTA_DIRECTA
 }
 
 enum EstadoInventarioOrdenRepuesto {
@@ -136,6 +137,8 @@ model MovimientoInventario {
   movimientoOrigenId String?                    @db.Uuid
   repuestoOrdenId    String?                    @db.Uuid
   operacionId        String?                    @db.Uuid
+  ventaId            String?                    @db.Uuid
+  detalleVentaId     String?                    @unique @db.Uuid
   claveIdempotencia  String                     @unique @db.Uuid
   huellaSolicitud    String                     @db.Char(64)
   fechaCreacion      DateTime                   @default(now()) @db.Timestamptz(3)
@@ -145,6 +148,8 @@ model MovimientoInventario {
   correcciones       MovimientoInventario[]     @relation("CorreccionMovimiento")
   repuestoOrden      OrdenTrabajoRepuesto?      @relation(fields: [repuestoOrdenId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   operacion          OperacionInventarioOrden?   @relation(fields: [operacionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  venta              Venta?                     @relation(fields: [ventaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  detalleVenta       DetalleVenta?               @relation(fields: [detalleVentaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([repuestoId, fechaCreacion(sort: Desc)])
   @@index([repuestoId, fechaCreacion(sort: Asc), id(sort: Asc)], map: "MovimientoInventario_kardex_producto_fecha_id_idx")
@@ -153,6 +158,7 @@ model MovimientoInventario {
   @@index([motivo, fechaCreacion(sort: Desc)])
   @@index([usuarioId, fechaCreacion(sort: Desc)])
   @@index([repuestoOrdenId, fechaCreacion(sort: Desc)], map: "MovimientoInventario_repuestoOrden_fecha_idx")
+  @@index([ventaId, fechaCreacion(sort: Desc)])
 }
 
 model Service {
@@ -423,10 +429,15 @@ model Venta {
   fechaConfirmacion  DateTime?      @db.Timestamptz(3)
   fechaAnulacion     DateTime?      @db.Timestamptz(3)
   motivoAnulacion    String?        @db.VarChar(1000)
+  claveIdempotenciaCreacion String?  @unique @db.Uuid
+  huellaSolicitudCreacion String?   @db.Char(64)
+  claveIdempotenciaConfirmacion String? @unique @db.Uuid
+  huellaSolicitudConfirmacion String? @db.Char(64)
   cliente            Customer?      @relation(fields: [clienteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   ordenTrabajo       WorkOrder?     @relation(fields: [ordenTrabajoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   usuarioRegistro    StaffProfile   @relation(fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   detalles           DetalleVenta[]
+  movimientosInventario MovimientoInventario[]
 
   @@index([estado, fechaCreacion(sort: Desc)])
   @@index([tipoVenta, fechaCreacion(sort: Desc)])
@@ -451,6 +462,7 @@ model DetalleVenta {
   impuesto                Decimal               @default(0) @db.Decimal(14, 2)
   subtotal                Decimal               @db.Decimal(14, 2)
   fechaCreacion           DateTime              @default(now()) @db.Timestamptz(3)
+  movimientoInventario    MovimientoInventario?
   venta                   Venta                 @relation(fields: [ventaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   repuesto                Repuesto?             @relation(fields: [repuestoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   ordenTrabajoRepuesto    OrdenTrabajoRepuesto? @relation(fields: [ordenTrabajoRepuestoId], references: [id], onDelete: Restrict, onUpdate: Cascade)

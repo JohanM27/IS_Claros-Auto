@@ -1,40 +1,35 @@
-# Ventas y facturación: estructura inicial
+# Ventas directas de repuestos
 
-Este avance prepara el módulo, pero no registra ni confirma ventas. La migración `20261206100000_estructura_ventas` está versionada en el repositorio y debe aplicarse mediante un despliegue controlado. No fue aplicada a Supabase ni a otra base de producción.
+El módulo registra ventas internas de repuestos desde `/admin/ventas`. El punto de venta permite buscar por nombre, SKU, código de barras, número de parte, marca o categoría; filtrar por categoría y marca; consultar existencias; y armar un carrito con cantidades enteras o fraccionadas según la unidad. Los lectores USB/Bluetooth que emulan teclado pueden escribir el código y usar Enter. Los ceros iniciales se conservan y la búsqueda prioriza coincidencia exacta. No se generan ni imprimen códigos.
 
-## Modelos y relaciones
+## Borradores y confirmación
 
-- `Venta` representa una operación interna y conserva número, origen, cliente opcional, orden opcional, empleado responsable, estado comercial, moneda HNL, importes `Decimal`, observaciones y fechas del servidor.
-- `DetalleVenta` conserva una descripción, SKU y unidad históricos, cantidad decimal, precio, costo de referencia nullable y subtotal. Un costo desconocido queda en `NULL`, distinto de un costo igual a cero.
-- `Customer` puede tener varias ventas. Una venta puede ser anónima hasta que las reglas comerciales y fiscales permitan concretar las condiciones de venta directa.
-- `WorkOrder` admite como máximo una venta relacionada. Su cliente, vehículo, diagnóstico, trabajos, repuestos netos y precios permanecen en la orden original; no se copian automáticamente en este avance.
-- Los detalles pueden vincularse al catálogo de repuestos, a una línea de repuesto de orden o a un trabajo realizado. Los campos históricos guardan la descripción y el precio del evento. Los servicios siguen usando su catálogo existente; no se agrega un segundo catálogo.
-- `MATERIAL` se clasifica dentro de `REPUESTO` para reutilizar existencias y evitar categorías redundantes.
+Crear o editar el carrito guarda un borrador en PostgreSQL, con cliente opcional, empleado, observaciones y detalles de precio histórico. Los borradores no cambian stock ni crean movimientos. Se pueden retomar desde el historial. El descarte elimina solo borradores y sus detalles.
 
-Las claves foráneas usan borrado restrictivo para preservar el historial. Los importes son HNL `Decimal`; la conversión a dos decimales se centraliza en `ventas.monetario.ts`. No hay reglas de impuesto ni descuentos comerciales habilitadas.
+El backend toma precios del catálogo y calcula totales con `Prisma.Decimal`, redondeados a dos decimales. Si el catálogo cambia después de guardar, la confirmación actualiza el borrador y responde `SALE_PRICE_CHANGED` para que el usuario revise y vuelva a aceptar el total. Las existencias se bloquean por ID de producto en orden ascendente, se verifican de nuevo y se actualizan con el servicio de movimientos existente. Una falta de stock revierte toda la transacción y devuelve producto, solicitado, disponible y faltante.
 
-## Origen, numeración y estados
+Una confirmación crea una venta `CONFIRMADA`, conserva SKU, descripción, unidad, precio y costo histórico, y registra una salida `VENTA_DIRECTA` por cada detalle. Cada movimiento conserva el número de venta, el empleado, el producto, las existencias antes/después y las llaves foráneas a venta y detalle. El `detalleVentaId` único evita salidas dobles. La transacción PostgreSQL incluye confirmación, movimientos y existencias. Claves de idempotencia y huellas de solicitud protegen creación y confirmación.
 
-`VENTA_DIRECTA` no exige cliente, vehículo ni mecánico. `ORDEN_TRABAJO` requiere vínculo a una orden. Una venta comercial puede ser `BORRADOR`, `CONFIRMADA` o `ANULADA`; el estado de pago se mantiene separado y se deriva de pagos reales cuando exista ese módulo.
+El detalle de venta enlaza a los movimientos; el historial general y el Kardex muestran el motivo «Venta directa» y permiten abrir la venta. Las salidas aparecen en las exportaciones existentes usando el número de venta como referencia. Costos de referencia se incluyen solo a administradores. Las recepcionistas pueden consultar precios, stock y totales, pero no costos.
 
-La secuencia PostgreSQL `Venta_numeroVenta_seq` asigna números crecientes y no cíclicos. El backend los formatea como `VEN-000001`, `VEN-000002`, etc.; no se usa el conteo de filas y no se reutilizan números consumidos. La restricción única de `numeroVenta` protege la integridad. Es una numeración interna que no representa factura fiscal, CAI ni autorización SAR.
+No se registra dinero recibido: una venta confirmada no significa que esté pagada. Los importes son internos y no son una factura fiscal. No se implementan pagos, impuestos definitivos, descuentos, anulaciones, devoluciones, caja ni créditos.
 
-## Endpoints y permisos implementados
+## Endpoints
 
-Todos requieren token Supabase válido y rol `ADMINISTRADOR` o `RECEPCIONISTA`; el backend rechaza mecánicos y visitantes:
+Todos requieren token válido y rol `ADMINISTRADOR` o `RECEPCIONISTA`. Express verifica los permisos; mecánicos y visitantes no tienen acceso.
 
-- `GET /api/ventas`: búsqueda por número, cliente o número de orden; filtros por tipo, estado comercial y fechas; paginación desde PostgreSQL.
-- `GET /api/ventas/:id`: consulta de venta, origen y detalles históricos. El costo de referencia solo se incluye para administración.
-- `GET /api/ventas/resumen`: conteos y totales de ventas confirmadas, hoy y este mes, calculados con registros reales y fecha de Honduras.
+- `GET /api/ventas/directas/catalogo`: productos activos de categorías activas, búsqueda/filtros y paginación; nunca incluye costo de compra.
+- `GET /api/ventas/directas/categorias`: categorías activas.
+- `GET /api/ventas/directas/clientes?q=...`: busca en el módulo existente de clientes. Consumidor final se representa con `clienteId: null`; no se crea un cliente ficticio.
+- `POST /api/ventas/directas`: crea o recupera un borrador. Requiere header `Idempotency-Key` UUID.
+- `PATCH /api/ventas/:id`: reemplaza detalles y cliente de un borrador con `fechaActualizacionEsperada`; el responsable puede editar el suyo y administración cualquiera.
+- `POST /api/ventas/:id/confirmar`: confirma una venta directa con `claveIdempotencia` y `fechaActualizacionEsperada` en el cuerpo.
+- `POST /api/ventas/:id/descartar`: descarta un borrador con `fechaActualizacionEsperada`.
+- `GET /api/ventas/:id/movimientos-inventario`: movimientos ligados a la venta.
+- `GET /api/ventas`, `GET /api/ventas/:id` y `GET /api/ventas/resumen`: historial, detalle y resumen existentes.
 
-La API no ofrece crear, editar, confirmar, anular, cobrar ni emitir comprobantes. No acepta importes desde el frontend. Las rutas son de lectura y no generan movimientos de inventario.
+## Migración y pruebas
 
-## Frontend y módulos futuros
+La migración aditiva `20261207100000_ventas_directas_repuestos` agrega idempotencia al modelo Venta, el motivo de movimiento, enlaces a venta/detalle y restricciones/índices. Conserva registros existentes. **Está preparada en el repositorio; no se aplicó a producción.** Para un entorno aislado se usa `npm --prefix backend run db:migrate:deploy`; nunca apuntar las pruebas a la base real del taller.
 
-`/admin/ventas` presenta indicadores confirmables e historial paginado. Los valores cobrados, saldos y ganancias se muestran como no disponibles, no como cero. No hay botón de venta, pago o factura que aparente estar operativo.
-
-Los repuestos de órdenes ya descuentan existencias al confirmar su utilización. Una venta originada en una orden no debe volver a descontarlos. Una venta directa futura necesitará emitir su propio movimiento trazable; ese flujo no está implementado. Tampoco hay métodos de pago, abonos, cuentas por cobrar, caja, impresión, impuestos definidos, documento fiscal ni CAI. El comprobante interno futuro deberá distinguirse del documento fiscal y seguir los requisitos verificados del SAR.
-
-## Verificación local
-
-Desde la raíz, `npm test`, `npm run lint`, `npm run build` y `npm --prefix backend run db:validate` cubren las verificaciones automatizadas de este avance. El despliegue de la migración es una operación independiente y no se realiza desde las pruebas.
+Pruebas de contrato y validación se ejecutan con `npm test`. Pruebas de PostgreSQL aislado para borradores sin cambios de stock, confirmación idempotente, concurrencia de ventas y cambios de precio se ejecutan con `RUN_INVENTORY_PG_TESTS=1` y `INVENTORY_TEST_DATABASE_URL` apuntando a una base desechable con migraciones aplicadas. Las verificaciones generales son `npm run lint`, typecheck del frontend incluido en su build, `npm --prefix backend run db:validate` y `npm run build`.

@@ -12,7 +12,7 @@ import { permiteFracciones } from './existencias.js'
 type OrderMovementInput = {
   repuestoId: string
   cantidad: string
-  motivo: 'CONSUMO_ORDEN_TRABAJO' | 'DEVOLUCION_ORDEN_TRABAJO'
+  motivo: 'CONSUMO_ORDEN_TRABAJO' | 'DEVOLUCION_ORDEN_TRABAJO' | 'VENTA_DIRECTA'
   referencia: string
   observaciones: string | null
   costoUnitario?: string | null
@@ -57,6 +57,7 @@ const movementSelect = {
     select: { id: true, tipoMovimiento: true, motivo: true, fechaCreacion: true },
   },
   repuestoOrden: { select: { id: true, ordenTrabajo: { select: { id: true, numeroOrden: true } } } },
+  venta: { select: { id: true, numeroVenta: true } },
 } satisfies Prisma.MovimientoInventarioSelect
 
 function serialize<T extends object>(movement: T) {
@@ -127,7 +128,12 @@ export async function registrarMovimiento(
   input: MovementInput,
   usuarioId: string,
   transaction?: Prisma.TransactionClient,
-  context?: { repuestoOrdenId: string; operacionId: string },
+  context?: {
+    repuestoOrdenId?: string
+    operacionId?: string
+    ventaId?: string
+    detalleVentaId?: string
+  },
 ) {
   const fingerprint = crearHuellaMovimiento(tipoMovimiento, input)
   if (!transaction) {
@@ -263,6 +269,8 @@ export async function registrarMovimiento(
           movimientoOrigenId: input.movimientoOrigenId ?? null,
           repuestoOrdenId: context?.repuestoOrdenId ?? null,
           operacionId: context?.operacionId ?? null,
+          ventaId: context?.ventaId ?? null,
+          detalleVentaId: context?.detalleVentaId ?? null,
           claveIdempotencia: input.claveIdempotencia,
           huellaSolicitud: fingerprint,
         },

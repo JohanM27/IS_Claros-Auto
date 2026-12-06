@@ -122,7 +122,7 @@ describe('API inicial de ventas', () => {
     expect(missing.body.error.code).toBe('SALE_NOT_FOUND')
   })
 
-  it('no registra, cobra, confirma, anula ni modifica inventario por estos endpoints', async () => {
+  it('mantiene fuera del alcance pagos, anulaciones y creación genérica en la ruta raíz', async () => {
     const app = makeApp('ADMINISTRADOR')
     const paths = [
       '/api/ventas',
@@ -134,5 +134,27 @@ describe('API inicial de ventas', () => {
       const response = await request(app).post(path).set('Authorization', 'Bearer staff').send({})
       expect(response.status).toBe(404)
     }
+  })
+
+  it('protege el catálogo y el flujo de venta directa detrás del rol administrativo', async () => {
+    const app = makeApp('MECANICO')
+    const catalog = await request(app)
+      .get('/api/ventas/directas/catalogo')
+      .set('Authorization', 'Bearer staff')
+    const create = await request(app)
+      .post('/api/ventas/directas')
+      .set('Authorization', 'Bearer staff')
+      .send({})
+    expect(catalog.status).toBe(403)
+    expect(create.status).toBe(403)
+  })
+
+  it('valida el contrato de creación e idempotencia antes de escribir', async () => {
+    const response = await request(makeApp('RECEPCIONISTA'))
+      .post('/api/ventas/directas')
+      .set('Authorization', 'Bearer staff')
+      .send({ detalles: [] })
+    expect(response.status).toBe(400)
+    expect(response.body.error.code).toBe('VALIDATION_ERROR')
   })
 })

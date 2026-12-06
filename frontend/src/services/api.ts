@@ -217,6 +217,7 @@ export type InventoryMovementReason =
   | 'AJUSTE_NEGATIVO'
   | 'CONSUMO_ORDEN_TRABAJO'
   | 'DEVOLUCION_ORDEN_TRABAJO'
+  | 'VENTA_DIRECTA'
   | 'OTRO'
 export type InventoryMovement = {
   id: string
@@ -243,6 +244,7 @@ export type InventoryMovement = {
     fechaCreacion: string
   } | null
   repuestoOrden?: { id: string; ordenTrabajo: { id: string; numeroOrden: string } } | null
+  venta?: { id: string; numeroVenta: string } | null
 }
 export type InventoryMovementFilters = {
   q?: string
@@ -760,6 +762,7 @@ export type SaleDetail = Sale & {
   detalles: Array<{
     id: string
     tipoDetalle: 'REPUESTO' | 'SERVICIO' | 'MANO_OBRA'
+    repuestoId?: string | null
     skuHistorico: string | null
     descripcionHistorica: string
     unidadMedidaHistorica: string | null
@@ -814,6 +817,113 @@ export function getSalesSummary(accessToken: string) {
 
 export function getSale(accessToken: string, id: string) {
   return authenticatedRequest<SaleDetail>(`/ventas/${encodeURIComponent(id)}`, accessToken)
+}
+
+export type SaleCatalogProduct = {
+  id: string
+  sku: string
+  codigoBarras: string | null
+  numeroParte: string | null
+  nombre: string
+  marca: string | null
+  unidadMedida: string
+  precioVenta: string
+  stockActual: string
+  categoria: { id: string; nombre: string }
+}
+export type SaleCategory = { id: string; nombre: string }
+export type SaleDraftInput = {
+  clienteId: string | null
+  observaciones: string | null
+  detalles: Array<{ repuestoId: string; cantidad: string }>
+}
+export type SaleMovement = {
+  id: string
+  repuestoId: string
+  tipoMovimiento: string
+  motivo: string
+  cantidad: string
+  stockAnterior: string
+  stockPosterior: string
+  referencia: string | null
+  fechaCreacion: string
+  repuesto: { sku: string; nombre: string }
+  usuario: { userId: string; displayName: string | null }
+}
+
+export function searchSaleCatalog(
+  accessToken: string,
+  filters: {
+    q?: string
+    categoriaId?: string
+    marca?: string
+    ids?: string[]
+    page?: number
+    pageSize?: number
+  } = {},
+) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters))
+    if (value !== undefined && value !== '' && value !== null)
+      query.set(key, Array.isArray(value) ? value.join(',') : String(value))
+  return authenticatedRequest<{
+    data: SaleCatalogProduct[]
+    pagination: SalesPageData['pagination']
+  }>(`/ventas/directas/catalogo?${query}`, accessToken, undefined, true)
+}
+
+export function getSaleCategories(accessToken: string) {
+  return authenticatedRequest<SaleCategory[]>('/ventas/directas/categorias', accessToken)
+}
+
+export function searchSaleCustomers(accessToken: string, query: string) {
+  return authenticatedRequest<WorkOrderCustomer[]>(
+    `/ventas/directas/clientes?q=${encodeURIComponent(query)}`,
+    accessToken,
+  )
+}
+
+export function createDirectSaleDraft(accessToken: string, input: SaleDraftInput, idempotencyKey: string) {
+  return authenticatedRequest<SaleDetail>('/ventas/directas', accessToken, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(input),
+  })
+}
+
+export function updateDirectSaleDraft(
+  accessToken: string,
+  id: string,
+  input: SaleDraftInput & { fechaActualizacionEsperada: string },
+) {
+  return authenticatedRequest<SaleDetail>(`/ventas/${encodeURIComponent(id)}`, accessToken, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  })
+}
+
+export function confirmDirectSale(
+  accessToken: string,
+  id: string,
+  input: { claveIdempotencia: string; fechaActualizacionEsperada: string },
+) {
+  return authenticatedRequest<SaleDetail>(`/ventas/${encodeURIComponent(id)}/confirmar`, accessToken, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export function discardDirectSaleDraft(accessToken: string, id: string, fechaActualizacionEsperada: string) {
+  return authenticatedRequest<{ id: string; descartada: true }>(
+    `/ventas/${encodeURIComponent(id)}/descartar`, accessToken,
+    { method: 'POST', body: JSON.stringify({ fechaActualizacionEsperada }) },
+  )
+}
+
+export function getDirectSaleMovements(accessToken: string, id: string) {
+  return authenticatedRequest<SaleMovement[]>(
+    `/ventas/${encodeURIComponent(id)}/movimientos-inventario`, accessToken,
+  )
 }
 
 const inFlightReads = new Map<string, Promise<unknown>>()
