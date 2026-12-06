@@ -124,6 +124,7 @@ run('integración PostgreSQL de cobros', () => {
     const operation = await registrarCobro(sale.id, userId, {
       claveIdempotencia: randomUUID(),
       pagos: [{ metodoPago: 'TARJETA_CREDITO', monto: '80.00', referencia: 'AUTH-80', entidadBancaria: 'Banco C' }],
+      efectivoRecibido: '0',
     })
     const history = await listarPagosVenta(sale.id)
     expect(history).toHaveLength(1)
