@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
 import { PageMetadata } from '../components/PageMetadata'
@@ -208,6 +208,14 @@ export function SalesPage() {
               <h2 id="sales-history-heading" className="mb-4 text-xl font-bold">
                 Historial de ventas
               </h2>
+              <div className="mb-4 flex justify-end">
+                <Link
+                  to="/admin/ventas/nueva"
+                  className="rounded-md bg-blue-700 px-4 py-2 font-semibold text-white"
+                >
+                  Nueva venta directa
+                </Link>
+              </div>
               <div className="mb-5 grid gap-3 sm:grid-cols-3">
                 <label className="sm:col-span-1">
                   Buscar
@@ -305,12 +313,21 @@ export function SalesPage() {
                             <td className="p-3">{formatMoney(sale.total)}</td>
                             <td className="p-3 text-slate-500">No disponible</td>
                             <td className="p-3">
-                              <button
-                                className="font-semibold text-blue-700 underline"
-                                onClick={() => void showDetails(sale)}
-                              >
-                                Ver
-                              </button>
+                              {sale.tipoVenta === 'VENTA_DIRECTA' ? (
+                                <Link
+                                  className="font-semibold text-blue-700 underline"
+                                  to={`/admin/ventas/${sale.id}`}
+                                >
+                                  Ver
+                                </Link>
+                              ) : (
+                                <button
+                                  className="font-semibold text-blue-700 underline"
+                                  onClick={() => void showDetails(sale)}
+                                >
+                                  Ver
+                                </button>
+                              )}
                             </td>
                           </tr>
                         ))}

@@ -12,6 +12,7 @@ import { InventoryCategoriesPage } from './pages/InventoryCategoriesPage'
 import { InventoryPartsPage } from './pages/InventoryPartsPage'
 import { InventoryMovementsPage } from './pages/InventoryMovementsPage'
 import { SalesPage } from './pages/SalesPage'
+import { DirectSalePage } from './pages/DirectSalePage'
 
 export function App() {
   return (
@@ -26,6 +27,8 @@ export function App() {
       <Route path="/admin/inventario/movimientos" element={<InventoryMovementsPage />} />
       <Route path="/admin/inventario/categorias" element={<InventoryCategoriesPage />} />
       <Route path="/admin/ventas" element={<SalesPage />} />
+      <Route path="/admin/ventas/nueva" element={<DirectSalePage />} />
+      <Route path="/admin/ventas/:id" element={<DirectSalePage />} />
       <Route element={<PublicLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/servicios" element={<ServicesPage />} />

@@ -37,7 +37,7 @@ const exitReasons = [
   ['AJUSTE_NEGATIVO', 'Ajuste negativo'],
   ['OTRO', 'Otro'],
 ] as const
-const allReasons = [...entryReasons, ...exitReasons, ['CONSUMO_ORDEN_TRABAJO', 'Consumo de orden de trabajo'], ['DEVOLUCION_ORDEN_TRABAJO', 'Devolución de orden de trabajo']].filter(
+const allReasons = [...entryReasons, ...exitReasons, ['CONSUMO_ORDEN_TRABAJO', 'Consumo de orden de trabajo'], ['DEVOLUCION_ORDEN_TRABAJO', 'Devolución de orden de trabajo'], ['VENTA_DIRECTA', 'Venta directa']].filter(
   ([value], index, options) => options.findIndex(([candidate]) => candidate === value) === index,
 )
 const discreteUnits = ['UNIDAD', 'JUEGO', 'PAR', 'CAJA', 'BOTELLA']
@@ -789,7 +789,7 @@ export function InventoryMovementsPage() {
                       <td className="px-3 py-3">{movement.stockPosterior}</td>
                       <td className="px-3 py-3">{movement.usuario.displayName || 'Empleado'}</td>
                       <td className="px-3 py-3">{movement.referencia || '—'}</td>
-                      <td className="px-3 py-3">{movement.repuestoOrden ? <Link className="text-blue-700 underline" to={`/admin/ordenes/${movement.repuestoOrden.ordenTrabajo.id}`}>{movement.repuestoOrden.ordenTrabajo.numeroOrden}</Link> : '—'}</td>
+                      <td className="px-3 py-3">{movement.venta ? <Link className="text-blue-700 underline" to={`/admin/ventas/${movement.venta.id}`}>{movement.venta.numeroVenta}</Link> : movement.repuestoOrden ? <Link className="text-blue-700 underline" to={`/admin/ordenes/${movement.repuestoOrden.ordenTrabajo.id}`}>{movement.repuestoOrden.ordenTrabajo.numeroOrden}</Link> : '—'}</td>
                       <td className="px-3 py-3">
                         <button
                           onClick={() => void showDetail(movement.id)}
@@ -903,7 +903,7 @@ export function InventoryMovementsPage() {
                         : '—'}
                     </dd>
                     <dt>Orden de trabajo</dt>
-                    <dd>{selectedMovement.repuestoOrden ? <Link className="text-blue-700 underline" to={`/admin/ordenes/${selectedMovement.repuestoOrden.ordenTrabajo.id}`}>{selectedMovement.repuestoOrden.ordenTrabajo.numeroOrden}</Link> : '—'}</dd>
+                    <dd>{selectedMovement.venta ? <Link className="text-blue-700 underline" to={`/admin/ventas/${selectedMovement.venta.id}`}>{selectedMovement.venta.numeroVenta}</Link> : selectedMovement.repuestoOrden ? <Link className="text-blue-700 underline" to={`/admin/ordenes/${selectedMovement.repuestoOrden.ordenTrabajo.id}`}>{selectedMovement.repuestoOrden.ordenTrabajo.numeroOrden}</Link> : '—'}</dd>
                   </dl>
                 )}
               </section>
