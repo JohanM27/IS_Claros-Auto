@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
 import { PageMetadata } from '../components/PageMetadata'
+import { SalesDocumentsPanel } from '../components/SalesDocumentsPanel'
 import {
   getSale,
   getSales,
@@ -500,6 +501,7 @@ export function SalesPage() {
                     <h4 className="mt-4 font-semibold">Historial de pagos</h4>
                     {selected.historialPagos.length === 0 ? <p className="mt-2 text-sm text-slate-600">Todavía no hay pagos registrados.</p> : <div className="mt-2 space-y-3">{selected.historialPagos.map((operation) => <article key={operation.id} className="rounded border bg-slate-50 p-3"><p className="font-semibold">{operation.numeroCobro} · {formatDate(operation.fechaRegistro)} · {operation.usuarioRegistro.displayName ?? 'Empleado'}</p>{operation.pagos.map((payment) => <p key={payment.id} className="mt-1 text-sm">{payment.metodoPago.replaceAll('_', ' ')} · {formatMoney(payment.monto)}{payment.referencia ? ` · Ref. ${payment.referencia}` : ''}{payment.entidadBancaria ? ` · ${payment.entidadBancaria}` : ''} · {payment.usuarioRegistro.displayName ?? 'Empleado'}</p>)}{operation.saldoAnterior !== undefined && <p className="mt-1 text-sm font-medium">Saldo anterior {formatMoney(operation.saldoAnterior)} · saldo posterior {formatMoney(operation.saldoPosterior ?? '0')}</p>}{Number(operation.efectivoRecibido) > 0 && <p className="text-sm">Efectivo recibido {formatMoney(operation.efectivoRecibido)} · cambio {formatMoney(operation.cambioEntregado)}</p>}{operation.observaciones && <p className="text-sm">{operation.observaciones}</p>}</article>)}</div>}
                   </section>
+                  {accessToken && <SalesDocumentsPanel accessToken={accessToken} sale={selected} isAdmin={isAdmin} />}
                 </>
               )
             )}

@@ -1091,6 +1091,29 @@ export function getSale(accessToken: string, id: string) {
   return authenticatedRequest<SaleDetail>(`/ventas/${encodeURIComponent(id)}`, accessToken)
 }
 
+export type CommercialDocument = { id: string; tipo: 'COMPROBANTE_VENTA' | 'COMPROBANTE_COBRO' | 'ESTADO_CUENTA'; fechaCreacion: string }
+export type CommercialSettings = { nombre: string; rtn: string | null; direccion: string | null; telefono: string | null; correo: string | null; mensajePie: string | null; actualizadoEn?: string }
+export function createSaleReceipt(accessToken: string, saleId: string) {
+  return authenticatedRequest<CommercialDocument>(`/ventas/${encodeURIComponent(saleId)}/comprobante`, accessToken, { method: 'POST' })
+}
+export function createPaymentReceipt(accessToken: string, paymentOperationId: string) {
+  return authenticatedRequest<CommercialDocument>(`/ventas/cobros/${encodeURIComponent(paymentOperationId)}/comprobante`, accessToken, { method: 'POST' })
+}
+export function createCustomerStatement(accessToken: string, customerId: string) {
+  return authenticatedRequest<CommercialDocument>(`/ventas/clientes/${encodeURIComponent(customerId)}/estado-cuenta`, accessToken, { method: 'POST' })
+}
+export function getCommercialSettings(accessToken: string) {
+  return authenticatedRequest<CommercialSettings | null>('/ventas/configuracion-comercial', accessToken)
+}
+export function saveCommercialSettings(accessToken: string, input: CommercialSettings) {
+  return authenticatedRequest<CommercialSettings>('/ventas/configuracion-comercial', accessToken, { method: 'PUT', body: JSON.stringify(input) })
+}
+export async function getCommercialDocumentPdf(accessToken: string, documentId: string, format: 'CARTA' | 'TERMICO_80MM') {
+  const response = await fetch(`${apiBaseUrl}/ventas/documentos/${encodeURIComponent(documentId)}/pdf?formato=${format}`, { headers: { Authorization: `Bearer ${accessToken}` } })
+  if (!response.ok) throw new ApiError('No se pudo preparar el documento PDF.', response.status)
+  return response.blob()
+}
+
 export type SaleCatalogProduct = {
   id: string
   sku: string

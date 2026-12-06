@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { requireRoles } from '../auth/auth.middleware.js'
 import type { EmployeeIdentity } from '../auth/auth.types.js'
 import { HttpError } from '../../utils/httpError.js'
+import { consultarConfiguracionComercial, guardarConfiguracionComercial, generarComprobanteVenta, generarComprobanteCobro, generarEstadoCuenta, consultarDocumento } from './documentos.repository.js'
+import { crearPdfDocumento, esFormatoDocumento } from './documentos.pdf.js'
 import { consultarResumenVentas, consultarVenta, listarVentas } from './ventas.repository.js'
 import type { FiltrosVentas } from './ventas.validation.js'
 import { filtrosVentasSchema } from './ventas.validation.js'
@@ -65,6 +67,12 @@ export function crearRutasVentas(
     listPayments?: typeof listarOperacionesCobro
     getPayment?: typeof consultarOperacionCobro
     paymentsSummary?: typeof consultarResumenCobros
+    getCommercialConfiguration?: typeof consultarConfiguracionComercial
+    saveCommercialConfiguration?: typeof guardarConfiguracionComercial
+    saleDocument?: typeof generarComprobanteVenta
+    paymentDocument?: typeof generarComprobanteCobro
+    statementDocument?: typeof generarEstadoCuenta
+    document?: typeof consultarDocumento
   } = {},
 ) {
   const router = Router()
@@ -81,8 +89,95 @@ export function crearRutasVentas(
   const listPayments = dependencies.listPayments ?? listarOperacionesCobro
   const getPayment = dependencies.getPayment ?? consultarOperacionCobro
   const paymentsSummary = dependencies.paymentsSummary ?? consultarResumenCobros
+  const getCommercialConfiguration = dependencies.getCommercialConfiguration ?? consultarConfiguracionComercial
+  const saveCommercialConfiguration = dependencies.saveCommercialConfiguration ?? guardarConfiguracionComercial
+  const saleDocument = dependencies.saleDocument ?? generarComprobanteVenta
+  const paymentDocument = dependencies.paymentDocument ?? generarComprobanteCobro
+  const statementDocument = dependencies.statementDocument ?? generarEstadoCuenta
+  const getDocument = dependencies.document ?? consultarDocumento
   const associateCustomer = asociarClienteAVenta
   const authorize = [authenticate, requireRoles('ADMINISTRADOR', 'RECEPCIONISTA')]
+
+  router.get('/configuracion-comercial', authenticate, requireRoles('ADMINISTRADOR'), async (_request, response, next) => {
+    try {
+      response.set('Cache-Control', 'no-store').json({ data: await getCommercialConfiguration() })
+    } catch (error) { next(error) }
+  })
+
+  router.put('/configuracion-comercial', authenticate, requireRoles('ADMINISTRADOR'), async (request, response, next) => {
+    try {
+      const parsed = z.object({
+        nombre: z.string().trim().min(1).max(150), rtn: z.string().trim().max(30).nullable().optional(),
+        direccion: z.string().trim().max(500).nullable().optional(), telefono: z.string().trim().max(50).nullable().optional(),
+        correo: z.email().max(254).nullable().optional(), mensajePie: z.string().trim().max(500).nullable().optional(),
+      }).strict().safeParse(request.body)
+      if (!parsed.success) throw new HttpError(400, 'VALIDATION_ERROR', 'Los datos del taller no son válidos.', { fieldErrors: parsed.error.flatten().fieldErrors })
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      response.set('Cache-Control', 'no-store').json({ data: await saveCommercialConfiguration(parsed.data, employee.userId) })
+    } catch (error) { next(error) }
+  })
+
+  router.post('/:ventaId/comprobante', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.ventaId)
+      if (!id.success) throw new HttpError(400, 'VALIDATION_ERROR', 'El identificador de venta no es válido.')
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const document = await saleDocument(id.data, employee.userId)
+      if (!document) throw new HttpError(404, 'SALE_NOT_FOUND', 'No se encontró la venta solicitada.')
+      if ('error' in document) throw new HttpError(409, document.error, 'Solo se emiten comprobantes de ventas confirmadas.')
+      response.status(201).set('Cache-Control', 'no-store').json({ data: document })
+    } catch (error) { next(error) }
+  })
+
+  router.post('/cobros/:cobroId/comprobante', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.cobroId)
+      if (!id.success) throw new HttpError(400, 'VALIDATION_ERROR', 'El identificador del cobro no es válido.')
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const document = await paymentDocument(id.data, employee.userId)
+      if (!document) throw new HttpError(404, 'PAYMENT_NOT_FOUND', 'No se encontró el cobro solicitado.')
+      if ('error' in document) throw new HttpError(409, document.error, 'Solo se emiten comprobantes de ventas confirmadas.')
+      response.status(201).set('Cache-Control', 'no-store').json({ data: document })
+    } catch (error) { next(error) }
+  })
+
+  router.post('/clientes/:clienteId/estado-cuenta', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.clienteId)
+      if (!id.success) throw new HttpError(400, 'VALIDATION_ERROR', 'El identificador del cliente no es válido.')
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const document = await statementDocument(id.data, employee.userId)
+      if (!document) throw new HttpError(404, 'CUSTOMER_NOT_FOUND', 'No se encontró el cliente solicitado.')
+      response.status(201).set('Cache-Control', 'no-store').json({ data: document })
+    } catch (error) { next(error) }
+  })
+
+  router.get('/documentos/:documentId', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.documentId)
+      if (!id.success) throw new HttpError(400, 'VALIDATION_ERROR', 'El identificador del documento no es válido.')
+      const document = await getDocument(id.data)
+      if (!document) throw new HttpError(404, 'DOCUMENT_NOT_FOUND', 'No se encontró el documento solicitado.')
+      response.set('Cache-Control', 'no-store').json({ data: document })
+    } catch (error) { next(error) }
+  })
+
+  router.get('/documentos/:documentId/pdf', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.documentId)
+      const format = request.query.formato ?? 'CARTA'
+      if (!id.success || !esFormatoDocumento(format)) throw new HttpError(400, 'VALIDATION_ERROR', 'El formato del documento no es válido.')
+      const document = await getDocument(id.data)
+      if (!document) throw new HttpError(404, 'DOCUMENT_NOT_FOUND', 'No se encontró el documento solicitado.')
+      const pdf = crearPdfDocumento(document.contenido, format)
+      const disposition = request.query.descargar === 'true' ? 'attachment' : 'inline'
+      response.set({ 'Cache-Control': 'no-store', 'Content-Type': 'application/pdf', 'Content-Disposition': `${disposition}; filename="${document.id}-${format.toLowerCase()}.pdf"` }).send(pdf)
+    } catch (error) { next(error) }
+  })
 
   router.get('/pagos/resumen', authenticate, requireRoles('ADMINISTRADOR'), async (_request, response, next) => {
     try {
