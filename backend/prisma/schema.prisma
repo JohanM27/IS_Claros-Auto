@@ -33,6 +33,7 @@ model StaffProfile {
   ventasRegistradas     Venta[]
   cobrosRegistrados     OperacionCobro[]
   pagosRegistrados      Pago[]
+  ventasClienteAuditoria VentaClienteAudit[]
 }
 
 enum UnidadMedidaRepuesto {
@@ -200,6 +201,7 @@ model Customer {
   appointments Appointment[]
   workOrders   WorkOrder[]
   ventas       Venta[]
+  cambiosClienteVenta VentaClienteAudit[]
 
   @@index([phone])
 }
@@ -450,11 +452,27 @@ model Venta {
   movimientosInventario MovimientoInventario[]
   operacionesCobro   OperacionCobro[]
   pagos              Pago[]
+  historialCliente   VentaClienteAudit[]
 
   @@index([estado, fechaCreacion(sort: Desc)])
   @@index([tipoVenta, fechaCreacion(sort: Desc)])
   @@index([clienteId, fechaCreacion(sort: Desc)])
   @@index([usuarioRegistroId, fechaCreacion(sort: Desc)])
+}
+
+model VentaClienteAudit {
+  id          String       @id @default(uuid()) @db.Uuid
+  ventaId     String       @db.Uuid
+  clienteId   String       @db.Uuid
+  usuarioId   String       @db.Uuid
+  motivo      String       @db.VarChar(500)
+  fechaCambio DateTime     @default(now()) @db.Timestamptz(3)
+  venta       Venta        @relation(fields: [ventaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  cliente     Customer     @relation(fields: [clienteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  usuario     StaffProfile @relation(fields: [usuarioId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([ventaId, fechaCambio, id])
+  @@index([clienteId, fechaCambio])
 }
 
 model OperacionCobro {

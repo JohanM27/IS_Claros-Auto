@@ -201,6 +201,11 @@
           "field": "pagosRegistrados",
           "target": "Pago",
           "cardinality": "one-to-many"
+        },
+        {
+          "field": "ventasClienteAuditoria",
+          "target": "VentaClienteAudit",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": []
@@ -648,6 +653,11 @@
         {
           "field": "ventas",
           "target": "Venta",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "cambiosClienteVenta",
+          "target": "VentaClienteAudit",
           "cardinality": "one-to-many"
         }
       ],
@@ -1828,6 +1838,11 @@
           "field": "pagos",
           "target": "Pago",
           "cardinality": "one-to-many"
+        },
+        {
+          "field": "historialCliente",
+          "target": "VentaClienteAudit",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": [
@@ -2144,6 +2159,76 @@
           "target": "StaffProfile",
           "cardinality": "many-to-one"
         }
+      ]
+    },
+    {
+      "name": "VentaClienteAudit",
+      "table": "VentaClienteAudit",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String",
+          "databaseType": "UUID",
+          "primaryKey": true,
+          "default": "uuid()"
+        },
+        {
+          "name": "ventaId",
+          "type": "String",
+          "databaseType": "UUID"
+        },
+        {
+          "name": "clienteId",
+          "type": "String",
+          "databaseType": "UUID"
+        },
+        {
+          "name": "usuarioId",
+          "type": "String",
+          "databaseType": "UUID"
+        },
+        {
+          "name": "motivo",
+          "type": "String",
+          "databaseType": "VARCHAR(500)"
+        },
+        {
+          "name": "fechaCambio",
+          "type": "DateTime",
+          "databaseType": "TIMESTAMPTZ(3)",
+          "default": "now()"
+        }
+      ],
+      "relations": [
+        {
+          "field": "venta",
+          "target": "Venta",
+          "cardinality": "many-to-one",
+          "foreignKey": "ventaId"
+        },
+        {
+          "field": "cliente",
+          "target": "Customer",
+          "cardinality": "many-to-one",
+          "foreignKey": "clienteId"
+        },
+        {
+          "field": "usuario",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one",
+          "foreignKey": "usuarioId"
+        }
+      ],
+      "indexes": [
+        [
+          "ventaId",
+          "fechaCambio",
+          "id"
+        ],
+        [
+          "clienteId",
+          "fechaCambio"
+        ]
       ]
     }
   ]

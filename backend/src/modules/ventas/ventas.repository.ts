@@ -68,6 +68,9 @@ function serializeSale(row: {
 }) {
   const paid = sumarImportesVenta(row.pagos?.map((payment) => payment.monto) ?? [])
   const balance = calcularSaldoPendienteVenta(row.total, row.pagos?.map((payment) => payment.monto) ?? [])
+  const percentage = row.total.isZero()
+    ? new Prisma.Decimal(100)
+    : paid.div(row.total).mul(100).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
   const snapshot =
     row.snapshotFacturacion &&
     typeof row.snapshotFacturacion === 'object' &&
@@ -83,9 +86,10 @@ function serializeSale(row: {
     numeroVenta: row.numeroVenta,
     tipoVenta: row.tipoVenta,
     estado: row.estado,
-    estadoPago: paid.isZero() ? 'PENDIENTE' : balance.isZero() ? 'PAGADO' : 'PAGO_PARCIAL',
+    estadoPago: balance.isZero() ? 'PAGADO' : paid.isZero() ? 'PENDIENTE' : 'PAGO_PARCIAL',
     totalPagado: paid.toFixed(2),
     saldoPendiente: balance.toFixed(2),
+    porcentajePagado: percentage.toFixed(2),
     moneda: row.moneda.trim(),
     subtotal: row.subtotal.toFixed(2),
     descuentoTotal: row.descuentoTotal.toFixed(2),

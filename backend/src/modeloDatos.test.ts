@@ -60,6 +60,10 @@ const paymentsMigration = readFileSync(
   new URL('../prisma/migrations/20261209100000_metodos_pago_ventas/migration.sql', import.meta.url),
   'utf8',
 )
+const installmentMigration = readFileSync(
+  new URL('../prisma/migrations/20261210100000_pagos_parciales_abonos/migration.sql', import.meta.url),
+  'utf8',
+)
 const modelData = JSON.parse(
   readFileSync(new URL('../../docs/modelo-datos.json', import.meta.url), 'utf8'),
 ) as {
@@ -93,6 +97,14 @@ describe('modelo Prisma documentado', () => {
         if (documentedField) expect(documentedField.type).toBe(typeName)
       }
     }
+  })
+
+  it('registra la asociación de cliente a venta con auditoría restrictiva', () => {
+    expect(installmentMigration).toContain('CREATE TABLE "VentaClienteAudit"')
+    expect(installmentMigration).toContain('VentaClienteAudit_ventaId_fkey')
+    expect(installmentMigration).toContain('VentaClienteAudit_clienteId_fkey')
+    expect(installmentMigration).toContain('VentaClienteAudit_usuarioId_fkey')
+    expect(installmentMigration).toContain('ENABLE ROW LEVEL SECURITY')
   })
 
   it('mantiene el enum y las claves foráneas con restricciones en la migración', () => {

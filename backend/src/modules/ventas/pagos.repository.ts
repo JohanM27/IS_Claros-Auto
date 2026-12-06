@@ -118,7 +118,10 @@ export async function consultarResumenPago(ventaId: string) {
   if (!sale) fail(404, 'SALE_NOT_FOUND', 'No se encontró la venta solicitada.')
   const totalPagado = sumarImportesVenta(sale.pagos.map((payment) => payment.monto))
   const saldo = redondearImporteVenta(sale.total).minus(totalPagado)
-  const estadoPago = totalPagado.isZero() ? 'PENDIENTE' : saldo.isZero() ? 'PAGADO' : 'PAGO_PARCIAL'
+  const estadoPago = saldo.isZero() ? 'PAGADO' : totalPagado.isZero() ? 'PENDIENTE' : 'PAGO_PARCIAL'
+  const porcentajePagado = redondearImporteVenta(sale.total).isZero()
+    ? new Prisma.Decimal(100)
+    : totalPagado.div(sale.total).mul(100).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
   return {
     id: sale.id,
     numeroVenta: sale.numeroVenta,
@@ -129,20 +132,46 @@ export async function consultarResumenPago(ventaId: string) {
     total: sale.total.toFixed(2),
     totalPagado: totalPagado.toFixed(2),
     saldoPendiente: saldo.toFixed(2),
+    porcentajePagado: porcentajePagado.toFixed(2),
     cliente: sale.cliente,
     ordenTrabajo: sale.ordenTrabajo,
   }
 }
 
 export async function listarPagosVenta(ventaId: string) {
-  const exists = await prisma.venta.findUnique({ where: { id: ventaId }, select: { id: true } })
-  if (!exists) fail(404, 'SALE_NOT_FOUND', 'No se encontró la venta solicitada.')
+  const sale = await prisma.venta.findUnique({ where: { id: ventaId }, select: { id: true, total: true } })
+  if (!sale) fail(404, 'SALE_NOT_FOUND', 'No se encontró la venta solicitada.')
   const operations = await prisma.operacionCobro.findMany({
     where: { ventaId },
-    orderBy: [{ fechaRegistro: 'desc' }, { id: 'desc' }],
+    orderBy: [{ numeroCobro: 'asc' }, { id: 'asc' }],
     include: operationInclude,
   })
-  return operations.map(serializeOperation)
+  let balance = redondearImporteVenta(sale.total)
+  const history = operations.map((operation) => {
+    const saldoAnterior = balance
+    balance = balance.minus(sumarImportesVenta(operation.pagos.map((payment) => payment.monto)))
+    return { ...serializeOperation(operation), saldoAnterior: saldoAnterior.toFixed(2), saldoPosterior: balance.toFixed(2) }
+  })
+  return history.reverse()
+}
+
+export async function asociarClienteAVenta(ventaId: string, clienteId: string, usuarioId: string, motivo: string) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Venta" WHERE "id" = ${ventaId}::uuid FOR UPDATE`
+    const sale = await tx.venta.findUnique({
+      where: { id: ventaId },
+      select: { id: true, estado: true, clienteId: true, pagos: { select: { id: true }, take: 1 } },
+    })
+    if (!sale) fail(404, 'SALE_NOT_FOUND', 'No se encontró la venta solicitada.')
+    if (sale.estado !== 'CONFIRMADA') fail(409, 'SALE_NOT_CONFIRMED', 'Solo se puede asociar un cliente a una venta confirmada.')
+    if (sale.clienteId) fail(409, 'SALE_CUSTOMER_ALREADY_ASSIGNED', 'La venta ya tiene un cliente asociado.')
+    if (sale.pagos.length) fail(409, 'SALE_ALREADY_HAS_PAYMENTS', 'No se puede cambiar el cliente después de registrar pagos.')
+    const customer = await tx.customer.findUnique({ where: { id: clienteId }, select: { id: true } })
+    if (!customer) fail(404, 'CUSTOMER_NOT_FOUND', 'No se encontró el cliente seleccionado.')
+    await tx.venta.update({ where: { id: ventaId }, data: { clienteId } })
+    await tx.ventaClienteAudit.create({ data: { ventaId, clienteId, usuarioId, motivo: motivo.trim() } })
+    return { ventaId, clienteId }
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
 }
 
 export async function registrarCobro(
@@ -181,7 +210,7 @@ export async function registrarCobro(
         await tx.$queryRaw`SELECT "id" FROM "Venta" WHERE "id" = ${ventaId}::uuid FOR UPDATE`
         const sale = await tx.venta.findUnique({
           where: { id: ventaId },
-          select: { id: true, estado: true, moneda: true, total: true, pagos: { select: { monto: true } } },
+          select: { id: true, estado: true, clienteId: true, moneda: true, total: true, pagos: { select: { monto: true } } },
         })
         if (!sale) fail(404, 'SALE_NOT_FOUND', 'No se encontró la venta solicitada.')
         if (sale.estado !== 'CONFIRMADA')
@@ -192,10 +221,14 @@ export async function registrarCobro(
         )
         if (balance.lessThanOrEqualTo(0))
           fail(409, 'SALE_ALREADY_PAID', 'La venta ya no tiene saldo pendiente.')
-        if (!requestedAmount.equals(balance))
-          fail(400, 'PAYMENT_MUST_COVER_BALANCE', 'En este avance, los métodos deben cubrir exactamente el saldo pendiente.', {
+        if (requestedAmount.greaterThan(balance))
+          fail(400, 'PAYMENT_EXCEEDS_BALANCE', 'El abono no puede superar el saldo pendiente.', {
             saldoPendiente: balance.toFixed(2),
           })
+        if (requestedAmount.lessThanOrEqualTo(0))
+          fail(400, 'PAYMENT_AMOUNT_INVALID', 'El abono debe ser mayor que cero.')
+        if (requestedAmount.lessThan(balance) && !sale.clienteId)
+          fail(409, 'PARTIAL_PAYMENT_CLIENT_REQUIRED', 'Asocia un cliente a esta venta antes de registrar un abono que deje saldo pendiente.')
         if (cashReceived.lessThan(cashAssigned) || change.lessThan(0))
           fail(400, 'CASH_CHANGE_INVALID', 'Verifica el efectivo recibido y el cambio.')
 

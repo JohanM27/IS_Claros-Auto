@@ -739,6 +739,7 @@ export type Sale = {
   estadoPago: PaymentStatus
   totalPagado: string
   saldoPendiente: string
+  porcentajePagado: string
   moneda: 'HNL'
   subtotal: string
   descuentoTotal: string
@@ -845,6 +846,8 @@ export type PaymentOperation = {
   numeroCobro: string
   ventaId: string
   totalCobrado: string
+  saldoAnterior?: string
+  saldoPosterior?: string
   efectivoRecibido: string
   cambioEntregado: string
   observaciones: string | null
@@ -862,6 +865,7 @@ export type PaymentSummary = {
   total: string
   totalPagado: string
   saldoPendiente: string
+  porcentajePagado: string
   cliente: { id: string; name: string; phone: string; email: string | null } | null
   ordenTrabajo: { id: string; numeroOrden: string; vehiculo: { make: string; model: string; year: number; plate: string | null } } | null
 }
@@ -882,6 +886,12 @@ export function registerSalePayment(accessToken: string, saleId: string, input: 
 }) {
   return authenticatedRequest<PaymentOperation>(`/ventas/${encodeURIComponent(saleId)}/pagos`, accessToken, {
     method: 'POST', body: JSON.stringify(input),
+  })
+}
+
+export function associateSaleCustomer(accessToken: string, saleId: string, input: { clienteId: string; motivo: string }) {
+  return authenticatedRequest<{ ventaId: string; clienteId: string }>(`/ventas/${encodeURIComponent(saleId)}/cliente`, accessToken, {
+    method: 'PATCH', body: JSON.stringify(input),
   })
 }
 

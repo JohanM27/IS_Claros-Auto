@@ -13,6 +13,7 @@ import {
   listarOperacionesCobro,
   listarPagosVenta,
   registrarCobro,
+  asociarClienteAVenta,
 } from './pagos.repository.js'
 import { filtrosPagosSchema, registrarCobroSchema } from './pagos.validation.js'
 import {
@@ -80,6 +81,7 @@ export function crearRutasVentas(
   const listPayments = dependencies.listPayments ?? listarOperacionesCobro
   const getPayment = dependencies.getPayment ?? consultarOperacionCobro
   const paymentsSummary = dependencies.paymentsSummary ?? consultarResumenCobros
+  const associateCustomer = asociarClienteAVenta
   const authorize = [authenticate, requireRoles('ADMINISTRADOR', 'RECEPCIONISTA')]
 
   router.get('/pagos/resumen', authenticate, requireRoles('ADMINISTRADOR'), async (_request, response, next) => {
@@ -157,6 +159,18 @@ export function crearRutasVentas(
     } catch (error) {
       next(error)
     }
+  })
+
+  router.patch('/:ventaId/cliente', authenticate, requireRoles('ADMINISTRADOR'), async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.ventaId)
+      const parsed = z.object({ clienteId: z.uuid(), motivo: z.string().trim().min(8).max(500) }).strict().safeParse(request.body)
+      if (!id.success || !parsed.success)
+        throw new HttpError(400, 'VALIDATION_ERROR', 'La venta, el cliente o el motivo de asociación no son válidos.')
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      response.set('Cache-Control', 'no-store').json({ data: await associateCustomer(id.data, parsed.data.clienteId, employee.userId, parsed.data.motivo) })
+    } catch (error) { next(error) }
   })
 
   router.get('/ordenes-pendientes', ...authorize, async (request, response, next) => {
