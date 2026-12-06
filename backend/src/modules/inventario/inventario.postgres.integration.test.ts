@@ -44,6 +44,11 @@ async function createFixture(options: { products: Array<{ name: string; unit: 'U
   }
   fixtures.push(fixture)
 
+  await prisma.$executeRaw`
+    INSERT INTO auth.users (id)
+    VALUES (${fixture.userId}::uuid)
+    ON CONFLICT (id) DO NOTHING
+  `
   await prisma.staffProfile.create({
     data: { userId: fixture.userId, role: 'ADMINISTRADOR', displayName: 'Prueba de integración' },
   })
@@ -54,11 +59,12 @@ async function createFixture(options: { products: Array<{ name: string; unit: 'U
       nombreNormalizado: `pruebas-${fixture.categoryId}`,
     },
   })
+  const skuBase = BigInt(`0x${fixture.categoryId.replaceAll('-', '')}`) % 10_000_000_000_000n
   const parts = await Promise.all(
     options.products.map(({ name, unit }, index) =>
       prisma.repuesto.create({
         data: {
-          sku: `TST-${fixture.categoryId.slice(0, 8)}-${index}`,
+          sku: `REP-${skuBase * 10n + BigInt(index)}`,
           nombre: `${name} ${fixture.categoryId.slice(0, 8)}`,
           categoriaId: fixture.categoryId,
           unidadMedida: unit,
@@ -145,6 +151,7 @@ async function cleanFixture(fixture: Fixture) {
   await prisma.repuesto.deleteMany({ where: { id: { in: fixture.partIds } } })
   await prisma.categoriaRepuesto.deleteMany({ where: { id: fixture.categoryId } })
   await prisma.staffProfile.deleteMany({ where: { userId: fixture.userId } })
+  await prisma.$executeRaw`DELETE FROM auth.users WHERE id = ${fixture.userId}::uuid`
 }
 
 describe.skipIf(!integrationEnabled)('integración de inventario con PostgreSQL aislado', () => {
@@ -209,7 +216,7 @@ describe.skipIf(!integrationEnabled)('integración de inventario con PostgreSQL 
     expect(orderTotals.totalConfirmadoRepuestos).toBe('1080.00')
     expect(orderTotals.totalManoObra).toBe('350.00')
     expect(orderTotals.totalFinal).toBe('1430.00')
-    expect(orderTotals.repuestos.find((line) => line.id === oilLine.repuesto.id)?.cantidadNetaUtilizada).toBe('4.0')
+    expect(orderTotals.repuestos.find((line) => line.id === oilLine.repuesto.id)?.cantidadNetaUtilizada).toBe('4')
     expect(oilKardex.resumen.saldoFinal).toBe('46')
     expect(oilKardex.resumen.historialVerificable).toBe(true)
     expect(oilKardex.movimientos.map((movement) => movement.motivo).sort()).toEqual(

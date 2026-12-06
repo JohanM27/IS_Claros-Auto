@@ -10,6 +10,16 @@ import { registrarMovimiento } from '../inventario/movimientos.repository.js'
 import { permiteFracciones } from '../inventario/existencias.js'
 
 type Runner = <T>(operation: (tx: Prisma.TransactionClient) => Promise<T>) => Promise<T>
+type DuplicateOperationResult = {
+  duplicate: true
+  movimientos: Array<{
+    id: string
+    repuestoOrdenId: string | null
+    tipoMovimiento: string
+    cantidad: Prisma.Decimal
+  }>
+}
+type OperationResult<T> = ({ duplicate: false } & T) | DuplicateOperationResult
 const transaction: Runner = async (operation) =>
   prisma.$transaction(operation, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
 const closed: WorkOrderStatus[] = ['FINALIZADA', 'CANCELADA']
@@ -50,6 +60,29 @@ async function getPriorOperation(
     where: { operacionId: prior.id },
     select: { id: true, repuestoOrdenId: true, tipoMovimiento: true, cantidad: true },
   })
+}
+
+async function getCommittedDuplicate(input: {
+  orderId: string
+  type: TipoOperacionInventarioOrden
+  key: string
+  requestHash: string
+}) {
+  const prior = await prisma.operacionInventarioOrden.findUnique({
+    where: { idempotencyKey: input.key },
+  })
+  if (!prior) return null
+  if (
+    prior.ordenTrabajoId !== input.orderId ||
+    prior.tipo !== input.type ||
+    prior.requestHash !== input.requestHash
+  )
+    conflict('IDEMPOTENCY_KEY_REUSED', 'La clave ya se usó con una operación diferente.')
+  const movimientos = await prisma.movimientoInventario.findMany({
+    where: { operacionId: prior.id },
+    select: { id: true, repuestoOrdenId: true, tipoMovimiento: true, cantidad: true },
+  })
+  return { duplicate: true, movimientos }
 }
 
 async function createOperation(
@@ -108,7 +141,7 @@ async function withOperation<T>(
     operationId: string,
   ) => Promise<T>,
   runner: Runner = transaction,
-) {
+): Promise<OperationResult<T>> {
   try {
     return await runner(async (tx) => {
       const order = await lockOrder(tx, input.orderId)
@@ -133,8 +166,16 @@ async function withOperation<T>(
       return { duplicate: false, ...result }
     })
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034')
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+      const duplicate = await getCommittedDuplicate({
+        orderId: input.orderId,
+        type: input.type,
+        key: input.key,
+        requestHash: input.requestHash,
+      })
+      if (duplicate) return duplicate
       conflict('INVENTORY_CHANGED_CONCURRENTLY', 'Las existencias cambiaron. Actualiza e inténtalo de nuevo.')
+    }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
       conflict('IDEMPOTENCY_KEY_REUSED', 'La clave ya se usó con una operación diferente.')
     throw error
