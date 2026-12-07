@@ -78,9 +78,11 @@ export function AppointmentForm() {
   const [searchParams] = useSearchParams()
   const requestedServiceSlug = searchParams.get('servicio') ?? ''
   const reservationKey = useRef(crypto.randomUUID())
-  const [availability, setAvailability] = useState<Availability | null>(null)
-  const [availabilityLoading, setAvailabilityLoading] = useState(false)
-  const [availabilityError, setAvailabilityError] = useState('')
+  const [availabilityResult, setAvailabilityResult] = useState<{
+    query: string
+    data?: Availability
+    error?: string
+  } | null>(null)
   const [services, setServices] = useState<Service[]>([])
   const [servicesLoading, setServicesLoading] = useState(true)
   const [servicesError, setServicesError] = useState('')
@@ -90,6 +92,15 @@ export function AppointmentForm() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submission, setSubmission] = useState<AppointmentSubmission | null>(null)
   const [requestError, setRequestError] = useState('')
+  const availabilityQuery =
+    values.preferredDate && values.service ? `${values.preferredDate}:${values.service}` : ''
+  const currentAvailability =
+    availabilityResult?.query === availabilityQuery ? availabilityResult.data : null
+  const availabilityError =
+    availabilityResult?.query === availabilityQuery ? (availabilityResult.error ?? '') : ''
+  const availabilityLoading = Boolean(
+    availabilityQuery && availabilityResult?.query !== availabilityQuery,
+  )
 
   useEffect(() => {
     let active = true
@@ -112,44 +123,30 @@ export function AppointmentForm() {
   }, [requestedServiceSlug])
 
   useEffect(() => {
-    if (!values.preferredDate || !values.service) {
-      setAvailability(null)
-      setAvailabilityError('')
-      setAvailabilityLoading(false)
-      return
-    }
+    if (!availabilityQuery) return
     let active = true
-    setAvailabilityLoading(true)
-    setAvailabilityError('')
     void getAvailability(values.preferredDate, values.service)
       .then((data) => {
-        if (active) {
-          setAvailability(data)
-          setAvailabilityError('')
-        }
+        if (active) setAvailabilityResult({ query: availabilityQuery, data })
       })
       .catch((e) => {
         if (active) {
-          setAvailability(null)
-          setAvailabilityError(
-            e instanceof Error ? e.message : 'No se pudo consultar disponibilidad.',
-          )
+          setAvailabilityResult({
+            query: availabilityQuery,
+            error: e instanceof Error ? e.message : 'No se pudo consultar disponibilidad.',
+          })
         }
-      })
-      .finally(() => {
-        if (active) setAvailabilityLoading(false)
       })
     return () => {
       active = false
     }
-  }, [values.preferredDate, values.service])
+  }, [availabilityQuery, values.preferredDate, values.service])
   function updateField(field: AppointmentField, value: string) {
     const updatedValues = {
       ...values,
       [field]: value,
       ...(['preferredDate', 'service'].includes(field) ? { preferredTime: '' } : {}),
     }
-    if (['preferredDate', 'service'].includes(field)) setAvailability(null)
     reservationKey.current = crypto.randomUUID()
     setValues(updatedValues)
     setSubmission(null)
@@ -385,7 +382,7 @@ export function AppointmentForm() {
             id="preferredTime"
             name="preferredTime"
             required
-            disabled={availabilityLoading || Boolean(availabilityError) || !availability}
+            disabled={availabilityLoading || Boolean(availabilityError) || !currentAvailability}
             value={values.preferredTime}
             onChange={(event) => updateField('preferredTime', event.target.value)}
             aria-invalid={Boolean(errors.preferredTime)}
@@ -399,13 +396,13 @@ export function AppointmentForm() {
                   ? 'Elige primero un servicio'
                   : availabilityLoading
                     ? 'Cargando horarios…'
-                    : !availability
+                    : !currentAvailability
                       ? 'No se pudieron cargar los horarios'
-                      : availability.horarios.length === 0
+                      : currentAvailability.horarios.length === 0
                         ? 'No hay horarios disponibles'
                         : 'Selecciona una hora disponible'}
             </option>
-            {availability?.horarios.map((slot) => {
+            {currentAvailability?.horarios.map((slot) => {
               const label = new Intl.DateTimeFormat('es-HN', {
                 timeZone: 'America/Tegucigalpa',
                 hour: '2-digit',
@@ -420,10 +417,10 @@ export function AppointmentForm() {
               )
             })}
           </select>
-          {availability && (
+          {currentAvailability && (
             <p className="text-xs text-slate-600">
-              {availability.mensaje ??
-                `Duración: ${availability.duracion} minutos · Hora de Honduras`}
+              {currentAvailability.mensaje ??
+                `Duración: ${currentAvailability.duracion} minutos · Hora de Honduras`}
             </p>
           )}
           {availabilityError && (
