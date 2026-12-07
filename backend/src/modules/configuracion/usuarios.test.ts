@@ -28,9 +28,9 @@ describe('cuentas del personal',()=>{
   expect(response.status).toBe(403);expect(response.body.error.code).toBe('ACCOUNT_INACTIVE')
  })
  it('bloquea administración y escalamiento por HTTP antes de tocar datos',async()=>{
-  const app=express();app.use(express.json());app.use('/usuarios',usuariosRouter(createAuthenticateEmployee({verifyAccessToken:async()=>({id,email:'ana@example.test'}),findProfile:async()=>({role:'RECEPCIONISTA',displayName:'Ana',active:true})})));app.use(errorHandler)
-  expect((await request(app).get('/usuarios').set('Authorization','Bearer token')).status).toBe(403)
-  expect((await request(app).post('/usuarios').set('Authorization','Bearer token').send({role:'ADMINISTRADOR'})).status).toBe(403)
-  expect((await request(app).patch('/usuarios/me').set('Authorization','Bearer token').send({firstName:'Ana',lastName:'López',phone:null,role:'ADMINISTRADOR'})).status).toBe(400)
+  const app=express();app.use(express.json());app.use('/api/usuarios',usuariosRouter(createAuthenticateEmployee({verifyAccessToken:async()=>({id,email:'ana@example.test'}),findProfile:async()=>({role:'RECEPCIONISTA',displayName:'Ana',active:true})})));app.use(errorHandler)
+  expect((await request(app).get('/api/usuarios').set('Authorization','Bearer token')).status).toBe(403)
+  expect((await request(app).post('/api/usuarios').set('Authorization','Bearer token').send({role:'ADMINISTRADOR'})).status).toBe(403)
+  expect((await request(app).patch('/api/usuarios/me').set('Authorization','Bearer token').send({firstName:'Ana',lastName:'López',phone:null,role:'ADMINISTRADOR'})).status).toBe(400)
  })
 })

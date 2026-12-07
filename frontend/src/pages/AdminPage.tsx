@@ -1,3 +1,4 @@
+import { Permission } from '../auth/PermissionGuard'
 import { AdminAvailability } from '../components/AdminAvailability'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
@@ -245,20 +246,20 @@ export function AdminPage() {
                 </div>
                 {appointment.status === 'PENDIENTE' && (
                   <div className="mt-4 flex gap-3">
-                    <button
+                    <Permission code="citas.editar"><button
                       disabled={pendingId === appointment.id}
                       onClick={() => void updateStatus(appointment, 'CONFIRMADA')}
                       className="rounded-md bg-blue-700 px-4 py-2 font-bold text-white disabled:opacity-50"
                     >
                       Confirmar
-                    </button>
-                    <button
+                    </button></Permission>
+                    <Permission code="citas.cancelar"><button
                       disabled={pendingId === appointment.id}
                       onClick={() => void updateStatus(appointment, 'CANCELADA')}
                       className="rounded-md border border-red-300 px-4 py-2 font-bold text-red-800 disabled:opacity-50"
                     >
                       Cancelar
-                    </button>
+                    </button></Permission>
                   </div>
                 )}
               </article>

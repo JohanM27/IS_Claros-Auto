@@ -24,6 +24,7 @@ async function completeProvision(jobId:string,authId:string){
 }
 export function usuariosRouter(auth:RequestHandler){
  const r=Router();r.use(auth)
+ r.get('/me/permisos',(req,res)=>res.set('Cache-Control','no-store').json({data:req.employeeIdentity?.permissions??[]}))
  r.get('/me',async(req,res,next)=>{try{res.set('Cache-Control','no-store').json({data:await prisma.staffProfile.findUniqueOrThrow({where:{userId:req.employeeIdentity!.userId},select:selection})})}catch(e){next(e)}})
  r.patch('/me',async(req,res,next)=>{try{const input=personSchema.parse(req.body);res.json({data:await prisma.staffProfile.update({where:{userId:req.employeeIdentity!.userId},data:{...input,displayName:input.firstName+' '+input.lastName},select:selection})})}catch(e){next(e)}})
  r.use(requireRoles('ADMINISTRADOR'))

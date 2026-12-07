@@ -33,3 +33,81 @@ Endpoints: `GET/POST /api/usuarios`, `GET/PATCH /api/usuarios/:id`, `PATCH /api/
 
 Migración preparada: `20261220100000_cuentas_personal`. No aplicada a base remota. No se crearon, desactivaron ni enviaron correos a cuentas reales. Pruebas ejecutadas: 320 aprobadas, 21 omitidas. Incluyen roles y correos inválidos, escalamiento por HTTP, bloqueo con sesión vigente y reglas del último administrador/caja abierta. La concurrencia sobre PostgreSQL y el envío/compensación real con Supabase requieren cuentas y base aisladas y permanecen pendientes.
 Verificaciones del commit 83: ESLint, typecheck mediante builds de frontend/backend, validación de Prisma y git diff --check correctos.
+
+## Roles y permisos (84)
+
+La pantalla `/admin/configuracion/permisos` muestra la matriz por módulos con búsqueda, permisos concedidos/denegados y protecciones. Antes de guardar o restaurar muestra permisos agregados/eliminados y cantidad de recepcionistas activos afectados, y exige confirmación. La revisión de configuración evita sobrescribir cambios simultáneos. La configuración guarda responsable y fecha. La [matriz completa](roles-permisos.md) documenta el catálogo real; no se crean permisos para módulos CRUD inexistentes.
+
+El middleware autentica el token, consulta el perfil interno activo y carga permisos actuales en cada solicitud. El catálogo central mapea método/ruta a permisos, también para búsquedas, comprobantes y exportaciones. Las rutas nuevas no catalogadas requieren privilegio administrativo. No se confía en roles del cuerpo, JWT antiguo ni localStorage. Las restricciones de cada módulo sobre datos y propiedad se mantienen. El permiso de abonos se verifica además dentro del registro del cobro para diferenciarlo de un cobro completo.
+
+La guardia de rutas muestra acceso denegado y protege acceso directo. El menú filtra módulos y acciones de caja, citas y ventas con los permisos actuales. La identidad se actualiza al enfocar la ventana o recibir 403; el backend aplica la revocación desde la siguiente solicitud. No hay permisos individuales ni manera de conceder capacidades sensibles a recepción.
+
+Endpoints: `GET /api/roles`, `GET /api/permisos`, `GET/PUT /api/roles/:rol/permisos`, `POST /api/roles/:rol/permisos/restaurar`, `GET /api/usuarios/me/permisos`, `GET /api/auth/permisos`. El administrador no puede modificar sus permisos esenciales desde esas rutas. La migración `20261221100000_permisos_roles` crea únicamente almacenamiento de revocaciones y no siembra ni sobrescribe configuraciones.
+
+Pruebas: matriz sensible, mapeo por método/ruta, política de recursos desconocidos, revocación con token vigente, manipulación del rol, permisos protegidos/códigos desconocidos, ruta directa y ocultamiento de acciones. No se desactivaron pruebas. Las pruebas de proveedor real, concurrencia de PostgreSQL y navegación integral con cuentas aisladas siguen pendientes; no se usaron usuarios de producción.
+
+## Activación y pendientes operativos
+
+Las tres migraciones están preparadas y ninguna fue aplicada a la base remota durante esta implementación. Antes de habilitar el módulo, aplicar las migraciones en una base autorizada, configurar la API administrativa de Supabase y su URL de retorno, revisar las duraciones de citas anteriores y guardar los horarios reales. Las preferencias generales se conservan en configuración; las pantallas anteriores conservan su presentación de calendario y paginación cuando no consumen una preferencia específica. La cancelación/reprogramación pública continúa sin habilitarse; el procedimiento administrativo sí está conectado. No se incorporaron logotipos, RTN, nuevos roles, auditoría independiente ni otras funcionalidades excluidas.
+
+La creación de cuentas y los cambios de correo cruzan servicios y no tienen una transacción distribuida. ProvisionCuenta ofrece reconciliación de creación; para fallos de sincronización del correo se debe revisar Auth y el perfil interno conforme al error devuelto. El último acceso no se presenta sin una fuente confiable. Los estados de invitación describen solicitudes aceptadas por Supabase y no recepción de correo.
+
+## Resultado de verificación final
+
+Commit 81: d33f2d5. Commit 83: d82d842. El hash del commit 84 se informa al finalizar la ejecución mediante git log.
+
+El cierre del commit 84 pasó ESLint, typecheck mediante builds de frontend/backend, validación Prisma y git diff --check. Suite final: 51 archivos aprobados, 5 omitidos; 336 pruebas aprobadas, 21 omitidas, 0 fallidas. Se corrigieron durante el desarrollo el montaje de la prueba HTTP de usuarios, la sincronía del JSON de modelos y la guardia de rutas públicas. La clave administrativa de Supabase no aparece en frontend/src. No se aplicaron migraciones remotas ni se ejecutaron pruebas destructivas o correos reales.
+
+## Inventario de archivos del avance
+
+A = creado, M = modificado respecto de main actualizado (a11967a).
+
+```text
+A	backend/prisma/migrations/20261219100000_configuracion_taller/migration.sql
+A	backend/prisma/migrations/20261220100000_cuentas_personal/migration.sql
+A	backend/prisma/migrations/20261221100000_permisos_roles/migration.sql
+M	backend/prisma/schema.prisma
+M	backend/src/app.ts
+M	backend/src/modules/auth/auth.middleware.ts
+M	backend/src/modules/auth/auth.routes.ts
+M	backend/src/modules/auth/auth.types.ts
+A	backend/src/modules/auth/permissions.catalog.ts
+A	backend/src/modules/auth/permissions.repository.ts
+A	backend/src/modules/auth/permissions.routes.ts
+A	backend/src/modules/auth/permissions.test.ts
+M	backend/src/modules/citas/cita.repository.ts
+M	backend/src/modules/citas/cita.routes.ts
+M	backend/src/modules/citas/cita.schema.ts
+M	backend/src/modules/citas/cita.service.ts
+M	backend/src/modules/citas/cita.types.ts
+A	backend/src/modules/configuracion/agenda.test.ts
+A	backend/src/modules/configuracion/agenda.ts
+A	backend/src/modules/configuracion/configuracion.repository.ts
+A	backend/src/modules/configuracion/configuracion.routes.ts
+A	backend/src/modules/configuracion/usuarios.provider.ts
+A	backend/src/modules/configuracion/usuarios.routes.ts
+A	backend/src/modules/configuracion/usuarios.test.ts
+A	backend/src/modules/configuracion/usuarios.validation.ts
+M	backend/src/modules/ventas/pagos.repository.ts
+A	docs/configuracion-administracion.md
+M	docs/modelo-datos.json
+A	docs/pr-configuracion-administracion.md
+A	docs/roles-permisos.md
+M	frontend/src/App.tsx
+M	frontend/src/auth/AuthContext.tsx
+A	frontend/src/auth/PermissionGuard.test.tsx
+A	frontend/src/auth/PermissionGuard.tsx
+A	frontend/src/components/AdminAvailability.tsx
+M	frontend/src/components/AdminNavigation.tsx
+M	frontend/src/components/AppointmentForm.test.tsx
+M	frontend/src/components/AppointmentForm.tsx
+M	frontend/src/pages/AdminPage.tsx
+M	frontend/src/pages/CashDeskPage.tsx
+A	frontend/src/pages/RolePermissionsPage.tsx
+M	frontend/src/pages/SalesPage.tsx
+A	frontend/src/pages/SettingsGeneralPage.tsx
+A	frontend/src/pages/StaffAccessPage.tsx
+A	frontend/src/pages/StaffUsersPage.tsx
+M	frontend/src/services/api.ts
+M	frontend/src/types/appointment.ts
+```

@@ -34,6 +34,7 @@ async function request<T>(path: string, init?: RequestInit, includeEnvelope = fa
     | null
 
   if (!response.ok) {
+    if(response.status===403&&path!=='/auth/me'&&typeof window!=='undefined')window.dispatchEvent(new Event('claros-permissions-refresh'))
     const error = payload && 'error' in payload ? payload.error : undefined
     throw new ApiError(
       error?.message ?? 'No se pudo completar la solicitud.',
@@ -87,6 +88,7 @@ export async function createAppointment(
 
 export type EmployeeRole = 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO'
 export type EmployeeIdentity = {
+  permissions?: string[]
   id: string
   email: string | null
   role: EmployeeRole

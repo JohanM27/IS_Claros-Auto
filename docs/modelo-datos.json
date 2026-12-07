@@ -314,6 +314,16 @@
           "field": "configuraciones",
           "target": "ConfiguracionTaller",
           "cardinality": "one-to-many"
+        },
+        {
+          "field": "provisionesResponsable",
+          "target": "ProvisionCuenta",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "permisosActualizados",
+          "target": "ConfiguracionPermisos",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": []
@@ -2998,7 +3008,47 @@
           "type": "DateTime"
         }
       ],
-      "relations": [],
+      "relations": [
+        {
+          "field": "responsable",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "ConfiguracionPermisos",
+      "table": "ConfiguracionPermisos",
+      "fields": [
+        {
+          "name": "rol",
+          "type": "String"
+        },
+        {
+          "name": "revocados",
+          "type": "String"
+        },
+        {
+          "name": "revision",
+          "type": "Int"
+        },
+        {
+          "name": "usuarioActualizacionId",
+          "type": "String"
+        },
+        {
+          "name": "fechaActualizacion",
+          "type": "DateTime"
+        }
+      ],
+      "relations": [
+        {
+          "field": "usuarioActualizacion",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one"
+        }
+      ],
       "indexes": []
     }
   ]

@@ -21,6 +21,8 @@ model StaffProfile {
   active Boolean @default(true)
   invitationStatus String @default("EXISTENTE") @db.VarChar(30)
   configuraciones ConfiguracionTaller[]
+  provisionesResponsable ProvisionCuenta[]
+  permisosActualizados ConfiguracionPermisos[]
   userId                 String                    @id @db.Uuid
   role                   StaffRole
   displayName            String?                   @db.VarChar(150)
@@ -57,8 +59,18 @@ model ProvisionCuenta {
  estado String @db.VarChar(30)
  authUserId String? @db.Uuid
  responsableId String @db.Uuid
+ responsable StaffProfile @relation(fields:[responsableId], references:[userId], onDelete:Restrict)
  createdAt DateTime @default(now()) @db.Timestamptz(3)
  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model ConfiguracionPermisos {
+ rol String @id @db.VarChar(30)
+ usuarioActualizacion StaffProfile @relation(fields:[usuarioActualizacionId], references:[userId], onDelete:Restrict)
+ revocados String[]
+ revision Int @default(1)
+ usuarioActualizacionId String @db.Uuid
+ fechaActualizacion DateTime @updatedAt @db.Timestamptz(3)
 }
 
 enum UnidadMedidaRepuesto {

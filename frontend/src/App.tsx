@@ -1,3 +1,5 @@
+import { PermissionGuard } from './auth/PermissionGuard'
+import { RolePermissionsPage } from './pages/RolePermissionsPage'
 import { StaffUsersPage } from './pages/StaffUsersPage'
 import { StaffAccessPage } from './pages/StaffAccessPage'
 import { SettingsGeneralPage } from './pages/SettingsGeneralPage'
@@ -30,7 +32,8 @@ import { CashReportsPage } from './pages/CashReportsPage'
 
 export function App() {
   return (
-    <Routes>
+    <PermissionGuard><Routes>
+      <Route path="/admin/configuracion/permisos" element={<RolePermissionsPage />} />
       <Route path="/admin/configuracion/usuarios" element={<StaffUsersPage />} />
       <Route path="/admin/perfil" element={<StaffUsersPage personal />} />
       <Route path="/acceso-personal" element={<StaffAccessPage />} />
@@ -66,6 +69,6 @@ export function App() {
         <Route path="/citas" element={<AppointmentsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
-    </Routes>
+    </Routes></PermissionGuard>
   )
 }

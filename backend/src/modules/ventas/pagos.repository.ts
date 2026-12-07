@@ -1,3 +1,4 @@
+import { effectivePermissions } from '../auth/permissions.catalog.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { Prisma } from '../../generated/prisma/client.js'
 import { prisma } from '../../config/database.js'
@@ -216,6 +217,11 @@ export async function registrarCobro(
         if (sale.estado !== 'CONFIRMADA')
           fail(409, 'SALE_NOT_PAYABLE', 'Solo se aceptan pagos para ventas confirmadas.')
         if (sale.moneda.trim() !== 'HNL') fail(409, 'SALE_CURRENCY_UNSUPPORTED', 'La venta no está expresada en HNL.')
+        if(sale.pagos.length>0||requestedAmount.lessThan(sale.total)){
+          const actor=await tx.staffProfile.findUniqueOrThrow({where:{userId:usuarioRegistroId},select:{role:true,active:true}})
+          const rules=actor.role==='RECEPCIONISTA'?await tx.configuracionPermisos.findUnique({where:{rol:'RECEPCIONISTA'}}):null
+          if(!actor.active||!effectivePermissions(actor.role,rules?.revocados).includes('pagos.registrar_abono'))fail(403,'INSUFFICIENT_PERMISSIONS','No tienes permiso para registrar abonos.')
+        }
         const balance = redondearImporteVenta(sale.total).minus(
           sumarImportesVenta(sale.pagos.map((payment) => payment.monto)),
         )
