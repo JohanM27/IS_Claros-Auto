@@ -112,6 +112,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [userId, accessToken, identityCacheState, loadEmployeeIdentity])
 
+  useEffect(()=>{
+    if(!userId||!accessToken)return
+    let active=true,pending=false
+    const refresh=()=>{
+      if(pending)return
+      pending=true
+      void getEmployeeIdentity(accessToken).then(identity=>{
+        if(!active)return
+        identityCache.current.set(userId,identity)
+        setIdentityCacheState(new Map(identityCache.current))
+        setEmployeeState({userId,identity,loading:false})
+      }).catch(error=>{
+        if(active&&error instanceof ApiError&&(error.status===401||error.status===403)){
+          identityCache.current.delete(userId);setIdentityCacheState(new Map(identityCache.current));setEmployeeState({userId,identity:null,loading:false})
+        }
+      }).finally(()=>{pending=false})
+    }
+    window.addEventListener('focus',refresh)
+    window.addEventListener('claros-permissions-refresh',refresh)
+    return()=>{active=false;window.removeEventListener('focus',refresh);window.removeEventListener('claros-permissions-refresh',refresh)}
+  },[userId,accessToken])
+
   const employee = session
     ? (identityCacheState.get(session.user.id) ??
       (employeeState?.userId === session.user.id ? employeeState.identity : null))

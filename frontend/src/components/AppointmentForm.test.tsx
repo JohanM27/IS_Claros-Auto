@@ -7,16 +7,18 @@ import { AppointmentForm } from './AppointmentForm'
 import { getLocalDateValue, validateAppointment } from '../utils/appointmentValidation'
 import type { AppointmentFormValues } from '../types/appointment'
 
-const { getServices, createAppointment } = vi.hoisted(() => ({
+const { getServices, createAppointment, getAvailability } = vi.hoisted(() => ({
   getServices: vi.fn(),
+  getAvailability:vi.fn(),
   createAppointment: vi.fn(),
 }))
 
-vi.mock('../services/api', () => ({ getServices, createAppointment }))
+vi.mock('../services/api', () => ({ getServices, createAppointment, getAvailability }))
 
 afterEach(cleanup)
 beforeEach(() => {
   vi.clearAllMocks()
+  getAvailability.mockResolvedValue({duracion:60,citasEnLineaActivas:true,mensaje:null,horarios:[{inicio:'2030-01-02T16:30:00Z',disponible:true,motivo:null}]})
   getServices.mockResolvedValue([
     { id: 'svc-1', slug: 'cambio-aceite', name: 'Cambio de aceite', description: 'Servicio' },
   ])
@@ -51,6 +53,7 @@ async function completeRequiredFields(user: ReturnType<typeof userEvent.setup>) 
   fireEvent.change(screen.getByLabelText(/fecha preferida/i), {
     target: { value: getLocalDateValue(tomorrow) },
   })
+  await screen.findByRole('option',{name:'10:30'})
   fireEvent.change(screen.getByLabelText(/hora preferida/i), {
     target: { value: '10:30' },
   })
@@ -102,6 +105,7 @@ describe('formulario de solicitud de cita', () => {
         fullName: 'María López',
         service: 'svc-1',
       }),
+      expect.any(String),
     )
     expect((screen.getByLabelText(/nombre completo/i) as HTMLInputElement).value).toBe('')
   })

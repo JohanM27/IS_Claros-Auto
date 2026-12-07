@@ -1,6 +1,6 @@
 export type CitaRegistrada = {
   id: string
-  status: 'PENDIENTE'
+  status: 'PENDIENTE' | 'CONFIRMADA'
   requestedAt: string
   createdAt: string
   service: { id: string; name: string }

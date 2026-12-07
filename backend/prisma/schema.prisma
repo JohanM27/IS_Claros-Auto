@@ -14,6 +14,15 @@ enum StaffRole {
 }
 
 model StaffProfile {
+  firstName String? @db.VarChar(80)
+  lastName String? @db.VarChar(80)
+  email String? @unique @db.VarChar(254)
+  phone String? @db.VarChar(30)
+  active Boolean @default(true)
+  invitationStatus String @default("EXISTENTE") @db.VarChar(30)
+  configuraciones ConfiguracionTaller[]
+  provisionesResponsable ProvisionCuenta[]
+  permisosActualizados ConfiguracionPermisos[]
   userId                 String                    @id @db.Uuid
   role                   StaffRole
   displayName            String?                   @db.VarChar(150)
@@ -41,6 +50,27 @@ model StaffProfile {
   sesionesCajaAutorizacion SesionCaja[] @relation("SesionCajaAutorizacion")
   movimientosCaja MovimientoCaja[]
   arqueosCaja ArqueoCaja[]
+}
+
+model ProvisionCuenta {
+ id String @id @db.Uuid
+ email String @unique @db.VarChar(254)
+ datos Json @db.JsonB
+ estado String @db.VarChar(30)
+ authUserId String? @db.Uuid
+ responsableId String @db.Uuid
+ responsable StaffProfile @relation(fields:[responsableId], references:[userId], onDelete:Restrict)
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model ConfiguracionPermisos {
+ rol String @id @db.VarChar(30)
+ usuarioActualizacion StaffProfile @relation(fields:[usuarioActualizacionId], references:[userId], onDelete:Restrict)
+ revocados String[]
+ revision Int @default(1)
+ usuarioActualizacionId String @db.Uuid
+ fechaActualizacion DateTime @updatedAt @db.Timestamptz(3)
 }
 
 enum UnidadMedidaRepuesto {
@@ -230,6 +260,9 @@ model Vehicle {
 }
 
 model Appointment {
+  durationMinutes Int @default(60)
+  reservationKey String? @unique @db.Uuid
+  reservationHash String? @db.Char(64)
   id              String            @id @default(uuid()) @db.Uuid
   customerId      String            @db.Uuid
   vehicleId       String            @db.Uuid
@@ -248,6 +281,16 @@ model Appointment {
   @@index([vehicleId])
   @@index([serviceId])
   @@index([status, requestedAt])
+}
+
+model ConfiguracionTaller {
+  id String @id @default("principal") @db.VarChar(20)
+  datos Json @db.JsonB
+  revision Int @default(1)
+  usuarioActualizacionId String @db.Uuid
+  fechaCreacion DateTime @default(now()) @db.Timestamptz(3)
+  fechaActualizacion DateTime @updatedAt @db.Timestamptz(3)
+  usuarioActualizacion StaffProfile @relation(fields: [usuarioActualizacionId], references: [userId], onDelete: Restrict)
 }
 
 model WorkOrder {

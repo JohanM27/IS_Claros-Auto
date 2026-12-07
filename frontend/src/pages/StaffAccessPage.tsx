@@ -1,0 +1,8 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
+import { supabase } from '../auth/supabaseClient'
+export function StaffAccessPage(){
+ const {session,loading}=useAuth(),[message,setMessage]=useState(''),[busy,setBusy]=useState(false)
+ return <main className="mx-auto max-w-lg space-y-5 p-8"><h1 className="text-2xl font-bold">Activar acceso del personal</h1>{loading?<p>Verificando enlace…</p>:!session?<p role="alert">El enlace no tiene una sesión válida. Solicita una nueva invitación o recuperación.</p>:<form className="space-y-4" onSubmit={async e=>{e.preventDefault();if(!supabase)return;const data=new FormData(e.currentTarget);if(data.get('password')!==data.get('confirmation')){setMessage('Las contraseñas no coinciden.');return}setBusy(true);try{const result=await supabase.auth.updateUser({password:String(data.get('password'))});if(result.error)throw new Error('No se pudo actualizar. Solicita un nuevo enlace.');setMessage('Contraseña guardada. Ya puedes entrar al panel.')}catch(e){setMessage(e instanceof Error?e.message:'No se pudo guardar.')}finally{setBusy(false)}}}><label className="block">Contraseña nueva<input required minLength={12} name="password" type="password" autoComplete="new-password" className="block w-full rounded border p-3"/></label><label className="block">Confirmación<input required minLength={12} name="confirmation" type="password" autoComplete="new-password" className="block w-full rounded border p-3"/></label><button disabled={busy} className="rounded bg-blue-700 px-5 py-3 text-white">Guardar contraseña</button></form>}{message&&<p role="status">{message}</p>}<Link to="/admin" className="text-blue-800 underline">Ir al panel</Link></main>
+}

@@ -5,6 +5,7 @@ export type EmployeeIdentity = {
   email: string | null
   role: StaffRole
   displayName: string | null
+  permissions?: string[]
 }
 
 export type VerifiedSupabaseUser = {

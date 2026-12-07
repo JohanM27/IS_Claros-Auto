@@ -1,3 +1,6 @@
+import { permisosRouter } from './modules/auth/permissions.routes.js'
+import { usuariosRouter } from './modules/configuracion/usuarios.routes.js'
+import { configuracionRouter } from './modules/configuracion/configuracion.routes.js'
 import cors from 'cors'
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
@@ -66,6 +69,9 @@ export function createApp(dependencies: ApiDependencies = {}, options: AppOption
   )
   app.use(express.json({ limit: '16kb' }))
   app.use('/api', healthRouter)
+  app.use('/api/usuarios', usuariosRouter(dependencies.authenticateEmployee ?? authenticateEmployee))
+  app.use('/api/configuracion', configuracionRouter(dependencies.authenticateEmployee ?? authenticateEmployee))
+  app.use('/api',permisosRouter(dependencies.authenticateEmployee ?? authenticateEmployee))
   app.use('/api/auth', createAuthRouter(dependencies.authenticateEmployee))
   app.use(
     '/api/ventas',

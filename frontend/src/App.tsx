@@ -1,3 +1,8 @@
+import { PermissionGuard } from './auth/PermissionGuard'
+import { RolePermissionsPage } from './pages/RolePermissionsPage'
+import { StaffUsersPage } from './pages/StaffUsersPage'
+import { StaffAccessPage } from './pages/StaffAccessPage'
+import { SettingsGeneralPage } from './pages/SettingsGeneralPage'
 import { Route, Routes } from 'react-router-dom'
 import { PublicLayout } from './layouts/PublicLayout'
 import { AppointmentsPage } from './pages/AppointmentsPage'
@@ -27,7 +32,12 @@ import { CashReportsPage } from './pages/CashReportsPage'
 
 export function App() {
   return (
-    <Routes>
+    <PermissionGuard><Routes>
+      <Route path="/admin/configuracion/permisos" element={<RolePermissionsPage />} />
+      <Route path="/admin/configuracion/usuarios" element={<StaffUsersPage />} />
+      <Route path="/admin/perfil" element={<StaffUsersPage personal />} />
+      <Route path="/acceso-personal" element={<StaffAccessPage />} />
+      <Route path="/admin/configuracion/general" element={<SettingsGeneralPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/admin" element={<AdminPage />} />
       <Route path="/admin/ordenes" element={<WorkOrdersPage />} />
@@ -59,6 +69,6 @@ export function App() {
         <Route path="/citas" element={<AppointmentsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
-    </Routes>
+    </Routes></PermissionGuard>
   )
 }
