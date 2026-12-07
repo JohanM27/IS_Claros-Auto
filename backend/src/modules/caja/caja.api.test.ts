@@ -8,6 +8,8 @@ const state = { caja: { id: 'cashbox', codigo: 'CAJA-PRINCIPAL', nombre: 'Caja p
 
 function makeApp(role: 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO') {
   const sessions = vi.fn().mockResolvedValue({ data: [], pagination: { page: 1, pageSize: 25, total: 0, totalPages: 1 } })
+  const opening = vi.fn().mockResolvedValue({ duplicate: false, sesion: { numeroSesion: 'CAJ-000001' } })
+  const denominations = vi.fn().mockReturnValue([{ tipo: 'BILLETE', denominacion: '1.00', etiqueta: 'L 1' }])
   const app = createApp({
     authenticateEmployee: createAuthenticateEmployee({
       verifyAccessToken: vi.fn().mockResolvedValue({ id: userId, email: 'cash@example.test' }),
@@ -19,9 +21,11 @@ function makeApp(role: 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO') {
       consultarSesionActiva: vi.fn().mockResolvedValue(null),
       listarSesionesCaja: sessions,
       consultarSesionCaja: vi.fn().mockResolvedValue(null),
+      abrirSesionCaja: opening,
+      listarDenominaciones: denominations,
     },
   })
-  return { app, sessions }
+  return { app, sessions, opening, denominations }
 }
 
 describe('API inicial de caja', () => {
@@ -50,5 +54,27 @@ describe('API inicial de caja', () => {
     expect(anonymous.status).toBe(401)
     const invalid = await request(receptionist.app).get('/api/caja/sesiones?page=0').set('Authorization', 'Bearer token')
     expect(invalid.status).toBe(400)
+  })
+
+  it('protege la apertura, devuelve denominaciones oficiales y usa la identidad autenticada', async () => {
+    const receptionist = makeApp('RECEPCIONISTA')
+    const list = await request(receptionist.app).get('/api/caja/denominaciones').set('Authorization', 'Bearer token')
+    expect(list.status).toBe(200)
+    expect(receptionist.denominations).toHaveBeenCalledOnce()
+
+    const opened = await request(receptionist.app).post('/api/caja/apertura').set('Authorization', 'Bearer token').send({ modo: 'DIRECTO', fondoInicial: '0.00', claveIdempotencia: 'e12ac9fd-cf7d-4a46-950f-77f340520cef' })
+    expect(opened.status).toBe(201)
+    expect(receptionist.opening).toHaveBeenCalledWith(expect.objectContaining({ userId, role: 'RECEPCIONISTA' }), expect.objectContaining({ modo: 'DIRECTO', fondoInicial: '0.00' }))
+
+    const mechanic = makeApp('MECANICO')
+    const denied = await request(mechanic.app).post('/api/caja/apertura').set('Authorization', 'Bearer token').send({ modo: 'DIRECTO', fondoInicial: '10.00', claveIdempotencia: 'e12ac9fd-cf7d-4a46-950f-77f340520cef' })
+    expect(denied.status).toBe(403)
+  })
+
+  it('rechaza solicitudes de apertura incompletas antes de llegar al servicio', async () => {
+    const receptionist = makeApp('RECEPCIONISTA')
+    const invalid = await request(receptionist.app).post('/api/caja/apertura').set('Authorization', 'Bearer token').send({ modo: 'DIRECTO', fondoInicial: '-1', claveIdempotencia: 'e12ac9fd-cf7d-4a46-950f-77f340520cef' })
+    expect(invalid.status).toBe(400)
+    expect(receptionist.opening).not.toHaveBeenCalled()
   })
 })

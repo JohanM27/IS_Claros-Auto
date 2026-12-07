@@ -1258,6 +1258,22 @@ export type CashStatus = {
   sesionActiva: CashSession | null
 }
 
+export type CashDenomination = { tipo: 'BILLETE' | 'MONEDA'; denominacion: string; etiqueta: string }
+export type CashOpeningInput =
+  | { modo: 'DIRECTO'; fondoInicial: string; claveIdempotencia: string; observacionesApertura?: string | null }
+  | { modo: 'DENOMINACIONES'; conteo: { tipoDenominacion: 'BILLETE' | 'MONEDA'; denominacion: string; cantidad: number }[]; claveIdempotencia: string; observacionesApertura?: string | null }
+
+export function getCashDenominations(accessToken: string) {
+  return authenticatedRequest<CashDenomination[]>('/caja/denominaciones', accessToken, undefined, true)
+}
+
+export function openCashSession(accessToken: string, input: CashOpeningInput) {
+  return authenticatedRequest<{ data: CashSession; duplicate: boolean }>('/caja/apertura', accessToken, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
 export function getCashStatus(accessToken: string) {
   return authenticatedRequest<CashStatus>('/caja/estado', accessToken)
 }

@@ -1,7 +1,9 @@
+import { createHash, randomUUID } from 'node:crypto'
 import { prisma } from '../../config/database.js'
 import { Prisma } from '../../generated/prisma/client.js'
 import type { EmployeeIdentity } from '../auth/auth.types.js'
 import { HttpError } from '../../utils/httpError.js'
+import { calcularFondoPorDenominaciones, denominacionesEfectivo, type AbrirCajaInput } from './caja.validation.js'
 
 const cashboxCode = 'CAJA-PRINCIPAL'
 
@@ -120,4 +122,78 @@ export async function consultarSesionCaja(id: string, employee: EmployeeIdentity
   })) } : null
 }
 
-export const cajaRepository = { consultarSesionActiva, consultarEstadoCaja, consultarResumenCaja, listarSesionesCaja, consultarSesionCaja }
+function hashApertura(employee: EmployeeIdentity, cajaId: string, input: AbrirCajaInput) {
+  const request = input.modo === 'DIRECTO'
+    ? { modo: input.modo, fondoInicial: new Prisma.Decimal(input.fondoInicial).toFixed(2) }
+    : { modo: input.modo, conteo: [...input.conteo].sort((a, b) => a.denominacion.localeCompare(b.denominacion)) }
+  return createHash('sha256').update(JSON.stringify({ userId: employee.userId, cajaId, ...request, observacionesApertura: input.observacionesApertura?.trim() || null })).digest('hex')
+}
+
+async function abrirSesionCaja(employee: EmployeeIdentity, input: AbrirCajaInput) {
+  const cashbox = await obtenerCajaPrincipal()
+  const requestHash = hashApertura(employee, cashbox.id, input)
+  const fondo = input.modo === 'DIRECTO' ? input.fondoInicial : calcularFondoPorDenominaciones(input.conteo)
+
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Caja" WHERE "id" = ${cashbox.id}::uuid FOR UPDATE`
+      const prior = await tx.sesionCaja.findUnique({ where: { claveIdempotencia: input.claveIdempotencia }, select: { id: true, usuarioAperturaId: true, huellaSolicitud: true } })
+      if (prior) {
+        if (prior.usuarioAperturaId !== employee.userId || prior.huellaSolicitud !== requestHash)
+          throw new HttpError(409, 'IDEMPOTENCY_KEY_REUSED', 'La clave de apertura ya se usó con otra solicitud.')
+        return { id: prior.id, duplicate: true }
+      }
+      const lockedCashbox = await tx.caja.findUnique({ where: { id: cashbox.id }, select: { activo: true } })
+      if (!lockedCashbox?.activo) throw new HttpError(409, 'CASHBOX_INACTIVE', 'La caja principal está desactivada.')
+      const active = await tx.sesionCaja.findFirst({ where: { cajaId: cashbox.id, estado: 'ABIERTA' }, select: { id: true } })
+      if (active) throw new HttpError(409, 'CASH_SESSION_ALREADY_OPEN', 'Ya existe una sesión abierta para la caja principal.')
+      const sequence = await tx.$queryRaw<Array<{ value: bigint }>>`SELECT nextval('"SesionCaja_numeroSesion_seq"') AS value`
+      const numeroSesion = `CAJ-${sequence[0]!.value.toString().padStart(6, '0')}`
+      const id = randomUUID()
+      await tx.sesionCaja.create({
+        data: {
+          id,
+          cajaId: cashbox.id,
+          numeroSesion,
+          usuarioAperturaId: employee.userId,
+          fondoInicial: new Prisma.Decimal(fondo),
+          estado: 'ABIERTA',
+          claveIdempotencia: input.claveIdempotencia,
+          huellaSolicitud: requestHash,
+          observacionesApertura: input.observacionesApertura?.trim() || null,
+        },
+      })
+      if (input.modo === 'DENOMINACIONES') {
+        await tx.conteoEfectivo.createMany({
+          data: input.conteo.map((item) => ({
+            sesionCajaId: id,
+            tipoConteo: 'APERTURA',
+            tipoDenominacion: item.tipoDenominacion,
+            denominacion: new Prisma.Decimal(item.denominacion),
+            cantidad: item.cantidad,
+            subtotal: new Prisma.Decimal(item.denominacion).mul(item.cantidad),
+          })),
+        })
+      }
+      return { id, duplicate: false }
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+    const session = await prisma.sesionCaja.findUnique({ where: { id: result.id }, include: sessionInclude })
+    if (!session) throw new HttpError(500, 'CASH_SESSION_RESULT_MISSING', 'No se pudo recuperar la apertura confirmada.')
+    return { duplicate: result.duplicate, sesion: await serializeSession(session) }
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === 'P2002' || error.code === 'P2034')) {
+      const repeated = await prisma.sesionCaja.findUnique({ where: { claveIdempotencia: input.claveIdempotencia }, include: sessionInclude })
+      if (repeated) {
+        if (repeated.usuarioAperturaId !== employee.userId || repeated.huellaSolicitud !== requestHash)
+          throw new HttpError(409, 'IDEMPOTENCY_KEY_REUSED', 'La clave de apertura ya se usó con otra solicitud.')
+        return { duplicate: true, sesion: await serializeSession(repeated) }
+      }
+      const active = await prisma.sesionCaja.findFirst({ where: { cajaId: cashbox.id, estado: 'ABIERTA' }, select: { id: true } })
+      if (active) throw new HttpError(409, 'CASH_SESSION_ALREADY_OPEN', 'Ya existe una sesión abierta para la caja principal.')
+      if (error.code === 'P2034') throw new HttpError(409, 'CASH_OPENING_CONFLICT', 'Otra operación modificó la caja. Intenta de nuevo.')
+    }
+    throw error
+  }
+}
+
+export const cajaRepository = { consultarSesionActiva, consultarEstadoCaja, consultarResumenCaja, listarSesionesCaja, consultarSesionCaja, abrirSesionCaja, listarDenominaciones: () => denominacionesEfectivo }

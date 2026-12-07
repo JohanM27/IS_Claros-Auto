@@ -357,6 +357,17 @@ enum ConceptoMovimientoCaja {
   AJUSTE_NEGATIVO
 }
 
+enum TipoConteoEfectivo {
+  APERTURA
+  ARQUEO
+  CIERRE
+}
+
+enum TipoDenominacionEfectivo {
+  BILLETE
+  MONEDA
+}
+
 enum TipoDetalleVenta {
   REPUESTO
   SERVICIO
@@ -623,6 +634,7 @@ model SesionCaja {
   usuarioCierre                StaffProfile?   @relation("SesionCajaCierre", fields: [usuarioCierreId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   usuarioAutorizacionCierre    StaffProfile?   @relation("SesionCajaAutorizacion", fields: [usuarioAutorizacionCierreId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   movimientos                  MovimientoCaja[]
+  conteosEfectivo              ConteoEfectivo[]
 
   @@index([cajaId, fechaApertura(sort: Desc)])
   @@index([usuarioAperturaId, fechaApertura(sort: Desc)])
@@ -660,6 +672,22 @@ model MovimientoCaja {
   @@index([usuarioRegistroId, fechaRegistro(sort: Desc)])
   @@index([ventaId, fechaRegistro(sort: Desc)])
   @@index([operacionCobroId])
+}
+
+model ConteoEfectivo {
+  id                String                   @id @default(uuid()) @db.Uuid
+  sesionCajaId      String                   @db.Uuid
+  arqueoCajaId      String?                  @db.Uuid
+  tipoConteo        TipoConteoEfectivo
+  tipoDenominacion  TipoDenominacionEfectivo
+  denominacion      Decimal                  @db.Decimal(8, 2)
+  cantidad          Int
+  subtotal          Decimal                  @db.Decimal(14, 2)
+  fechaRegistro     DateTime                 @default(now()) @db.Timestamptz(3)
+  sesionCaja        SesionCaja               @relation(fields: [sesionCajaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([sesionCajaId, tipoConteo, fechaRegistro(sort: Desc)])
+  @@index([arqueoCajaId])
 }
 
 model DetalleVenta {

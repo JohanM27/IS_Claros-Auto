@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
 import { PageMetadata } from '../components/PageMetadata'
@@ -69,7 +70,7 @@ export function CashDeskPage() {
         {error && <p role="alert" className="mt-4 rounded border border-red-300 bg-red-50 p-3 text-red-900">{error}</p>}
         {!status && !error && <p role="status" className="mt-4 text-slate-600">Cargando estado de caja…</p>}
         {activeSession && <><dl className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><div><dt className="text-sm text-slate-600">Sesión</dt><dd className="font-semibold">{activeSession.numeroSesion}</dd></div><div><dt className="text-sm text-slate-600">Responsable</dt><dd className="font-semibold">{activeSession.usuarioApertura.displayName ?? 'Empleado'}</dd></div><div><dt className="text-sm text-slate-600">Apertura</dt><dd className="font-semibold">{datetime(activeSession.fechaApertura)}</dd></div><div><dt className="text-sm text-slate-600">Tiempo transcurrido</dt><dd className="font-semibold">{now ? `${Math.max(0, Math.floor((now - new Date(activeSession.fechaApertura).getTime()) / 3_600_000))} horas` : '—'}</dd></div></dl><div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{values.map(([label, value]) => <article className="rounded-lg border bg-slate-50 p-4" key={label}><h3 className="text-sm text-slate-600">{label}</h3><p className="mt-2 text-xl font-bold">{money(value)}</p></article>)}</div></>}
-        {!activeSession && status && <p className="mt-4 text-slate-600">No hay una sesión de caja activa. La caja conserva el estado en el servidor entre días y sesiones.</p>}
+        {!activeSession && status && <div className="mt-4"><p className="text-slate-600">No hay una sesión de caja activa. La caja conserva el estado en el servidor entre días y sesiones.</p><Link to="/admin/caja/apertura" className="mt-4 inline-flex min-h-11 items-center rounded-md bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800">Abrir caja</Link></div>}
       </section>
       <section className="rounded-xl border bg-white p-5 shadow-sm">
         <h2 className="mb-4 text-xl font-bold">Sesiones recientes</h2>

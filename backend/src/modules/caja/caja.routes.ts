@@ -4,6 +4,7 @@ import { requireRoles } from '../auth/auth.middleware.js'
 import type { EmployeeIdentity } from '../auth/auth.types.js'
 import { HttpError } from '../../utils/httpError.js'
 import { cajaRepository } from './caja.repository.js'
+import { abrirCajaSchema } from './caja.validation.js'
 
 type CajaService = Partial<typeof cajaRepository>
 
@@ -20,6 +21,23 @@ export function crearRutasCaja(authenticate: RequestHandler, dependencies: CajaS
   const active = dependencies.consultarSesionActiva ?? cajaRepository.consultarSesionActiva
   const sessions = dependencies.listarSesionesCaja ?? cajaRepository.listarSesionesCaja
   const getSession = dependencies.consultarSesionCaja ?? cajaRepository.consultarSesionCaja
+  const openSession = dependencies.abrirSesionCaja ?? cajaRepository.abrirSesionCaja
+  const denominations = dependencies.listarDenominaciones ?? cajaRepository.listarDenominaciones
+
+  router.get('/denominaciones', ...authorize, (_request, response) => {
+    response.set('Cache-Control', 'no-store').json({ data: denominations() })
+  })
+
+  router.post('/apertura', ...authorize, async (request, response, next) => {
+    try {
+      const parsed = abrirCajaSchema.safeParse(request.body)
+      if (!parsed.success) throw new HttpError(400, 'VALIDATION_ERROR', 'Los datos de apertura no son válidos.', { fieldErrors: parsed.error.flatten().fieldErrors })
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const result = await openSession(employee, parsed.data)
+      response.set('Cache-Control', 'no-store').status(result.duplicate ? 200 : 201).json({ data: result.sesion, duplicate: result.duplicate })
+    } catch (error) { next(error) }
+  })
 
   router.get('/', ...authorize, async (_request, response, next) => {
     try { response.set('Cache-Control', 'no-store').json({ data: await state() }) } catch (error) { next(error) }

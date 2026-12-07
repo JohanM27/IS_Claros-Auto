@@ -1,0 +1,51 @@
+import { z } from 'zod'
+
+export const denominacionesEfectivo = [
+  { tipo: 'BILLETE', denominacion: '500.00', etiqueta: 'L 500' },
+  { tipo: 'BILLETE', denominacion: '200.00', etiqueta: 'L 200' },
+  { tipo: 'BILLETE', denominacion: '100.00', etiqueta: 'L 100' },
+  { tipo: 'BILLETE', denominacion: '50.00', etiqueta: 'L 50' },
+  { tipo: 'BILLETE', denominacion: '20.00', etiqueta: 'L 20' },
+  { tipo: 'BILLETE', denominacion: '10.00', etiqueta: 'L 10' },
+  { tipo: 'BILLETE', denominacion: '5.00', etiqueta: 'L 5' },
+  { tipo: 'BILLETE', denominacion: '2.00', etiqueta: 'L 2' },
+  { tipo: 'BILLETE', denominacion: '1.00', etiqueta: 'L 1' },
+  { tipo: 'MONEDA', denominacion: '0.50', etiqueta: 'L 0.50' },
+  { tipo: 'MONEDA', denominacion: '0.20', etiqueta: 'L 0.20' },
+  { tipo: 'MONEDA', denominacion: '0.10', etiqueta: 'L 0.10' },
+  { tipo: 'MONEDA', denominacion: '0.05', etiqueta: 'L 0.05' },
+] as const
+
+const denominationKeys = denominacionesEfectivo.map(({ tipo, denominacion }) => `${tipo}:${denominacion}`)
+const moneySchema = z.string().regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/, 'Ingresa un importe no negativo con hasta dos decimales.')
+const countSchema = z.object({
+  tipoDenominacion: z.enum(['BILLETE', 'MONEDA']),
+  denominacion: z.enum(denominacionesEfectivo.map((item) => item.denominacion)),
+  cantidad: z.number().int().min(0).max(1_000_000),
+}).strict()
+
+const commonFields = {
+  claveIdempotencia: z.uuid(),
+  observacionesApertura: z.string().trim().max(1000).nullable().optional(),
+}
+
+export const abrirCajaSchema = z.discriminatedUnion('modo', [
+  z.object({ ...commonFields, modo: z.literal('DIRECTO'), fondoInicial: moneySchema }).strict(),
+  z.object({ ...commonFields, modo: z.literal('DENOMINACIONES'), conteo: z.array(countSchema).length(denominationKeys.length) }).strict()
+    .superRefine((input, context) => {
+      const keys = input.conteo.map((entry) => `${entry.tipoDenominacion}:${entry.denominacion}`)
+      if (new Set(keys).size !== keys.length || denominationKeys.some((key) => !keys.includes(key))) {
+        context.addIssue({ code: 'custom', path: ['conteo'], message: 'Incluye una sola cantidad para cada denominación válida.' })
+      }
+    }),
+])
+
+export type AbrirCajaInput = z.infer<typeof abrirCajaSchema>
+
+export function calcularFondoPorDenominaciones(conteo: Extract<AbrirCajaInput, { modo: 'DENOMINACIONES' }>['conteo']) {
+  const centavos = conteo.reduce((total, item) => {
+    const [units, fraction = '00'] = item.denominacion.split('.')
+    return total + BigInt(units!) * 100n * BigInt(item.cantidad) + BigInt(fraction.padEnd(2, '0')) * BigInt(item.cantidad)
+  }, 0n)
+  return `${centavos / 100n}.${(centavos % 100n).toString().padStart(2, '0')}`
+}
