@@ -22,14 +22,15 @@ export function HomePage() {
         description="Mecánica, refrigeración, pintura al horno, TPMS, repuestos y más. Visita Claros Auto en Puerto Cortés o solicita tu cita."
       />
       <section className="home-hero">
-        <div className="mx-auto grid min-h-[38rem] max-w-7xl items-center gap-8 px-5 py-16 sm:px-8 lg:grid-cols-[1.08fr_.92fr] lg:gap-12 lg:py-20">
+        <div className="home-hero__inner mx-auto grid min-h-[38rem] max-w-7xl items-center gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[1.12fr_.88fr] lg:gap-16 lg:py-20">
           <div className="relative z-10 max-w-2xl">
+            <p className="home-eyebrow">Servicio automotriz · Puerto Cortés</p>
             <h1 className="mt-0 text-5xl font-black leading-[.98] tracking-[-.045em] text-white sm:text-6xl lg:text-[4.5rem]">
-              Tu taller de <span className="text-red-400">confianza.</span>
+              Cuidamos tu auto. <span className="text-red-400">Punto.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300 sm:text-xl">
-              Desde mecánica y electricidad hasta pintura al horno. Encuentra en un solo lugar el
-              cuidado que tu vehículo necesita.
+              Mecánica, electricidad, refrigeración y más, atendidas por un equipo local que conoce
+              tu vehículo y te explica cada paso.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <Link to="/citas" className="button button--primary button--large">
@@ -39,13 +40,22 @@ export function HomePage() {
                 Explorar servicios
               </Link>
             </div>
-            <div className="public-trust-line mt-11 border-t border-white/15 pt-6 text-sm text-slate-300">
-              <span>Puerto Cortés, Honduras</span>
-              <span>Atención en el taller</span>
-              <span>Solicitud de cita en línea</span>
+            <div className="home-proof mt-11 border-t border-white/15 pt-6 text-sm text-slate-300">
+              <span>
+                <b>01</b> Atención en el taller
+              </span>
+              <span>
+                <b>02</b> Citas en línea
+              </span>
+              <span>
+                <b>03</b> Puerto Cortés, Honduras
+              </span>
             </div>
           </div>
-          <div className="relative mx-auto w-full max-w-[34rem]">
+          <div className="home-hero__brand relative mx-auto w-full max-w-[30rem]">
+            <span className="home-hero__brand-caption">
+              Claros Auto <i /> Desde Puerto Cortés
+            </span>
             <div className="logo-frame">
               <img
                 src="/images/claros-auto-logo.jpg"
@@ -60,6 +70,7 @@ export function HomePage() {
       <section className="bg-white py-20 sm:py-24" aria-labelledby="services-title">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="section-intro">
+            <p className="section-eyebrow">Especialidades</p>
             <h2 id="services-title" className="section-title">
               Lo que tu auto necesita, <span className="text-red-600">aquí.</span>
             </h2>
@@ -86,6 +97,7 @@ export function HomePage() {
       <section className="location-section" aria-labelledby="location-title">
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[1fr_.9fr] lg:items-center">
           <div>
+            <p className="home-eyebrow">Estamos cerca</p>
             <h2
               id="location-title"
               className="mt-4 max-w-xl text-4xl font-black tracking-tight text-white sm:text-5xl"
@@ -101,12 +113,12 @@ export function HomePage() {
             </Link>
           </div>
           <div className="location-card">
-            <h3>El Centro, Puerto Cortés</h3>
             <div className="location-card__top">
               <span className="text-xs font-bold uppercase tracking-[.12em] text-slate-300">
                 Claros Auto · Taller automotriz
               </span>
             </div>
+            <h3>El Centro, Puerto Cortés</h3>
             <p>
               1.ª y 2.ª avenida, 5.ª calle
               <br />
