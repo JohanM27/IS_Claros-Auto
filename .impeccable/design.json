@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T20:04:56Z",
+  "title": "Design System: Claros Auto",
+  "extensions": {
+    "colorMeta": {
+      "brand-red": { "role": "primary", "displayName": "Workshop Red", "canonical": "#d52b38", "tonalRamp": ["#3a090d", "#5d111a", "#821b26", "#a82330", "#d52b38", "#e66d76", "#f3aeb3", "#fbeaec"] },
+      "red-active": { "role": "primary", "displayName": "Active Red", "canonical": "#a51f2c", "tonalRamp": ["#31080c", "#501018", "#711722", "#8f1c28", "#a51f2c", "#d45b66", "#eaa0a7", "#f8e5e7"] },
+      "red-public-active": { "role": "primary", "displayName": "Public Active Red", "canonical": "#b21f2d", "tonalRamp": ["#31080c", "#501018", "#711722", "#8f1c28", "#b21f2d", "#d45b66", "#eaa0a7", "#f8e5e7"] },
+      "ink": { "role": "neutral", "displayName": "Charcoal Ink", "canonical": "#17191c", "tonalRamp": ["#090a0b", "#101113", "#17191c", "#303235", "#505255", "#77797c", "#aaaeb2", "#f6f6f4"] },
+      "muted": { "role": "neutral", "displayName": "Muted Gray", "canonical": "#62666d", "tonalRamp": ["#151619", "#292b30", "#41444a", "#62666d", "#83868b", "#a6a8ac", "#c9cacc", "#ececeb"] },
+      "paper": { "role": "neutral", "displayName": "Workshop Paper", "canonical": "#f6f6f4", "tonalRamp": ["#161615", "#30302e", "#50504e", "#747472", "#999997", "#bdbdbb", "#dddddb", "#f6f6f4"] },
+      "white": { "role": "neutral", "displayName": "White Work Surface", "canonical": "#ffffff", "tonalRamp": ["#191919", "#333333", "#525252", "#737373", "#969696", "#b8b8b8", "#d9d9d9", "#ffffff"] },
+      "line": { "role": "neutral", "displayName": "Quiet Divider", "canonical": "#e2e3e1", "tonalRamp": ["#171817", "#30312f", "#515250", "#777876", "#9e9f9d", "#c1c2c0", "#d9dad8", "#f0f0ee"] },
+      "admin-ground": { "role": "neutral", "displayName": "Admin Ground", "canonical": "#f3f4f1", "tonalRamp": ["#171817", "#30312f", "#515250", "#777876", "#9e9f9d", "#c1c2c0", "#d9dad8", "#f3f4f1"] },
+      "status-pending": { "role": "secondary", "displayName": "Pending Amber", "canonical": "#74500d", "tonalRamp": ["#291703", "#482807", "#683b08", "#80500b", "#74500d", "#bd802f", "#dfb16e", "#f5e7ce"] },
+      "status-confirmed": { "role": "secondary", "displayName": "Confirmed Green", "canonical": "#245d37", "tonalRamp": ["#092116", "#103b27", "#175535", "#1d6841", "#245d37", "#579674", "#91b9a5", "#e0eee7"] },
+      "status-cancelled": { "role": "secondary", "displayName": "Cancelled Red", "canonical": "#8c2029", "tonalRamp": ["#2d080c", "#4a1017", "#681721", "#851d28", "#8c2029", "#c85761", "#e39aa1", "#f7e5e7"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Public homepage opening headline." },
+      "headline": { "displayName": "Headline", "purpose": "Public section headings." },
+      "title": { "displayName": "Title", "purpose": "Form panel and grouped content headings." },
+      "body": { "displayName": "Body", "purpose": "Explanatory copy and form context." },
+      "label": { "displayName": "Label", "purpose": "Compact navigation and supporting labels." }
+    },
+    "shadows": [
+      { "name": "login-panel", "value": "0 22px 55px rgb(0 0 0 / 28%)", "purpose": "Separate the login panel from its dark shell." },
+      { "name": "floating-navigation", "value": "0 12px 26px rgb(22 24 27 / 12%)", "purpose": "Lift an open navigation menu above the workspace." }
+    ],
+    "motion": [
+      { "name": "ease-out", "value": "cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Button transform easing." },
+      { "name": "control-transition", "value": "150ms ease", "purpose": "Navigation, button, and control state transitions." }
+    ],
+    "breakpoints": [
+      { "name": "mobile", "value": "640px" },
+      { "name": "admin-desktop", "value": "768px" },
+      { "name": "wide", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action used to submit or advance a task.",
+      "html": "<button class=\"ds-button-primary\">Solicitar cita</button>",
+      "css": ".ds-button-primary { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 7px; padding: 0 18px; background: #d52b38; color: #fff; font: 750 14px ui-sans-serif, system-ui, 'Segoe UI', sans-serif; transition: background-color 150ms ease, transform 150ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-button-primary:hover { background: #b82130; } .ds-button-primary:focus-visible { outline: 3px solid #a91f2c; outline-offset: 3px; } .ds-button-primary:active { transform: scale(0.98); }"
+    },
+    {
+      "name": "Form Field",
+      "kind": "input",
+      "refersTo": "form-field",
+      "description": "Text entry field for customer and staff forms.",
+      "html": "<label class=\"ds-field-label\">Teléfono<input class=\"ds-field\" type=\"text\" placeholder=\"Número de teléfono\"></label>",
+      "css": ".ds-field-label { display: grid; gap: 6px; color: #41454a; font: 650 12px/1.4 ui-sans-serif, system-ui, 'Segoe UI', sans-serif; } .ds-field { min-height: 40px; border: 1px solid #c9cbc8; border-radius: 5px; padding: 8px 10px; background: #fff; color: #222427; font: 14px ui-sans-serif, system-ui, 'Segoe UI', sans-serif; } .ds-field:focus-visible { border-color: #a51f2c; outline: 2px solid rgb(165 31 44 / 16%); outline-offset: 1px; } .ds-field:disabled { background: #f0f1ef; color: #73777b; }"
+    },
+    {
+      "name": "Active Admin Navigation",
+      "kind": "nav",
+      "refersTo": "admin-navigation-link-active",
+      "description": "Selected module in the shared administrative navigation.",
+      "html": "<nav class=\"ds-admin-nav\"><a class=\"ds-admin-nav-link\" href=\"#\">Citas</a><a class=\"ds-admin-nav-link ds-admin-nav-link-active\" href=\"#\" aria-current=\"page\">Órdenes</a></nav>",
+      "css": ".ds-admin-nav { display: flex; gap: 4px; } .ds-admin-nav-link { min-height: 38px; display: inline-flex; align-items: center; border-radius: 5px; padding: 0 10px; color: #41454a; font: 650 12px ui-sans-serif, system-ui, 'Segoe UI', sans-serif; text-decoration: none; } .ds-admin-nav-link:hover { background: #eeefed; color: #181a1c; } .ds-admin-nav-link-active { background: #f7e8e9; color: #a51f2c; } .ds-admin-nav-link:focus-visible { outline: 3px solid #a91f2c; outline-offset: 2px; }"
+    },
+    {
+      "name": "Appointment Panel",
+      "kind": "card",
+      "refersTo": "appointment-panel",
+      "description": "White grouped surface for the public appointment form.",
+      "html": "<section class=\"ds-appointment-panel\"><header class=\"ds-appointment-panel-header\"><strong>Datos para la cita</strong><span>Completa la información</span></header><div class=\"ds-appointment-panel-body\">Contacto · Vehículo · Servicio · Horario</div></section>",
+      "css": ".ds-appointment-panel { overflow: hidden; border: 1px solid #d9dad7; border-radius: 8px; background: #fff; color: #191a1c; } .ds-appointment-panel-header { display: flex; justify-content: space-between; gap: 20px; padding: 21px 28px; background: #f8f8f6; font: 780 20px ui-sans-serif, system-ui, 'Segoe UI', sans-serif; } .ds-appointment-panel-header span { color: #62666d; font: 13px ui-sans-serif, system-ui, 'Segoe UI', sans-serif; } .ds-appointment-panel-body { padding: 24px 28px; color: #55595e; font: 14px/1.6 ui-sans-serif, system-ui, 'Segoe UI', sans-serif; }"
+    },
+    {
+      "name": "Appointment Status",
+      "kind": "chip",
+      "refersTo": "status-pending",
+      "description": "Compact semantic state label in the appointment inbox.",
+      "html": "<span class=\"ds-status ds-status-pending\">Pendiente</span>",
+      "css": ".ds-status { display: inline-flex; align-items: center; border-radius: 3px; padding: 4px 7px; font: 750 10px ui-sans-serif, system-ui, 'Segoe UI', sans-serif; } .ds-status-pending { background: #fff3df; color: #9a5a0a; } .ds-status-confirmed { background: #e4f2ea; color: #21734a; } .ds-status-cancelled { background: #f7e5e7; color: #a51f2c; } .ds-status:focus-visible { outline: 3px solid #a91f2c; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Working Service Sheet",
+    "overview": "Claros Auto's visual language is a practical workshop identity: charcoal text and surfaces, a decisive red accent, white work surfaces, and quiet neutral grounds. The existing system sans-serif keeps customer details, operational labels, and actions direct and legible. The homepage uses the factual headline “Atención automotriz en Puerto Cortés.” and introduces services and location through content; staff pages keep dense records and controls aligned for quick scanning.\n\nThe public appointment flow uses a broad, grouped form sheet. Administrative pages use a consistent navigation shell and compact operational controls. Red marks primary actions and selected states, while status colors communicate appointment state. Borders and tonal changes organize most surfaces; shadows are limited to the login panel and floating navigation menus.",
+    "keyCharacteristics": ["Charcoal, red, white, and neutral gray palette.", "Direct sans-serif hierarchy with compact operational labels.", "Clearly grouped forms, lists, and navigation.", "Restrained status and selection color."],
+    "rules": [
+      { "name": "The Accent Has a Job Rule", "body": "Use red for primary actions, active navigation, focus, or selected emphasis; use status colors to communicate status.", "section": "colors" },
+      { "name": "The One Sans Rule", "body": "Keep the existing system sans stack across headings, body copy, and controls; establish hierarchy with size and weight.", "section": "typography" },
+      { "name": "The Stable Module Rail Rule", "body": "Keep the active module and staff navigation in one shared shell; let the shell move above the workspace when the desktop rail no longer fits.", "section": "layout" },
+      { "name": "The Flat Work Surface Rule", "body": "Keep operational panels and tables flat; use borders and background tone to group routine content.", "section": "elevation" }
+    ],
+    "dos": ["Do keep the existing system sans stack and charcoal/red/neutral palette.", "Do use neutral borders and tonal shifts to group work surfaces.", "Do maintain the shared module rail and its responsive top-navigation form.", "Do keep status colors attached to their status meaning.", "Do preserve visible keyboard focus and compact but legible controls."],
+    "donts": ["Don't use red as a general page background or as decoration without an action or state role.", "Don't add heavy shadows to routine operational panels.", "Don't compress status, customer details, or actions into indistinguishable text."]
+  }
+}

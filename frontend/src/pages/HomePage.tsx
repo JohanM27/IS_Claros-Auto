@@ -18,16 +18,16 @@ export function HomePage() {
   return (
     <>
       <PageMetadata
-        title="Tu taller de confianza en Puerto Cortés"
+        title="Atención automotriz en Puerto Cortés"
         description="Mecánica, refrigeración, pintura al horno, TPMS, repuestos y más. Visita Claros Auto en Puerto Cortés o solicita tu cita."
       />
       <section className="home-hero" aria-labelledby="home-title">
         <div className="home-hero__inner mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[1.2fr_.8fr] lg:gap-20 lg:py-24">
           <div className="max-w-3xl">
-            <h1 id="home-title">Tu taller de confianza.</h1>
+            <h1 id="home-title">Atención automotriz en Puerto Cortés.</h1>
             <p>
-              Atención automotriz en Puerto Cortés para el cuidado y la reparación de tu vehículo:
-              mecánica, electricidad, refrigeración, pintura y repuestos.
+              Mecánica, electricidad, refrigeración, pintura y repuestos para el cuidado y la
+              reparación de tu vehículo.
             </p>
             <div className="home-hero__actions">
               <Link to="/citas" className="button button--primary button--large">

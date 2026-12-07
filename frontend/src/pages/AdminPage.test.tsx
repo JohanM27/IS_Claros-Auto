@@ -96,7 +96,7 @@ describe('panel administrativo', () => {
   it('permite actualizar la lista de citas manualmente', async () => {
     const user = userEvent.setup()
     renderAdmin()
-    await user.click(await screen.findByRole('button', { name: 'Actualizar citas' }))
+    await user.click(await screen.findByRole('button', { name: 'Actualizar' }))
     expect(mocks.list).toHaveBeenCalledTimes(2)
   })
 
@@ -105,7 +105,7 @@ describe('panel administrativo', () => {
     renderAdmin()
     await user.click(await screen.findByRole('button', { name: 'Confirmar' }))
     expect(mocks.update).toHaveBeenCalledWith('token', 'appointment-1', 'CONFIRMADA')
-    expect(await screen.findByText('CONFIRMADA')).toBeTruthy()
+    expect(await screen.findByText('Confirmada', { exact: true })).toBeTruthy()
   })
 
   it('permite cerrar la sesión desde el panel', async () => {
