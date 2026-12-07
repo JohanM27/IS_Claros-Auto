@@ -4,11 +4,7 @@
   "schema": "public",
   "source": "backend/prisma/schema.prisma",
   "enums": {
-    "StaffRole": [
-      "ADMINISTRADOR",
-      "RECEPCIONISTA",
-      "MECANICO"
-    ],
+    "StaffRole": ["ADMINISTRADOR", "RECEPCIONISTA", "MECANICO"],
     "UnidadMedidaRepuesto": [
       "UNIDAD",
       "LITRO",
@@ -22,10 +18,7 @@
       "CAJA",
       "BOTELLA"
     ],
-    "TipoMovimientoInventario": [
-      "ENTRADA",
-      "SALIDA"
-    ],
+    "TipoMovimientoInventario": ["ENTRADA", "SALIDA"],
     "MotivoMovimientoInventario": [
       "INVENTARIO_INICIAL",
       "COMPRA",
@@ -47,69 +40,19 @@
       "DEVUELTO",
       "RETIRADO"
     ],
-    "TipoOperacionInventarioOrden": [
-      "CONFIRMAR",
-      "DEVOLVER"
-    ],
-    "AppointmentStatus": [
-      "PENDIENTE",
-      "CONFIRMADA",
-      "CANCELADA",
-      "COMPLETADA"
-    ],
-    "WorkOrderStatus": [
-      "ABIERTA",
-      "EN_DIAGNOSTICO",
-      "EN_PROCESO",
-      "FINALIZADA",
-      "CANCELADA"
-    ],
-    "WorkOrderRecordType": [
-      "DIAGNOSTICO",
-      "TRABAJO",
-      "REPUESTO"
-    ],
-    "WorkOrderRecordAction": [
-      "CREADO",
-      "ACTUALIZADO",
-      "RETIRADO"
-    ],
-    "TipoVenta": [
-      "VENTA_DIRECTA",
-      "ORDEN_TRABAJO"
-    ],
-    "EstadoVenta": [
-      "BORRADOR",
-      "CONFIRMADA",
-      "ANULADA"
-    ],
-    "TipoDetalleVenta": [
-      "REPUESTO",
-      "SERVICIO",
-      "MANO_OBRA"
-    ],
-    "MetodoPago": [
-      "EFECTIVO",
-      "TARJETA_DEBITO",
-      "TARJETA_CREDITO",
-      "TRANSFERENCIA_BANCARIA"
-    ],
-    "CondicionPagoVenta": [
-      "CONTADO",
-      "CREDITO"
-    ],
-    "AccionCreditoVenta": [
-      "CREDITO_AUTORIZADO",
-      "VENCIMIENTO_ACTUALIZADO"
-    ],
-    "EstadoSesionCaja": [
-      "ABIERTA",
-      "CERRADA"
-    ],
-    "TipoMovimientoCaja": [
-      "INGRESO",
-      "EGRESO"
-    ],
+    "TipoOperacionInventarioOrden": ["CONFIRMAR", "DEVOLVER"],
+    "AppointmentStatus": ["PENDIENTE", "CONFIRMADA", "CANCELADA", "COMPLETADA"],
+    "WorkOrderStatus": ["ABIERTA", "EN_DIAGNOSTICO", "EN_PROCESO", "FINALIZADA", "CANCELADA"],
+    "WorkOrderRecordType": ["DIAGNOSTICO", "TRABAJO", "REPUESTO"],
+    "WorkOrderRecordAction": ["CREADO", "ACTUALIZADO", "RETIRADO"],
+    "TipoVenta": ["VENTA_DIRECTA", "ORDEN_TRABAJO"],
+    "EstadoVenta": ["BORRADOR", "CONFIRMADA", "ANULADA"],
+    "TipoDetalleVenta": ["REPUESTO", "SERVICIO", "MANO_OBRA"],
+    "MetodoPago": ["EFECTIVO", "TARJETA_DEBITO", "TARJETA_CREDITO", "TRANSFERENCIA_BANCARIA"],
+    "CondicionPagoVenta": ["CONTADO", "CREDITO"],
+    "AccionCreditoVenta": ["CREDITO_AUTORIZADO", "VENCIMIENTO_ACTUALIZADO"],
+    "EstadoSesionCaja": ["ABIERTA", "CERRADA"],
+    "TipoMovimientoCaja": ["INGRESO", "EGRESO"],
     "ConceptoMovimientoCaja": [
       "COBRO_VENTA",
       "COBRO_ABONO",
@@ -120,20 +63,10 @@
       "AJUSTE_POSITIVO",
       "AJUSTE_NEGATIVO"
     ],
-    "TipoConteoEfectivo": [
-      "APERTURA",
-      "ARQUEO",
-      "CIERRE"
-    ],
-    "TipoDenominacionEfectivo": [
-      "BILLETE",
-      "MONEDA"
-    ],
-    "ResultadoArqueoCaja": [
-      "CUADRADO",
-      "FALTANTE",
-      "SOBRANTE"
-    ]
+    "TipoConteoEfectivo": ["APERTURA", "ARQUEO", "CIERRE"],
+    "TipoDenominacionEfectivo": ["BILLETE", "MONEDA"],
+    "ResultadoArqueoCaja": ["CUADRADO", "FALTANTE", "SOBRANTE"],
+    "TipoDocumentoComercial": ["COMPROBANTE_VENTA", "COMPROBANTE_COBRO", "ESTADO_CUENTA"]
   },
   "models": [
     {
@@ -324,6 +257,16 @@
           "field": "permisosActualizados",
           "target": "ConfiguracionPermisos",
           "cardinality": "one-to-many"
+        },
+        {
+          "field": "configuracionesComerciales",
+          "target": "ConfiguracionComercial",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "documentosComerciales",
+          "target": "DocumentoComercial",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": []
@@ -369,12 +312,7 @@
           "cardinality": "one-to-many"
         }
       ],
-      "indexes": [
-        [
-          "activo",
-          "nombre"
-        ]
-      ]
+      "indexes": [["activo", "nombre"]]
     },
     {
       "name": "Repuesto",
@@ -479,14 +417,8 @@
         }
       ],
       "indexes": [
-        [
-          "categoriaId",
-          "activo"
-        ],
-        [
-          "activo",
-          "nombre"
-        ]
+        ["categoriaId", "activo"],
+        ["activo", "nombre"]
       ]
     },
     {
@@ -640,25 +572,11 @@
         }
       ],
       "indexes": [
-        [
-          "claveIdempotencia"
-        ],
-        [
-          "repuestoId",
-          "fechaCreacion DESC"
-        ],
-        [
-          "tipoMovimiento",
-          "fechaCreacion DESC"
-        ],
-        [
-          "motivo",
-          "fechaCreacion DESC"
-        ],
-        [
-          "usuarioId",
-          "fechaCreacion DESC"
-        ]
+        ["claveIdempotencia"],
+        ["repuestoId", "fechaCreacion DESC"],
+        ["tipoMovimiento", "fechaCreacion DESC"],
+        ["motivo", "fechaCreacion DESC"],
+        ["usuarioId", "fechaCreacion DESC"]
       ]
     },
     {
@@ -709,11 +627,7 @@
           "foreignKey": "Appointment.serviceId"
         }
       ],
-      "indexes": [
-        [
-          "isActive"
-        ]
-      ]
+      "indexes": [["isActive"]]
     },
     {
       "name": "Customer",
@@ -779,11 +693,7 @@
           "cardinality": "one-to-many"
         }
       ],
-      "indexes": [
-        [
-          "phone"
-        ]
-      ]
+      "indexes": [["phone"]]
     },
     {
       "name": "Vehicle",
@@ -852,14 +762,7 @@
           "foreignKey": "WorkOrder.vehiculoId"
         }
       ],
-      "indexes": [
-        [
-          "customerId"
-        ],
-        [
-          "plate"
-        ]
-      ]
+      "indexes": [["customerId"], ["plate"]]
     },
     {
       "name": "Appointment",
@@ -968,21 +871,7 @@
           "onUpdate": "CASCADE"
         }
       ],
-      "indexes": [
-        [
-          "customerId"
-        ],
-        [
-          "vehicleId"
-        ],
-        [
-          "serviceId"
-        ],
-        [
-          "status",
-          "requestedAt"
-        ]
-      ]
+      "indexes": [["customerId"], ["vehicleId"], ["serviceId"], ["status", "requestedAt"]]
     },
     {
       "name": "WorkOrder",
@@ -1145,19 +1034,7 @@
           "cardinality": "one-to-many"
         }
       ],
-      "indexes": [
-        [
-          "clienteId",
-          "fechaIngreso"
-        ],
-        [
-          "vehiculoId"
-        ],
-        [
-          "estado",
-          "fechaIngreso"
-        ]
-      ]
+      "indexes": [["clienteId", "fechaIngreso"], ["vehiculoId"], ["estado", "fechaIngreso"]]
     },
     {
       "name": "WorkOrderStatusHistory",
@@ -1223,15 +1100,7 @@
           "onUpdate": "CASCADE"
         }
       ],
-      "indexes": [
-        [
-          "ordenTrabajoId",
-          "fechaCambio"
-        ],
-        [
-          "usuarioId"
-        ]
-      ]
+      "indexes": [["ordenTrabajoId", "fechaCambio"], ["usuarioId"]]
     },
     {
       "name": "DiagnosticoOrden",
@@ -1612,21 +1481,10 @@
         }
       ],
       "indexes": [
-        [
-          "ordenTrabajoId",
-          "activo",
-          "fechaCreacion"
-        ],
-        [
-          "repuestoId",
-          "activo"
-        ],
-        [
-          "usuarioRegistroId"
-        ],
-        [
-          "usuarioActualizacionId"
-        ]
+        ["ordenTrabajoId", "activo", "fechaCreacion"],
+        ["repuestoId", "activo"],
+        ["usuarioRegistroId"],
+        ["usuarioActualizacionId"]
       ]
     },
     {
@@ -1723,12 +1581,7 @@
           "onUpdate": "CASCADE"
         }
       ],
-      "indexes": [
-        [
-          "repuestoOrdenId",
-          "fechaCreacion"
-        ]
-      ]
+      "indexes": [["repuestoOrdenId", "fechaCreacion"]]
     },
     {
       "name": "WorkOrderRecordHistory",
@@ -2021,31 +1874,20 @@
           "field": "movimientosCaja",
           "target": "MovimientoCaja",
           "cardinality": "one-to-many"
+        },
+        {
+          "field": "documentosComerciales",
+          "target": "DocumentoComercial",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": [
-        [
-          "numeroVenta"
-        ],
-        [
-          "ordenTrabajoId"
-        ],
-        [
-          "estado",
-          "fechaCreacion DESC"
-        ],
-        [
-          "tipoVenta",
-          "fechaCreacion DESC"
-        ],
-        [
-          "clienteId",
-          "fechaCreacion DESC"
-        ],
-        [
-          "usuarioRegistroId",
-          "fechaCreacion DESC"
-        ]
+        ["numeroVenta"],
+        ["ordenTrabajoId"],
+        ["estado", "fechaCreacion DESC"],
+        ["tipoVenta", "fechaCreacion DESC"],
+        ["clienteId", "fechaCreacion DESC"],
+        ["usuarioRegistroId", "fechaCreacion DESC"]
       ]
     },
     {
@@ -2189,20 +2031,10 @@
         }
       ],
       "indexes": [
-        [
-          "ventaId",
-          "fechaCreacion",
-          "id"
-        ],
-        [
-          "repuestoId"
-        ],
-        [
-          "ordenTrabajoRepuestoId"
-        ],
-        [
-          "trabajoRealizadoId"
-        ]
+        ["ventaId", "fechaCreacion", "id"],
+        ["repuestoId"],
+        ["ordenTrabajoRepuestoId"],
+        ["trabajoRealizadoId"]
       ]
     },
     {
@@ -2269,6 +2101,11 @@
         {
           "field": "movimientosCaja",
           "target": "MovimientoCaja",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "documentosComerciales",
+          "target": "DocumentoComercial",
           "cardinality": "one-to-many"
         }
       ]
@@ -2408,15 +2245,8 @@
         }
       ],
       "indexes": [
-        [
-          "ventaId",
-          "fechaCambio",
-          "id"
-        ],
-        [
-          "clienteId",
-          "fechaCambio"
-        ]
+        ["ventaId", "fechaCambio", "id"],
+        ["clienteId", "fechaCambio"]
       ]
     },
     {
@@ -2494,15 +2324,8 @@
         }
       ],
       "indexes": [
-        [
-          "ventaId",
-          "fechaCambio",
-          "id"
-        ],
-        [
-          "usuarioId",
-          "fechaCambio"
-        ]
+        ["ventaId", "fechaCambio", "id"],
+        ["usuarioId", "fechaCambio"]
       ]
     },
     {
@@ -3050,6 +2873,126 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "ConfiguracionComercial",
+      "table": "ConfiguracionComercial",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "nombre",
+          "type": "String"
+        },
+        {
+          "name": "rtn",
+          "type": "String"
+        },
+        {
+          "name": "direccion",
+          "type": "String"
+        },
+        {
+          "name": "telefono",
+          "type": "String"
+        },
+        {
+          "name": "correo",
+          "type": "String"
+        },
+        {
+          "name": "mensajePie",
+          "type": "String"
+        },
+        {
+          "name": "actualizadoPor",
+          "type": "String"
+        },
+        {
+          "name": "actualizadoEn",
+          "type": "DateTime"
+        }
+      ],
+      "relations": [
+        {
+          "field": "actualizadoPorPerfil",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one",
+          "foreignKey": "actualizadoPor",
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "DocumentoComercial",
+      "table": "DocumentoComercial",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "tipo",
+          "type": "TipoDocumentoComercial"
+        },
+        {
+          "name": "ventaId",
+          "type": "String"
+        },
+        {
+          "name": "operacionCobroId",
+          "type": "String"
+        },
+        {
+          "name": "creadoPor",
+          "type": "String"
+        },
+        {
+          "name": "contenido",
+          "type": "Json"
+        },
+        {
+          "name": "fechaCreacion",
+          "type": "DateTime"
+        }
+      ],
+      "relations": [
+        {
+          "field": "venta",
+          "target": "Venta",
+          "cardinality": "many-to-one",
+          "foreignKey": "ventaId",
+          "optional": true,
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        },
+        {
+          "field": "operacionCobro",
+          "target": "OperacionCobro",
+          "cardinality": "many-to-one",
+          "foreignKey": "operacionCobroId",
+          "optional": true,
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        },
+        {
+          "field": "usuarioRegistro",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one",
+          "foreignKey": "creadoPor",
+          "onDelete": "RESTRICT",
+          "onUpdate": "CASCADE"
+        }
+      ],
+      "indexes": [
+        ["ventaId", "fechaCreacion DESC"],
+        ["operacionCobroId", "fechaCreacion DESC"],
+        ["tipo", "fechaCreacion DESC"]
+      ]
     }
   ]
 }

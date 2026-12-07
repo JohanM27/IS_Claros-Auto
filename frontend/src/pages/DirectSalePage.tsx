@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
 import { PageMetadata } from '../components/PageMetadata'
+import { SalesDocumentsPanel } from '../components/SalesDocumentsPanel'
 import {
   ApiError,
   confirmDirectSale,
@@ -493,6 +494,7 @@ export function DirectSalePage() {
                 </p>
               ))}
             </>}
+            {sale && token && (employee?.role === 'ADMINISTRADOR' || employee?.role === 'RECEPCIONISTA') && <SalesDocumentsPanel accessToken={token} sale={sale} isAdmin={employee.role === 'ADMINISTRADOR'} />}
           </section>
         ) : (
           <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">

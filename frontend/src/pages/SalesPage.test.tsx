@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   list: vi.fn(),
   summary: vi.fn(),
+  filteredSummary: vi.fn(),
   detail: vi.fn(),
 }))
 
@@ -22,6 +23,8 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => mocks }))
 vi.mock('../services/api', () => ({
   getSales: mocks.list,
   getSalesSummary: mocks.summary,
+  getFilteredSalesSummary: mocks.filteredSummary,
+  exportSalesHistory: vi.fn(),
   getSale: mocks.detail,
 }))
 
@@ -63,6 +66,7 @@ beforeEach(() => {
     resumenFinancieroDisponible: true,
     moneda: 'HNL',
   })
+  mocks.filteredSummary.mockResolvedValue({ ventasEncontradas: 0, ventasConfirmadas: 0, ventasBorrador: 0, ventasAnuladas: 0, totalVentasConfirmadas: '0.00', saldoPendiente: '0.00', cobrosEnPeriodo: 0, totalCobradoEnPeriodo: '0.00', moneda: 'HNL' })
 })
 
 afterEach(() => {
@@ -76,7 +80,7 @@ describe('página inicial de ventas', () => {
     expect(screen.getByText('Historial de cobros')).toBeTruthy()
     expect(screen.getByText('Total cobrado')).toBeTruthy()
     expect(screen.getByText('Cobros por método')).toBeTruthy()
-    expect(mocks.list).toHaveBeenCalledWith('access-token', { page: 1, pageSize: 10 })
+    expect(mocks.list).toHaveBeenCalledWith('access-token', { page: 1, pageSize: 10, ordenarPor: 'fechaCreacion', orden: 'desc' })
     expect(mocks.summary).toHaveBeenCalledOnce()
   })
 

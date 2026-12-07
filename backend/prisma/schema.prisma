@@ -45,6 +45,8 @@ model StaffProfile {
   ventasClienteAuditoria VentaClienteAudit[]
   creditosAutorizados Venta[] @relation("CreditoAutorizadoPor")
   auditoriasCredito VentaCreditoAudit[]
+  documentosComerciales DocumentoComercial[]
+  configuracionesComerciales ConfiguracionComercial[]
   sesionesCajaApertura SesionCaja[] @relation("SesionCajaApertura")
   sesionesCajaCierre SesionCaja[] @relation("SesionCajaCierre")
   sesionesCajaAutorizacion SesionCaja[] @relation("SesionCajaAutorizacion")
@@ -424,6 +426,12 @@ enum TipoDetalleVenta {
   MANO_OBRA
 }
 
+enum TipoDocumentoComercial {
+  COMPROBANTE_VENTA
+  COMPROBANTE_COBRO
+  ESTADO_CUENTA
+}
+
 model DiagnosticoOrden {
   id                     String                    @id @default(uuid()) @db.Uuid
   ordenTrabajoId         String                    @unique @db.Uuid
@@ -558,6 +566,7 @@ model Venta {
   fechaVencimiento DateTime? @db.Date
   creditoAutorizadoPor StaffProfile? @relation("CreditoAutorizadoPor", fields: [creditoAutorizadoPorId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   auditoriasCredito VentaCreditoAudit[]
+  documentosComerciales DocumentoComercial[]
   movimientosCaja MovimientoCaja[]
 
   @@index([estado, fechaCreacion(sort: Desc)])
@@ -615,11 +624,42 @@ model OperacionCobro {
   venta                Venta        @relation(fields: [ventaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   usuarioRegistro     StaffProfile @relation(fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   pagos                Pago[]
+  documentosComerciales DocumentoComercial[]
   movimientosCaja      MovimientoCaja[]
 
   @@index([ventaId, fechaRegistro(sort: Desc)])
   @@index([usuarioRegistroId, fechaRegistro(sort: Desc)])
   @@unique([id, ventaId, usuarioRegistroId])
+}
+
+model ConfiguracionComercial {
+  id                    String       @id @db.VarChar(20)
+  nombre                String       @db.VarChar(150)
+  rtn                   String?      @db.VarChar(30)
+  direccion             String?      @db.VarChar(500)
+  telefono              String?      @db.VarChar(50)
+  correo                String?      @db.VarChar(254)
+  mensajePie            String?      @db.VarChar(500)
+  actualizadoPor        String       @db.Uuid
+  actualizadoEn         DateTime     @updatedAt @db.Timestamptz(3)
+  actualizadoPorPerfil StaffProfile @relation(fields: [actualizadoPor], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+}
+
+model DocumentoComercial {
+  id               String                 @id @default(uuid()) @db.Uuid
+  tipo             TipoDocumentoComercial
+  ventaId          String?                @db.Uuid
+  operacionCobroId String?                @db.Uuid
+  creadoPor        String                 @db.Uuid
+  contenido        Json                   @db.JsonB
+  fechaCreacion    DateTime               @default(now()) @db.Timestamptz(3)
+  venta            Venta?                 @relation(fields: [ventaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  operacionCobro   OperacionCobro?        @relation(fields: [operacionCobroId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  usuarioRegistro  StaffProfile           @relation(fields: [creadoPor], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([ventaId, fechaCreacion(sort: Desc)])
+  @@index([operacionCobroId, fechaCreacion(sort: Desc)])
+  @@index([tipo, fechaCreacion(sort: Desc)])
 }
 
 model Pago {

@@ -3,7 +3,10 @@ import { z } from 'zod'
 import { requireRoles } from '../auth/auth.middleware.js'
 import type { EmployeeIdentity } from '../auth/auth.types.js'
 import { HttpError } from '../../utils/httpError.js'
-import { consultarResumenVentas, consultarVenta, listarVentas } from './ventas.repository.js'
+import { consultarConfiguracionComercial, guardarConfiguracionComercial, generarComprobanteVenta, generarComprobanteCobro, generarEstadoCuenta, consultarDocumento } from './documentos.repository.js'
+import { crearPdfDocumento, esFormatoDocumento } from './documentos.pdf.js'
+import { consultarResumenVentas, consultarVenta, listarVentas, consultarResumenFiltradoVentas, exportarVentas } from './ventas.repository.js'
+import { crearXlsx } from '../inventario/xlsx.js'
 import type { FiltrosVentas } from './ventas.validation.js'
 import { filtrosVentasSchema } from './ventas.validation.js'
 import {
@@ -65,6 +68,14 @@ export function crearRutasVentas(
     listPayments?: typeof listarOperacionesCobro
     getPayment?: typeof consultarOperacionCobro
     paymentsSummary?: typeof consultarResumenCobros
+    getCommercialConfiguration?: typeof consultarConfiguracionComercial
+    saveCommercialConfiguration?: typeof guardarConfiguracionComercial
+    saleDocument?: typeof generarComprobanteVenta
+    paymentDocument?: typeof generarComprobanteCobro
+    statementDocument?: typeof generarEstadoCuenta
+    document?: typeof consultarDocumento
+    filteredSummary?: typeof consultarResumenFiltradoVentas
+    exportSales?: typeof exportarVentas
   } = {},
 ) {
   const router = Router()
@@ -81,8 +92,97 @@ export function crearRutasVentas(
   const listPayments = dependencies.listPayments ?? listarOperacionesCobro
   const getPayment = dependencies.getPayment ?? consultarOperacionCobro
   const paymentsSummary = dependencies.paymentsSummary ?? consultarResumenCobros
+  const getCommercialConfiguration = dependencies.getCommercialConfiguration ?? consultarConfiguracionComercial
+  const saveCommercialConfiguration = dependencies.saveCommercialConfiguration ?? guardarConfiguracionComercial
+  const saleDocument = dependencies.saleDocument ?? generarComprobanteVenta
+  const paymentDocument = dependencies.paymentDocument ?? generarComprobanteCobro
+  const statementDocument = dependencies.statementDocument ?? generarEstadoCuenta
+  const getDocument = dependencies.document ?? consultarDocumento
+  const filteredSummary = dependencies.filteredSummary ?? consultarResumenFiltradoVentas
+  const exportSales = dependencies.exportSales ?? exportarVentas
   const associateCustomer = asociarClienteAVenta
   const authorize = [authenticate, requireRoles('ADMINISTRADOR', 'RECEPCIONISTA')]
+
+  router.get('/configuracion-comercial', authenticate, requireRoles('ADMINISTRADOR'), async (_request, response, next) => {
+    try {
+      response.set('Cache-Control', 'no-store').json({ data: await getCommercialConfiguration() })
+    } catch (error) { next(error) }
+  })
+
+  router.put('/configuracion-comercial', authenticate, requireRoles('ADMINISTRADOR'), async (request, response, next) => {
+    try {
+      const parsed = z.object({
+        nombre: z.string().trim().min(1).max(150), rtn: z.string().trim().max(30).nullable().optional(),
+        direccion: z.string().trim().max(500).nullable().optional(), telefono: z.string().trim().max(50).nullable().optional(),
+        correo: z.email().max(254).nullable().optional(), mensajePie: z.string().trim().max(500).nullable().optional(),
+      }).strict().safeParse(request.body)
+      if (!parsed.success) throw new HttpError(400, 'VALIDATION_ERROR', 'Los datos del taller no son válidos.', { fieldErrors: parsed.error.flatten().fieldErrors })
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      response.set('Cache-Control', 'no-store').json({ data: await saveCommercialConfiguration(parsed.data, employee.userId) })
+    } catch (error) { next(error) }
+  })
+
+  router.post('/:ventaId/comprobante', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.ventaId)
+      if (!id.success) throw new HttpError(400, 'VALIDATION_ERROR', 'El identificador de venta no es válido.')
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const document = await saleDocument(id.data, employee.userId)
+      if (!document) throw new HttpError(404, 'SALE_NOT_FOUND', 'No se encontró la venta solicitada.')
+      if ('error' in document) throw new HttpError(409, document.error, 'Solo se emiten comprobantes de ventas confirmadas.')
+      response.status(201).set('Cache-Control', 'no-store').json({ data: document })
+    } catch (error) { next(error) }
+  })
+
+  router.post('/cobros/:cobroId/comprobante', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.cobroId)
+      if (!id.success) throw new HttpError(400, 'VALIDATION_ERROR', 'El identificador del cobro no es válido.')
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const document = await paymentDocument(id.data, employee.userId)
+      if (!document) throw new HttpError(404, 'PAYMENT_NOT_FOUND', 'No se encontró el cobro solicitado.')
+      if ('error' in document) throw new HttpError(409, document.error, 'Solo se emiten comprobantes de ventas confirmadas.')
+      response.status(201).set('Cache-Control', 'no-store').json({ data: document })
+    } catch (error) { next(error) }
+  })
+
+  router.post('/clientes/:clienteId/estado-cuenta', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.clienteId)
+      if (!id.success) throw new HttpError(400, 'VALIDATION_ERROR', 'El identificador del cliente no es válido.')
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const document = await statementDocument(id.data, employee.userId)
+      if (!document) throw new HttpError(404, 'CUSTOMER_NOT_FOUND', 'No se encontró el cliente solicitado.')
+      response.status(201).set('Cache-Control', 'no-store').json({ data: document })
+    } catch (error) { next(error) }
+  })
+
+  router.get('/documentos/:documentId', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.documentId)
+      if (!id.success) throw new HttpError(400, 'VALIDATION_ERROR', 'El identificador del documento no es válido.')
+      const document = await getDocument(id.data)
+      if (!document) throw new HttpError(404, 'DOCUMENT_NOT_FOUND', 'No se encontró el documento solicitado.')
+      response.set('Cache-Control', 'no-store').json({ data: document })
+    } catch (error) { next(error) }
+  })
+
+  router.get('/documentos/:documentId/pdf', ...authorize, async (request, response, next) => {
+    try {
+      const id = z.uuid().safeParse(request.params.documentId)
+      const format = request.query.formato ?? 'CARTA'
+      if (!id.success || !esFormatoDocumento(format)) throw new HttpError(400, 'VALIDATION_ERROR', 'El formato del documento no es válido.')
+      const document = await getDocument(id.data)
+      if (!document) throw new HttpError(404, 'DOCUMENT_NOT_FOUND', 'No se encontró el documento solicitado.')
+      const pdf = crearPdfDocumento(document.contenido, format)
+      const disposition = request.query.descargar === 'true' ? 'attachment' : 'inline'
+      response.set({ 'Cache-Control': 'no-store', 'Content-Type': 'application/pdf', 'Content-Disposition': `${disposition}; filename="${document.id}-${format.toLowerCase()}.pdf"` }).send(pdf)
+    } catch (error) { next(error) }
+  })
 
   router.get('/pagos/resumen', authenticate, requireRoles('ADMINISTRADOR'), async (_request, response, next) => {
     try {
@@ -411,6 +511,35 @@ export function crearRutasVentas(
     } catch (error) {
       next(error)
     }
+  })
+
+  router.get('/historial/resumen', ...authorize, async (request, response, next) => {
+    try {
+      const parsed = filtrosVentasSchema.safeParse(request.query)
+      if (!parsed.success) throw new HttpError(400, 'VALIDATION_ERROR', 'Los filtros del resumen no son válidos.')
+      response.set('Cache-Control', 'no-store').json({ data: await filteredSummary(parsed.data) })
+    } catch (error) { next(error) }
+  })
+
+  router.get('/exportar', authenticate, requireRoles('ADMINISTRADOR'), async (request, response, next) => {
+    try {
+      const parsed = filtrosVentasSchema.safeParse(request.query)
+      if (!parsed.success) throw new HttpError(400, 'VALIDATION_ERROR', 'Los filtros de exportación no son válidos.')
+      const result = await exportSales(parsed.data)
+      if (result.excedido) throw new HttpError(413, 'EXPORT_LIMIT_EXCEEDED', 'Reduce los filtros: la exportación tiene un límite seguro de 5,000 ventas.')
+      const employee = request.employeeIdentity
+      const rows: unknown[][] = [
+        ['Claros Auto', 'Historial de ventas'],
+        ['Generado', new Date().toISOString()],
+        ['Usuario', employee?.displayName ?? employee?.email ?? 'Administrador'],
+        ['Zona horaria', 'America/Tegucigalpa'],
+        ['Filtros', JSON.stringify({ ...parsed.data, page: undefined, pageSize: undefined })],
+        [],
+        ['Venta', 'Fecha de registro', 'Fecha de confirmación', 'Tipo', 'Estado', 'Cliente', 'Teléfono', 'Orden', 'Placa', 'Responsable', 'Condición', 'Estado de pago', 'Total HNL', 'Pagado HNL', 'Saldo HNL', 'Métodos de pago'],
+        ...result.data.map((row) => [row.numeroVenta, row.fecha, row.confirmada, row.tipo, row.estado, row.cliente, row.telefono, row.orden, row.placa, row.responsable, row.condicionPago, row.estadoPago, row.total, row.pagado, row.saldo, row.metodosPago]),
+      ]
+      response.set({ 'Cache-Control': 'no-store', 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename="claros-auto-historial-ventas.xlsx"' }).send(crearXlsx('Ventas', rows))
+    } catch (error) { next(error) }
   })
 
   router.get('/:id', ...authorize, async (request, response, next) => {

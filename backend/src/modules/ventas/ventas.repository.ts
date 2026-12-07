@@ -26,14 +26,43 @@ export function crearWhereVentas(filters: FiltrosVentas): Prisma.VentaWhereInput
     AND.push({
       OR: [
         { numeroVenta: { contains: filters.q, mode: 'insensitive' } },
+        ...(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(filters.q) ? [{ clienteId: filters.q }] : []),
         { cliente: { is: { name: { contains: filters.q, mode: 'insensitive' } } } },
         { cliente: { is: { phone: { contains: filters.q, mode: 'insensitive' } } } },
+        { usuarioRegistro: { is: { displayName: { contains: filters.q, mode: 'insensitive' } } } },
         { ordenTrabajo: { is: { numeroOrden: { contains: filters.q, mode: 'insensitive' } } } },
+        { ordenTrabajo: { is: { vehiculo: { is: { plate: { contains: filters.q, mode: 'insensitive' } } } } } },
+        { detalles: { some: { OR: [
+          { skuHistorico: { contains: filters.q, mode: 'insensitive' } },
+          { descripcionHistorica: { contains: filters.q, mode: 'insensitive' } },
+        ] } } },
+        { operacionesCobro: { some: { numeroCobro: { contains: filters.q, mode: 'insensitive' } } } },
+        { pagos: { some: { referencia: { contains: filters.q, mode: 'insensitive' } } } },
       ],
     })
   }
   if (filters.tipoVenta) AND.push({ tipoVenta: filters.tipoVenta })
   if (filters.estado) AND.push({ estado: filters.estado })
+  if (filters.clienteId) AND.push({ clienteId: filters.clienteId })
+  if (filters.vehiculoId) AND.push({ ordenTrabajo: { is: { vehiculo: { is: { id: filters.vehiculoId } } } } })
+  if (filters.placa) AND.push({ ordenTrabajo: { is: { vehiculo: { is: { plate: { contains: filters.placa, mode: 'insensitive' } } } } } })
+  if (filters.responsableId) AND.push({ usuarioRegistroId: filters.responsableId })
+  if (filters.condicionPago) AND.push({ condicionPago: filters.condicionPago })
+  if (filters.montoMin !== undefined || filters.montoMax !== undefined) {
+    const total: Prisma.DecimalFilter = {}
+    if (filters.montoMin !== undefined) total.gte = new Prisma.Decimal(filters.montoMin)
+    if (filters.montoMax !== undefined) total.lte = new Prisma.Decimal(filters.montoMax)
+    AND.push({ total })
+  }
+  if (filters.metodoPago || filters.fechaPagoDesde || filters.fechaPagoHasta) {
+    const fechaRegistro: Prisma.DateTimeFilter = {}
+    if (filters.fechaPagoDesde) fechaRegistro.gte = dateBoundary(filters.fechaPagoDesde)
+    if (filters.fechaPagoHasta) fechaRegistro.lt = dateBoundary(filters.fechaPagoHasta, true)
+    AND.push({ pagos: { some: {
+      ...(filters.metodoPago ? { metodoPago: filters.metodoPago } : {}),
+      ...(Object.keys(fechaRegistro).length ? { fechaRegistro } : {}),
+    } } })
+  }
   if (filters.fechaDesde || filters.fechaHasta) {
     const fechaCreacion: Prisma.DateTimeFilter = {}
     if (filters.fechaDesde) fechaCreacion.gte = dateBoundary(filters.fechaDesde)
@@ -62,7 +91,7 @@ function serializeSale(row: {
   motivoAnulacion: string | null
   snapshotFacturacion: Prisma.JsonValue | null
   cliente: { id: string; name: string; phone: string } | null
-  ordenTrabajo: { id: string; numeroOrden: string; estado: string } | null
+  ordenTrabajo: { id: string; numeroOrden: string; estado: string; vehiculo?: { id?: string; plate?: string | null } } | null
   usuarioRegistro: { userId: string; displayName: string | null }
   pagos?: Array<{ monto: Prisma.Decimal }>
 }) {
@@ -110,13 +139,16 @@ function serializeSale(row: {
 
 export async function listarVentas(filters: FiltrosVentas) {
   const where = crearWhereVentas(filters)
-  const [total, rows] = await Promise.all([
-    prisma.venta.count({ where }),
-    prisma.venta.findMany({
-      where,
-      skip: (filters.page - 1) * filters.pageSize,
-      take: filters.pageSize,
-      orderBy: [{ fechaCreacion: 'desc' }, { id: 'desc' }],
+  const sortOrder = filters.orden ?? 'desc'
+  const orderBy = [{ [filters.ordenarPor ?? 'fechaCreacion']: sortOrder }, { id: sortOrder }] as Prisma.VentaOrderByWithRelationInput[]
+  let total: number
+  let data: ReturnType<typeof serializeSale>[]
+  if (filters.estadoPago) {
+    const candidates = await prisma.venta.findMany({ where, select: { id: true, total: true, pagos: { select: { monto: true } } } })
+    const matchingIds = candidates.filter((row) => estadoPagoVenta(row.total, row.pagos.map((payment) => payment.monto)) === filters.estadoPago).map((row) => row.id)
+    total = matchingIds.length
+    const rows = matchingIds.length ? await prisma.venta.findMany({
+      where: { AND: [where, { id: { in: matchingIds } }] }, skip: (filters.page - 1) * filters.pageSize, take: filters.pageSize, orderBy,
       select: {
         id: true,
         numeroVenta: true,
@@ -135,14 +167,28 @@ export async function listarVentas(filters: FiltrosVentas) {
         motivoAnulacion: true,
         snapshotFacturacion: true,
         cliente: { select: { id: true, name: true, phone: true } },
-        ordenTrabajo: { select: { id: true, numeroOrden: true, estado: true } },
+        ordenTrabajo: { select: { id: true, numeroOrden: true, estado: true, vehiculo: { select: { id: true, plate: true } } } },
         usuarioRegistro: { select: { userId: true, displayName: true } },
         pagos: { select: { monto: true } },
       },
-    }),
-  ])
+    }) : []
+    data = rows.map(serializeSale)
+  } else {
+    const result = await Promise.all([
+      prisma.venta.count({ where }),
+      prisma.venta.findMany({ where, skip: (filters.page - 1) * filters.pageSize, take: filters.pageSize, orderBy, select: {
+        id: true, numeroVenta: true, tipoVenta: true, estado: true, moneda: true, subtotal: true, descuentoTotal: true,
+        impuestoTotal: true, total: true, observaciones: true, fechaCreacion: true, fechaActualizacion: true,
+        fechaConfirmacion: true, fechaAnulacion: true, motivoAnulacion: true, snapshotFacturacion: true,
+        cliente: { select: { id: true, name: true, phone: true } }, ordenTrabajo: { select: { id: true, numeroOrden: true, estado: true, vehiculo: { select: { id: true, plate: true } } } },
+        usuarioRegistro: { select: { userId: true, displayName: true } }, pagos: { select: { monto: true } },
+      } }),
+    ])
+    total = result[0]
+    data = result[1].map(serializeSale)
+  }
   return {
-    data: rows.map(serializeSale),
+    data,
     pagination: {
       page: filters.page,
       pageSize: filters.pageSize,
@@ -150,6 +196,69 @@ export async function listarVentas(filters: FiltrosVentas) {
       totalPages: Math.max(1, Math.ceil(total / filters.pageSize)),
     },
   }
+}
+
+function estadoPagoVenta(total: Prisma.Decimal, pagos: Prisma.Decimal[]) {
+  const paid = sumarImportesVenta(pagos)
+  const balance = calcularSaldoPendienteVenta(total, pagos)
+  return balance.isZero() ? 'PAGADO' : paid.isZero() ? 'PENDIENTE' : 'PAGO_PARCIAL'
+}
+
+export async function consultarResumenFiltradoVentas(filters: FiltrosVentas) {
+  const where = crearWhereVentas(filters)
+  const saleWhere = { AND: [where, { estado: 'CONFIRMADA' as const }] }
+  const rows = await prisma.venta.findMany({ where, select: { id: true, estado: true, total: true, pagos: { select: { monto: true } } } })
+  const selectedRows = filters.estadoPago ? rows.filter((row) => estadoPagoVenta(row.total, row.pagos.map((payment) => payment.monto)) === filters.estadoPago) : rows
+  const confirmed = selectedRows.filter((row) => row.estado === 'CONFIRMADA')
+  const dateFilter: Prisma.DateTimeFilter = {}
+  if (filters.fechaPagoDesde) dateFilter.gte = dateBoundary(filters.fechaPagoDesde)
+  if (filters.fechaPagoHasta) dateFilter.lt = dateBoundary(filters.fechaPagoHasta, true)
+  const paymentWhere: Prisma.PagoWhereInput = {
+    venta: { is: saleWhere },
+    ...(filters.estadoPago ? { ventaId: { in: confirmed.map((row) => row.id) } } : {}),
+  }
+  if (Object.keys(dateFilter).length) paymentWhere.fechaRegistro = dateFilter
+  if (filters.metodoPago) paymentWhere.metodoPago = filters.metodoPago
+  const payments = await prisma.pago.aggregate({ where: paymentWhere, _sum: { monto: true }, _count: { id: true } })
+  const confirmedTotal = confirmed.reduce((sum, row) => sum.plus(row.total), new Prisma.Decimal(0))
+  const balance = confirmed.reduce((sum, row) => sum.plus(calcularSaldoPendienteVenta(row.total, row.pagos.map((payment) => payment.monto))), new Prisma.Decimal(0))
+  return {
+    ventasEncontradas: selectedRows.length,
+    ventasConfirmadas: confirmed.length,
+    ventasBorrador: selectedRows.filter((row) => row.estado === 'BORRADOR').length,
+    ventasAnuladas: selectedRows.filter((row) => row.estado === 'ANULADA').length,
+    totalVentasConfirmadas: confirmedTotal.toFixed(2),
+    saldoPendiente: balance.toFixed(2),
+    cobrosEnPeriodo: Number(payments._count.id),
+    totalCobradoEnPeriodo: (payments._sum.monto ?? new Prisma.Decimal(0)).toFixed(2),
+    moneda: 'HNL' as const,
+  }
+}
+
+export async function exportarVentas(filters: FiltrosVentas, limit = 5000) {
+  const where = crearWhereVentas(filters)
+  const order = filters.orden ?? 'desc'
+  const orderBy = [{ [filters.ordenarPor ?? 'fechaCreacion']: order }, { id: order }] as Prisma.VentaOrderByWithRelationInput[]
+  const rows = await prisma.venta.findMany({ where, take: limit + 1, orderBy, select: {
+    id: true, numeroVenta: true, tipoVenta: true, estado: true, moneda: true, total: true, fechaCreacion: true,
+    fechaConfirmacion: true, condicionPago: true, fechaVencimiento: true,
+    cliente: { select: { name: true, phone: true } }, ordenTrabajo: { select: { numeroOrden: true, vehiculo: { select: { plate: true } } } },
+    usuarioRegistro: { select: { displayName: true } }, pagos: { select: { monto: true, metodoPago: true } },
+  } })
+  if (rows.length > limit) return { data: [], excedido: true, total: rows.length }
+  const data = rows.filter((row) => !filters.estadoPago || estadoPagoVenta(row.total, row.pagos.map((payment) => payment.monto)) === filters.estadoPago).map((row) => {
+    const paid = sumarImportesVenta(row.pagos.map((payment) => payment.monto))
+    return {
+      numeroVenta: row.numeroVenta, fecha: row.fechaCreacion.toISOString(), confirmada: row.fechaConfirmacion?.toISOString() ?? '',
+      tipo: row.tipoVenta, estado: row.estado, cliente: row.cliente?.name ?? 'Sin cliente', telefono: row.cliente?.phone ?? '',
+      orden: row.ordenTrabajo?.numeroOrden ?? '', placa: row.ordenTrabajo?.vehiculo.plate ?? '',
+      responsable: row.usuarioRegistro.displayName ?? 'Empleado', condicionPago: row.condicionPago,
+      estadoPago: estadoPagoVenta(row.total, row.pagos.map((payment) => payment.monto)), total: row.total.toFixed(2),
+      pagado: paid.toFixed(2), saldo: calcularSaldoPendienteVenta(row.total, row.pagos.map((payment) => payment.monto)).toFixed(2),
+      metodosPago: [...new Set(row.pagos.map((payment) => payment.metodoPago))].join(', '), moneda: row.moneda.trim(),
+    }
+  })
+  return { data, excedido: false, total: data.length }
 }
 
 export async function consultarVenta(id: string, includeCosts: boolean) {
