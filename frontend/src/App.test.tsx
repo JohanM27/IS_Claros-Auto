@@ -51,20 +51,28 @@ describe('rutas públicas', () => {
   it('define metadatos descriptivos para la página pública', async () => {
     renderApp()
 
-    await waitFor(() => expect(document.title).toBe('Taller automotriz | Claros Auto'))
+    await waitFor(() =>
+      expect(document.title).toBe('Taller de confianza en Puerto Cortés | Claros Auto'),
+    )
     expect(document.head.querySelector('meta[name="description"]')?.content).toContain(
-      'catálogo de servicios',
+      'Mecánica, refrigeración',
     )
     expect(document.head.querySelector('meta[property="og:title"]')?.content).toBe(
-      'Taller automotriz | Claros Auto',
+      'Taller de confianza en Puerto Cortés | Claros Auto',
     )
     expect(document.head.querySelector('meta[name="robots"]')?.content).toBe('index, follow')
-    expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe(new URL('/', window.location.origin).href)
+    expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe(
+      new URL('/', window.location.origin).href,
+    )
   })
 
   it('usa la URL pública correspondiente y retira canonical en páginas privadas', async () => {
     renderApp('/servicios')
-    await waitFor(() => expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe(new URL('/servicios', window.location.origin).href))
+    await waitFor(() =>
+      expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe(
+        new URL('/servicios', window.location.origin).href,
+      ),
+    )
     cleanup()
     renderApp('/ruta-inexistente')
     await waitFor(() => expect(document.head.querySelector('link[rel="canonical"]')).toBeNull())
@@ -91,7 +99,9 @@ describe('rutas públicas', () => {
     const user = userEvent.setup()
     renderApp()
 
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Tu vehículo,')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
+      'Tu taller de confianza.',
+    )
     await user.click(
       within(screen.getByRole('navigation', { name: 'Navegación principal' })).getByRole('link', {
         name: 'Servicios',
@@ -140,8 +150,6 @@ describe('rutas públicas', () => {
 
     const serviceField = screen.getByLabelText(/servicio solicitado/i) as HTMLSelectElement
     await vi.waitFor(() => expect(serviceField.value).toBe('svc-1'))
-    expect(
-      screen.getByRole('heading', { name: 'Cuéntanos qué necesita tu vehículo.' }),
-    ).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Hablemos de tu vehículo.' })).toBeTruthy()
   })
 })
