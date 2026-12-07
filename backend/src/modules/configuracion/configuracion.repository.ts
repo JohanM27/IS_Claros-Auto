@@ -3,7 +3,9 @@ import type { Prisma } from '../../generated/prisma/client.js'
 import { HttpError } from '../../utils/httpError.js'
 import { agendaSchema, conflicto, dayRange, intervalosDelDia, type Agenda } from './agenda.js'
 
-export async function lockAgenda(tx: Prisma.TransactionClient) { await tx.$queryRaw`SELECT pg_advisory_xact_lock(81910001)` }
+export async function lockAgenda(tx: Prisma.TransactionClient) {
+  await tx.$queryRaw`WITH agenda_lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(81910001)) SELECT 1 FROM agenda_lock`
+}
 export async function readAgenda(tx: Prisma.TransactionClient = prisma) {
   const row = await tx.configuracionTaller.findUnique({where:{id:'principal'}})
   if (!row) throw new HttpError(503,'SCHEDULE_NOT_CONFIGURED','El taller debe configurar sus horarios antes de recibir reservas.')
