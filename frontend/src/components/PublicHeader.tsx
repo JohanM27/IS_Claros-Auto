@@ -20,7 +20,7 @@ export function PublicHeader() {
           <img src="/images/claros-auto-logo.jpg" alt="" className="brand-lockup__mark" />
           <span>
             Claros <b>Auto</b>
-            <small>Tu taller de confianza</small>
+            <small>Puerto Cortés</small>
           </span>
         </Link>
 

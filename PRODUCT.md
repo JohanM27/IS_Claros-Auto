@@ -28,7 +28,8 @@ Appointment requests include customer contact details, vehicle information, requ
 - The public site lists workshop services and accepts appointment requests.
 - Staff can review appointment requests, change their status, check availability, and reprogram appointments when authorized.
 - Appointment fields, validation, availability checks, request status, authentication, and role-based permissions are product behavior and must remain intact during interface changes.
-- The administration area also includes inventory, sales, receivables, cash, work orders, and staff settings; this request changes only the appointment administration screen.
+- The administration area includes appointments, work orders, inventory, sales, receivables, cash, and staff settings.
+- The current interface refresh covers the public homepage and appointment flow plus the shared navigation and visual language across all administrative modules.
 
 ## Brand Commitments
 
