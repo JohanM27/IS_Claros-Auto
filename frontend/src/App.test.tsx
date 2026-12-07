@@ -100,7 +100,7 @@ describe('rutas públicas', () => {
     renderApp()
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
-      'Cuidamos tu auto. Punto.',
+      'Atención automotriz en Puerto Cortés.',
     )
     await user.click(
       within(screen.getByRole('navigation', { name: 'Navegación principal' })).getByRole('link', {
