@@ -58,7 +58,7 @@ export function ServicesPage() {
         <p className="mt-12 text-slate-600">No hay servicios disponibles en este momento.</p>
       )}
       {!loading && !error && services.length > 0 && (
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="service-catalog mt-12 grid gap-x-10 sm:grid-cols-2">
           {services.map((service) => (
             <ServiceCard key={service.id} service={service} />
           ))}

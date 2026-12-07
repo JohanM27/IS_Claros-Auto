@@ -6,7 +6,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AdminNavigation } from './AdminNavigation'
 
-vi.mock('../auth/PermissionGuard', () => ({ Permission: ({ children }: { children: ReactNode }) => children }))
+vi.mock('../auth/PermissionGuard', () => ({
+  Permission: ({ children }: { children: ReactNode }) => children,
+  usePermissions: () => ({ can: () => true, permissions: [] }),
+}))
 
 afterEach(cleanup)
 
@@ -22,6 +25,7 @@ describe('navegación administrativa móvil', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
 
     const nav = screen.getByRole('navigation', { name: 'Navegación administrativa' })
+    await user.click(within(nav).getByText('Ventas', { selector: 'summary' }))
     await user.click(within(nav).getByRole('link', { name: 'Ventas y facturación' }))
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
   })
