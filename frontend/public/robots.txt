@@ -3,3 +3,4 @@ Disallow: /login
 Disallow: /admin
 Disallow: /citas
 Disallow: /api/
+Sitemap: https://claros-auto.onrender.com/sitemap.xml

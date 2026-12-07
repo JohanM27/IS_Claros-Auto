@@ -59,6 +59,16 @@ describe('rutas públicas', () => {
       'Taller automotriz | Claros Auto',
     )
     expect(document.head.querySelector('meta[name="robots"]')?.content).toBe('index, follow')
+    expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe(new URL('/', window.location.origin).href)
+  })
+
+  it('usa la URL pública correspondiente y retira canonical en páginas privadas', async () => {
+    renderApp('/servicios')
+    await waitFor(() => expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe(new URL('/servicios', window.location.origin).href))
+    cleanup()
+    renderApp('/ruta-inexistente')
+    await waitFor(() => expect(document.head.querySelector('link[rel="canonical"]')).toBeNull())
+    expect(document.head.querySelector('meta[name="robots"]')?.content).toBe('noindex, nofollow')
   })
 
   it('muestra una página 404 accesible con navegación útil', () => {
