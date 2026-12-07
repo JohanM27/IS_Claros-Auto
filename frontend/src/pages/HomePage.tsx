@@ -22,13 +22,9 @@ export function HomePage() {
         description="Mecánica, refrigeración, pintura al horno, TPMS, repuestos y más. Visita Claros Auto en Puerto Cortés o solicita tu cita."
       />
       <section className="home-hero">
-        <div className="home-hero__glow" aria-hidden="true" />
         <div className="mx-auto grid min-h-[38rem] max-w-7xl items-center gap-8 px-5 py-16 sm:px-8 lg:grid-cols-[1.08fr_.92fr] lg:gap-12 lg:py-20">
           <div className="relative z-10 max-w-2xl">
-            <p className="location-tag">
-              <span className="status-dot" /> Puerto Cortés, Honduras
-            </p>
-            <h1 className="mt-6 text-5xl font-black leading-[.98] tracking-[-.045em] text-white sm:text-6xl lg:text-[4.5rem]">
+            <h1 className="mt-0 text-5xl font-black leading-[.98] tracking-[-.045em] text-white sm:text-6xl lg:text-[4.5rem]">
               Tu taller de <span className="text-red-400">confianza.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300 sm:text-xl">
@@ -37,22 +33,16 @@ export function HomePage() {
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <Link to="/citas" className="button button--primary button--large">
-                Solicitar una cita <span aria-hidden="true">↗</span>
+                Solicitar una cita
               </Link>
               <Link to="/servicios" className="button button--outline button--large">
                 Explorar servicios
               </Link>
             </div>
-            <div className="mt-11 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/15 pt-6 text-sm text-slate-300">
-              <span className="inline-flex items-center gap-2">
-                <span className="status-dot" aria-hidden="true" /> Atención integral
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="status-dot" aria-hidden="true" /> Servicio local
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="status-dot" aria-hidden="true" /> Agenda en línea
-              </span>
+            <div className="public-trust-line mt-11 border-t border-white/15 pt-6 text-sm text-slate-300">
+              <span>Puerto Cortés, Honduras</span>
+              <span>Atención en el taller</span>
+              <span>Solicitud de cita en línea</span>
             </div>
           </div>
           <div className="relative mx-auto w-full max-w-[34rem]">
@@ -60,15 +50,8 @@ export function HomePage() {
               <img
                 src="/images/claros-auto-logo.jpg"
                 alt="Claros Auto, tu taller de confianza"
-                className="w-full rounded-xl"
+                className="w-full"
               />
-            </div>
-            <div className="hero-note">
-              <span className="hero-note__icon">CA</span>
-              <span>
-                <strong>Todo para tu vehículo</strong>
-                <small>Diagnóstico, reparación y cuidado</small>
-              </span>
             </div>
           </div>
         </div>
@@ -85,20 +68,16 @@ export function HomePage() {
               un solo lugar.
             </p>
           </div>
-          <div className="service-pills mt-10">
-            {services.map((service, index) => (
-              <div className="service-pill" key={service}>
-                <span className="service-pill__number">{String(index + 1).padStart(2, '0')}</span>
-                <span>{service}</span>
-                <span className="service-pill__arrow" aria-hidden="true">
-                  ↗
-                </span>
-              </div>
+          <ul className="service-pills mt-10">
+            {services.map((service) => (
+              <li className="service-pill" key={service}>
+                {service}
+              </li>
             ))}
-          </div>
+          </ul>
           <div className="mt-9">
             <Link to="/servicios" className="text-link">
-              Ver catálogo y detalles <span aria-hidden="true">→</span>
+              Ver catálogo y detalles
             </Link>
           </div>
         </div>
@@ -118,19 +97,16 @@ export function HomePage() {
               tu vehículo.
             </p>
             <Link to="/citas" className="button button--primary mt-8">
-              Coordinar visita <span aria-hidden="true">↗</span>
+              Coordinar visita
             </Link>
           </div>
           <div className="location-card">
+            <h3>El Centro, Puerto Cortés</h3>
             <div className="location-card__top">
-              <span className="location-pin" aria-hidden="true">
-                CA
-              </span>
               <span className="text-xs font-bold uppercase tracking-[.12em] text-slate-300">
                 Claros Auto · Taller automotriz
               </span>
             </div>
-            <h3>El Centro, Puerto Cortés</h3>
             <p>
               1.ª y 2.ª avenida, 5.ª calle
               <br />

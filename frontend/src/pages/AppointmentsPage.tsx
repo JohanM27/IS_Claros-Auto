@@ -43,13 +43,10 @@ export function AppointmentsPage() {
             </div>
           </div>
           <div className="appointment-contact mt-8">
-            <span className="appointment-contact__icon" aria-hidden="true">
-              CA
-            </span>
             <p>
               <b>¿Primero quieres ver los servicios?</b>
               <Link to="/servicios">
-                Explorar catálogo <span aria-hidden="true">→</span>
+                Explorar catálogo
               </Link>
             </p>
           </div>

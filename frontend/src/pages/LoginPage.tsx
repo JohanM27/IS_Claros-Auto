@@ -48,11 +48,8 @@ export function LoginPage() {
             <small>Tu taller de confianza</small>
           </span>
         </Link>
-        <p className="mt-8 text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
-          Acceso del taller
-        </p>
-        <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950">Iniciar sesión</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
+        <h1 className="mt-8 text-3xl font-black tracking-tight text-slate-950">Iniciar sesión</h1>
+        <p className="mt-3 text-sm leading-6 text-slate-600">
           Ingresa con la cuenta de empleado asignada por el administrador.
         </p>
 

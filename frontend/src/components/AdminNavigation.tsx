@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { Permission } from '../auth/PermissionGuard'
-import { Link, NavLink } from 'react-router-dom'
+import { useState, type ReactNode } from 'react'
+import { Permission, usePermissions } from '../auth/PermissionGuard'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import type { EmployeeIdentity } from '../services/api'
 
 type AdminNavigationProps = {
@@ -10,47 +10,70 @@ type AdminNavigationProps = {
 }
 
 const linkClassName = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
-    isActive ? 'bg-blue-700 text-white' : 'text-slate-700 hover:bg-slate-100'
-  }`
+  `admin-nav__link${isActive ? ' admin-nav__link--active' : ''}`
+
+function NavigationGroup({
+  title,
+  path,
+  children,
+}: {
+  title: string
+  path: string
+  children: ReactNode
+}) {
+  const { pathname } = useLocation()
+  const isActive = pathname.startsWith(path)
+
+  return (
+    <details
+      className={`admin-nav__group${isActive ? ' admin-nav__group--active' : ''}`}
+      open={isActive}
+    >
+      <summary>{title}</summary>
+      <div className="admin-nav__menu">{children}</div>
+    </details>
+  )
+}
 
 export function AdminNavigation({ title, employee, onSignOut }: AdminNavigationProps) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const { can } = usePermissions()
 
   return (
-    <header className="admin-header mb-8 flex flex-wrap items-center justify-between gap-4">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-3">
-          <img src="/images/claros-auto-logo.jpg" alt="" className="admin-header__logo" />
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[.15em] text-red-700">
-              Claros Auto · Taller
-            </p>
-            <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{title}</h1>
+    <header className="admin-header">
+      <div className="admin-header__top">
+        <div className="min-w-0">
+          <div className="admin-header__identity">
+            <img src="/images/claros-auto-logo.jpg" alt="" className="admin-header__logo" />
+            <div className="min-w-0">
+              <h1 className="admin-header__title">{title}</h1>
+              <p className="admin-header__brand">Claros Auto · Taller</p>
+            </div>
           </div>
+          {employee && (
+            <p className="admin-header__employee">
+              {employee.displayName ?? employee.email} · {employee.role}
+            </p>
+          )}
         </div>
-        {employee && (
-          <p className="mt-1 break-words text-slate-600">
-            {employee.displayName ?? employee.email} · {employee.role}
-          </p>
-        )}
+        <button
+          type="button"
+          aria-controls="admin-navigation"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((open) => !open)}
+          className="button button--menu admin-nav__toggle md:hidden"
+        >
+          {menuOpen ? 'Cerrar menú' : 'Menú'}
+        </button>
       </div>
-      <button
-        type="button"
-        aria-controls="admin-navigation"
-        aria-expanded={menuOpen}
-        onClick={() => setMenuOpen((open) => !open)}
-        className="button button--menu md:hidden"
-      >
-        {menuOpen ? 'Cerrar menú' : 'Menú'}
-      </button>
+
       <nav
         id="admin-navigation"
         aria-label="Navegación administrativa"
         onClick={(event) => {
           if ((event.target as HTMLElement).closest('a')) setMenuOpen(false)
         }}
-        className={`admin-nav ${menuOpen ? 'flex' : 'hidden'} w-full flex-col gap-1 md:flex md:w-auto md:flex-row md:flex-wrap md:items-center`}
+        className={`admin-nav ${menuOpen ? 'flex' : 'hidden'} md:flex`}
       >
         <Permission code="citas.ver">
           <NavLink to="/admin" end className={linkClassName}>
@@ -59,74 +82,119 @@ export function AdminNavigation({ title, employee, onSignOut }: AdminNavigationP
         </Permission>
         <Permission code="ordenes.ver">
           <NavLink to="/admin/ordenes" className={linkClassName}>
-            Órdenes de trabajo
+            Órdenes
           </NavLink>
         </Permission>
-        <Permission code="inventario.ver">
-          <NavLink to="/admin/inventario" end className={linkClassName}>
-            Inventario
-          </NavLink>
-        </Permission>
-        <Permission code="ventas.ver">
-          <NavLink to="/admin/ventas" className={linkClassName}>
-            Ventas y facturación
-          </NavLink>
-        </Permission>
-        <Permission code="pagos.ver">
-          <NavLink to="/admin/ventas/pagos" className={linkClassName}>
-            Cobros
-          </NavLink>
-        </Permission>
-        <Permission code="cuentas.ver">
-          <NavLink to="/admin/ventas/cuentas-por-cobrar" className={linkClassName}>
-            Cuentas por cobrar
-          </NavLink>
-        </Permission>
-        <Permission code="caja.ver">
-          <NavLink to="/admin/caja" className={linkClassName}>
-            Caja
-          </NavLink>
-        </Permission>
-        <Permission code="inventario.editar">
-          <NavLink to="/admin/inventario/categorias" className={linkClassName}>
-            Categorías
-          </NavLink>
-        </Permission>
+        {(can('inventario.ver') || can('inventario.editar')) && (
+          <NavigationGroup title="Inventario" path="/admin/inventario">
+            <Permission code="inventario.ver">
+              <NavLink to="/admin/inventario" end className={linkClassName}>
+                Resumen de inventario
+              </NavLink>
+              <NavLink to="/admin/inventario/repuestos" className={linkClassName}>
+                Repuestos
+              </NavLink>
+              <NavLink to="/admin/inventario/movimientos" className={linkClassName}>
+                Movimientos
+              </NavLink>
+            </Permission>
+            <Permission code="inventario.editar">
+              <NavLink to="/admin/inventario/categorias" className={linkClassName}>
+                Categorías
+              </NavLink>
+            </Permission>
+          </NavigationGroup>
+        )}
+        {(can('ventas.ver') || can('pagos.ver') || can('cuentas.ver')) && (
+          <NavigationGroup title="Ventas" path="/admin/ventas">
+            <Permission code="ventas.ver">
+              <NavLink to="/admin/ventas" end className={linkClassName}>
+                Ventas y facturación
+              </NavLink>
+            </Permission>
+            <Permission code="pagos.ver">
+              <NavLink to="/admin/ventas/pagos" className={linkClassName}>
+                Cobros
+              </NavLink>
+            </Permission>
+            <Permission code="cuentas.ver">
+              <NavLink to="/admin/ventas/cuentas-por-cobrar" className={linkClassName}>
+                Cuentas por cobrar
+              </NavLink>
+            </Permission>
+          </NavigationGroup>
+        )}
+        {(can('caja.ver') ||
+          can('caja.abrir') ||
+          can('caja.arqueo') ||
+          can('caja.cerrar') ||
+          can('caja.registrar_egreso') ||
+          can('reportes.ver_operativos')) && (
+          <NavigationGroup title="Caja" path="/admin/caja">
+            <Permission code="caja.ver">
+              <NavLink to="/admin/caja" end className={linkClassName}>
+                Resumen de caja
+              </NavLink>
+            </Permission>
+            <Permission code="caja.abrir">
+              <NavLink to="/admin/caja/apertura" className={linkClassName}>
+                Apertura
+              </NavLink>
+            </Permission>
+            <Permission code="caja.registrar_egreso">
+              <NavLink to="/admin/caja/egresos" className={linkClassName}>
+                Egresos
+              </NavLink>
+            </Permission>
+            <Permission code="caja.arqueo">
+              <NavLink to="/admin/caja/arqueo" className={linkClassName}>
+                Arqueo
+              </NavLink>
+            </Permission>
+            <Permission code="caja.cerrar">
+              <NavLink to="/admin/caja/cierre" className={linkClassName}>
+                Cierre
+              </NavLink>
+            </Permission>
+            <Permission code="caja.ver">
+              <NavLink to="/admin/caja/historial" className={linkClassName}>
+                Historial
+              </NavLink>
+            </Permission>
+            <Permission code="reportes.ver_operativos">
+              <NavLink to="/admin/caja/reportes" className={linkClassName}>
+                Reportes
+              </NavLink>
+            </Permission>
+          </NavigationGroup>
+        )}
         <NavLink to="/admin/perfil" className={linkClassName}>
           Mi perfil
         </NavLink>
-        <Permission code="configuracion.ver">
-          <details className="relative rounded-md border px-3 py-2">
-            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
-              Configuración
-            </summary>
-            <div className="z-20 mt-3 flex min-w-0 flex-col gap-2 rounded border bg-white p-3 shadow-lg md:absolute md:right-0 md:min-w-56">
+        {['configuracion.ver', 'usuarios.ver', 'permisos.ver'].some(can) && (
+          <NavigationGroup title="Configuración" path="/admin/configuracion">
+            <Permission code="configuracion.ver">
               <NavLink to="/admin/configuracion/general" className={linkClassName}>
-                Configuración general
+                General
               </NavLink>
-              <Permission code="usuarios.ver">
-                <NavLink to="/admin/configuracion/usuarios" className={linkClassName}>
-                  Usuarios
-                </NavLink>
-              </Permission>
-              <Permission code="permisos.ver">
-                <NavLink to="/admin/configuracion/permisos" className={linkClassName}>
-                  Roles y permisos
-                </NavLink>
-              </Permission>
-            </div>
-          </details>
-        </Permission>
-        <Link
-          className="flex min-h-11 items-center rounded-md border border-slate-300 px-4 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-          to="/"
-        >
+            </Permission>
+            <Permission code="usuarios.ver">
+              <NavLink to="/admin/configuracion/usuarios" className={linkClassName}>
+                Usuarios
+              </NavLink>
+            </Permission>
+            <Permission code="permisos.ver">
+              <NavLink to="/admin/configuracion/permisos" className={linkClassName}>
+                Roles y permisos
+              </NavLink>
+            </Permission>
+          </NavigationGroup>
+        )}
+        <span className="admin-nav__spacer" aria-hidden="true" />
+        <Link className="admin-nav__secondary" to="/">
           Ver sitio
         </Link>
-        <button
-          className="min-h-11 rounded-md bg-slate-900 px-4 py-2 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-          onClick={onSignOut}
-        >
+        <button className="admin-nav__signout" onClick={onSignOut}>
           Cerrar sesión
         </button>
       </nav>
