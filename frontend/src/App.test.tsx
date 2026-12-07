@@ -100,7 +100,7 @@ describe('rutas públicas', () => {
     renderApp()
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
-      'Tu taller de confianza.',
+      'Cuidamos tu auto. Punto.',
     )
     await user.click(
       within(screen.getByRole('navigation', { name: 'Navegación principal' })).getByRole('link', {
