@@ -1274,6 +1274,9 @@ main a.text-blue-800 {
 }
 
 @media (max-width: 767px) {
+  .admin-nav__toggle {
+    display: inline-flex;
+  }
   .admin-nav.hidden {
     display: none;
   }
@@ -1307,6 +1310,9 @@ main a.text-blue-800 {
   }
 }
 @media (min-width: 768px) {
+  .admin-nav__toggle {
+    display: none;
+  }
   .admin-nav.hidden {
     display: flex;
   }
