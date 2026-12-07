@@ -3,6 +3,7 @@ import { prisma } from '../../config/database.js'
 import { Prisma } from '../../generated/prisma/client.js'
 import type { EmployeeIdentity } from '../auth/auth.types.js'
 import { HttpError } from '../../utils/httpError.js'
+import { cerrarSesionCaja, consultarCierreSesion } from './caja.cierre.js'
 import { calcularFondoPorDenominaciones, denominacionesEfectivo, type AbrirCajaInput, type RegistrarArqueoCajaInput, type RegistrarEgresoCajaInput } from './caja.validation.js'
 
 const cashboxCode = 'CAJA-PRINCIPAL'
@@ -461,4 +462,5 @@ export const cajaRepository = {
   consultarSesionActiva, consultarEstadoCaja, consultarResumenCaja, listarSesionesCaja, consultarSesionCaja,
   abrirSesionCaja, listarDenominaciones: () => denominacionesEfectivo, registrarEgresoCaja,
   consultarPreviaArqueo, registrarArqueoCaja, listarArqueosCaja, consultarArqueoCaja, listarArqueosSesion,
+  cerrarSesionCaja, consultarCierreSesion,
 }

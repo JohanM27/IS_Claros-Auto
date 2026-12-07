@@ -53,6 +53,19 @@ export const registrarArqueoCajaSchema = z.discriminatedUnion('modo', [
   z.object({ ...arqueoCommonFields, modo: z.literal('DENOMINACIONES'), conteo: conteoDenominacionesSchema }).strict(),
 ])
 
+const cierreCommonFields = {
+  sesionCajaId: z.uuid(),
+  claveIdempotencia: z.uuid(),
+  versionMovimientos: z.string().regex(/^[a-f0-9]{64}$/),
+  observaciones: z.string().trim().max(2000).nullable().optional(),
+  confirmarDiferencia: z.boolean(),
+}
+
+export const cerrarCajaSchema = z.discriminatedUnion('modo', [
+  z.object({ ...cierreCommonFields, modo: z.literal('DIRECTO'), efectivoContado: moneySchema }).strict(),
+  z.object({ ...cierreCommonFields, modo: z.literal('DENOMINACIONES'), conteo: conteoDenominacionesSchema }).strict(),
+])
+
 export const registrarEgresoCajaSchema = z.object({
   claveIdempotencia: z.uuid(),
   concepto: z.enum(['RETIRO_EFECTIVO', 'DEPOSITO_BANCARIO', 'EGRESO_OPERATIVO']),
@@ -65,6 +78,7 @@ export const registrarEgresoCajaSchema = z.object({
 export type AbrirCajaInput = z.infer<typeof abrirCajaSchema>
 export type RegistrarEgresoCajaInput = z.infer<typeof registrarEgresoCajaSchema>
 export type RegistrarArqueoCajaInput = z.infer<typeof registrarArqueoCajaSchema>
+export type CerrarCajaInput = z.infer<typeof cerrarCajaSchema>
 
 export function calcularFondoPorDenominaciones(conteo: Extract<AbrirCajaInput, { modo: 'DENOMINACIONES' }>['conteo']) {
   const centavos = conteo.reduce((total, item) => {

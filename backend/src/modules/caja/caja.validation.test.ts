@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { abrirCajaSchema, calcularFondoPorDenominaciones, denominacionesEfectivo, registrarArqueoCajaSchema, registrarEgresoCajaSchema } from './caja.validation.js'
+import { abrirCajaSchema, calcularFondoPorDenominaciones, cerrarCajaSchema, denominacionesEfectivo, registrarArqueoCajaSchema, registrarEgresoCajaSchema } from './caja.validation.js'
 
 const key = 'e12ac9fd-cf7d-4a46-950f-77f340520cef'
 
@@ -36,5 +36,14 @@ describe('validación de apertura y conteo de efectivo', () => {
     expect(registrarArqueoCajaSchema.safeParse({ ...direct, versionMovimientos: 'invalid' }).success).toBe(false)
     const conteo = denominacionesEfectivo.map((item) => ({ tipoDenominacion: item.tipo, denominacion: item.denominacion, cantidad: 0 }))
     expect(registrarArqueoCajaSchema.safeParse({ modo: 'DENOMINACIONES', sesionCajaId: key, claveIdempotencia: key, versionMovimientos: 'a'.repeat(64), conteo }).success).toBe(true)
+  })
+
+  it('valida cierre final directo y requiere confirmación explícita de diferencias', () => {
+    const direct = { modo: 'DIRECTO', sesionCajaId: key, claveIdempotencia: key, versionMovimientos: 'b'.repeat(64), efectivoContado: '100.00', confirmarDiferencia: false }
+    expect(cerrarCajaSchema.safeParse(direct).success).toBe(true)
+    expect(cerrarCajaSchema.safeParse({ ...direct, versionMovimientos: 'invalid' }).success).toBe(false)
+    expect(cerrarCajaSchema.safeParse({ ...direct, confirmarDiferencia: 'yes' }).success).toBe(false)
+    const conteo = denominacionesEfectivo.map((item) => ({ tipoDenominacion: item.tipo, denominacion: item.denominacion, cantidad: 0 }))
+    expect(cerrarCajaSchema.safeParse({ modo: 'DENOMINACIONES', sesionCajaId: key, claveIdempotencia: key, versionMovimientos: 'b'.repeat(64), conteo, confirmarDiferencia: false }).success).toBe(true)
   })
 })

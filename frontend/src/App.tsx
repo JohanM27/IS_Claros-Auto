@@ -21,6 +21,7 @@ import { CashDeskPage } from './pages/CashDeskPage'
 import { CashOpeningPage } from './pages/CashOpeningPage'
 import { CashExpensePage } from './pages/CashExpensePage'
 import { CashArqueoPage } from './pages/CashArqueoPage'
+import { CashClosePage } from './pages/CashClosePage'
 
 export function App() {
   return (
@@ -42,6 +43,7 @@ export function App() {
       <Route path="/admin/caja/apertura" element={<CashOpeningPage />} />
       <Route path="/admin/caja/egresos" element={<CashExpensePage />} />
       <Route path="/admin/caja/arqueo" element={<CashArqueoPage />} />
+      <Route path="/admin/caja/cierre" element={<CashClosePage />} />
       <Route path="/admin/ventas/:ventaId/cobrar" element={<SalePaymentPage />} />
       <Route path="/admin/ventas/nueva" element={<DirectSalePage />} />
       <Route path="/admin/ventas/ordenes" element={<WorkOrderBillingPage />} />

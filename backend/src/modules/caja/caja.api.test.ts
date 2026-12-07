@@ -11,6 +11,7 @@ function makeApp(role: 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO') {
   const opening = vi.fn().mockResolvedValue({ duplicate: false, sesion: { numeroSesion: 'CAJ-000001' } })
   const expense = vi.fn().mockResolvedValue({ duplicate: false, movimiento: { monto: '12.00', tipoMovimiento: 'EGRESO' } })
   const count = vi.fn().mockResolvedValue({ duplicate: false, arqueo: { resultado: 'CUADRADO' } })
+  const close = vi.fn().mockResolvedValue({ duplicate: false, cierre: { numeroSesion: 'CAJ-000001', estado: 'CERRADA' } })
   const preview = vi.fn().mockResolvedValue({ sesionCajaId: 'a1c2c356-8d86-4dad-a9b1-31a0b6834c12', saldoEsperado: '10.00', versionMovimientos: 'a'.repeat(64) })
   const counts = vi.fn().mockResolvedValue({ data: [], pagination: { page: 1, pageSize: 25, total: 0, totalPages: 1 } })
   const denominations = vi.fn().mockReturnValue([{ tipo: 'BILLETE', denominacion: '1.00', etiqueta: 'L 1' }])
@@ -33,9 +34,16 @@ function makeApp(role: 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO') {
       listarArqueosCaja: counts,
       consultarArqueoCaja: vi.fn().mockResolvedValue(null),
       listarArqueosSesion: vi.fn().mockResolvedValue([]),
+      cerrarSesionCaja: close,
+      consultarCierreSesion: vi.fn().mockResolvedValue({
+        id: userId, numeroSesion: 'CAJ-000001', estado: 'CERRADA',
+        usuarioApertura: { userId, displayName: 'Empleado prueba' }, usuarioCierre: { userId, displayName: 'Empleado prueba' },
+        usuarioAutorizacionCierre: null, fechaApertura: '2026-12-06T10:00:00.000Z', fechaCierre: '2026-12-06T11:00:00.000Z',
+        fondoInicial: '10.00', ingresos: '0.00', egresos: '0.00', saldoEsperado: '10.00', efectivoContado: '10.00', diferencia: '0.00', observaciones: null, conteo: [],
+      }),
     },
   })
-  return { app, sessions, opening, denominations, expense, count, preview, counts }
+  return { app, sessions, opening, denominations, expense, count, preview, counts, close }
 }
 
 describe('API inicial de caja', () => {
@@ -114,5 +122,24 @@ describe('API inicial de caja', () => {
     const mechanic = makeApp('MECANICO')
     const denied = await request(mechanic.app).get('/api/caja/arqueos').set('Authorization', 'Bearer token')
     expect(denied.status).toBe(403)
+  })
+
+  it('protege el cierre y expone el comprobante solo a roles autorizados', async () => {
+    const receptionist = makeApp('RECEPCIONISTA')
+    const body = { modo: 'DIRECTO', sesionCajaId: userId, claveIdempotencia: 'e12ac9fd-cf7d-4a46-950f-77f340520cef', versionMovimientos: 'a'.repeat(64), efectivoContado: '10.00', confirmarDiferencia: false }
+    const response = await request(receptionist.app).post('/api/caja/cierre').set('Authorization', 'Bearer token').send(body)
+    expect(response.status).toBe(201)
+    expect(receptionist.close).toHaveBeenCalledWith(expect.objectContaining({ role: 'RECEPCIONISTA' }), expect.objectContaining({ modo: 'DIRECTO', confirmarDiferencia: false }))
+    const receipt = await request(receptionist.app).get(`/api/caja/sesiones/${userId}/comprobante`).set('Authorization', 'Bearer token')
+    expect(receipt.status).toBe(200)
+    const pdf = await request(receptionist.app).get(`/api/caja/sesiones/${userId}/comprobante/pdf?formato=80mm`).set('Authorization', 'Bearer token')
+    expect(pdf.status).toBe(200)
+    expect(pdf.headers['content-type']).toContain('application/pdf')
+    expect(pdf.body.subarray(0, 8).toString()).toContain('%PDF-1.4')
+    const mechanic = makeApp('MECANICO')
+    const denied = await request(mechanic.app).post('/api/caja/cierre').set('Authorization', 'Bearer token').send(body)
+    expect(denied.status).toBe(403)
+    const invalid = await request(receptionist.app).post('/api/caja/cierre').set('Authorization', 'Bearer token').send({ ...body, versionMovimientos: 'old' })
+    expect(invalid.status).toBe(400)
   })
 })

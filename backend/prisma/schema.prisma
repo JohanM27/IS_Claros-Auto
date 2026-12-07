@@ -634,6 +634,8 @@ model SesionCaja {
   observacionesCierre          String?         @db.VarChar(2000)
   claveIdempotencia            String          @unique @db.Uuid
   huellaSolicitud              String          @db.Char(64)
+  claveIdempotenciaCierre      String?         @unique @db.Uuid
+  huellaSolicitudCierre        String?         @db.Char(64)
   fechaCreacion                DateTime        @default(now()) @db.Timestamptz(3)
   fechaActualizacion           DateTime        @updatedAt @db.Timestamptz(3)
   caja                         Caja            @relation(fields: [cajaId], references: [id], onDelete: Restrict, onUpdate: Cascade)

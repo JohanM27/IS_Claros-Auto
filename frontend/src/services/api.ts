@@ -1275,8 +1275,50 @@ export type CashArqueoInput =
   | { modo: 'DIRECTO'; efectivoContado: string; sesionCajaId: string; claveIdempotencia: string; versionMovimientos: string; observaciones?: string | null }
   | { modo: 'DENOMINACIONES'; conteo: { tipoDenominacion: 'BILLETE' | 'MONEDA'; denominacion: string; cantidad: number }[]; sesionCajaId: string; claveIdempotencia: string; versionMovimientos: string; observaciones?: string | null }
 
+export type CashCloseInput =
+  | { modo: 'DIRECTO'; efectivoContado: string; sesionCajaId: string; claveIdempotencia: string; versionMovimientos: string; observaciones?: string | null; confirmarDiferencia: boolean }
+  | { modo: 'DENOMINACIONES'; conteo: { tipoDenominacion: 'BILLETE' | 'MONEDA'; denominacion: string; cantidad: number }[]; sesionCajaId: string; claveIdempotencia: string; versionMovimientos: string; observaciones?: string | null; confirmarDiferencia: boolean }
+
+export type CashClosure = {
+  id: string; numeroSesion: string; estado: 'CERRADA';
+  usuarioApertura: { userId: string; displayName: string | null };
+  usuarioCierre: { userId: string; displayName: string | null } | null;
+  usuarioAutorizacionCierre: { userId: string; displayName: string | null } | null;
+  fechaApertura: string; fechaCierre: string | null; fondoInicial: string; ingresos: string; egresos: string;
+  saldoEsperado: string; efectivoContado: string; diferencia: string; observaciones: string | null;
+  conteo: { tipoDenominacion: 'BILLETE' | 'MONEDA'; denominacion: string; cantidad: number; subtotal: string }[]
+}
+
+export function getCashClosePreview(accessToken: string) {
+  return authenticatedRequest<CashArqueoPreview>('/caja/cierre/resumen', accessToken)
+}
+
+export function closeCashSession(accessToken: string, input: CashCloseInput) {
+  return authenticatedRequest<{ data: CashClosure; duplicate: boolean }>('/caja/cierre', accessToken, { method: 'POST', body: JSON.stringify(input) }, true)
+}
+
+export async function downloadCashClosePdf(accessToken: string, sesionCajaId: string, format: 'carta' | '80mm') {
+  let response: Response
+  try {
+    response = await fetch(`${apiBaseUrl}/caja/sesiones/${encodeURIComponent(sesionCajaId)}/comprobante/pdf?formato=${format}`, { headers: { Authorization: `Bearer ${accessToken}` } })
+  } catch {
+    throw new ApiError('No fue posible conectar con el taller. Intenta de nuevo más tarde.', 0)
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as { error?: { message?: string } } | null
+    throw new ApiError(payload?.error?.message ?? 'No se pudo descargar el comprobante.', response.status)
+  }
+  const blob = await response.blob()
+  const objectUrl = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = objectUrl
+  anchor.download = `cierre-${sesionCajaId}-${format}.pdf`
+  anchor.click()
+  URL.revokeObjectURL(objectUrl)
+}
+
 export function getCashArqueoPreview(accessToken: string, sesionCajaId: string) {
-  return authenticatedRequest<CashArqueoPreview>(`/caja/arqueos/previa?sesionCajaId=${encodeURIComponent(sesionCajaId)}`, accessToken, undefined, true)
+  return authenticatedRequest<CashArqueoPreview>(`/caja/arqueos/previa?sesionCajaId=${encodeURIComponent(sesionCajaId)}`, accessToken)
 }
 
 export function registerCashArqueo(accessToken: string, input: CashArqueoInput) {
