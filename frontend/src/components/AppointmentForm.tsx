@@ -200,14 +200,7 @@ export function AppointmentForm() {
   const errorEntries = Object.entries(errors) as [AppointmentField, string][]
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-8">
-      <div>
-        <h3 className="text-base font-extrabold text-slate-950">Sobre ti y tu vehículo</h3>
-        <p className="mt-1 text-sm text-slate-600">
-          Completa tus datos de contacto y la información básica del auto.
-        </p>
-      </div>
-
+    <form noValidate onSubmit={handleSubmit} className="appointment-form">
       {errorEntries.length > 0 && (
         <div
           role="alert"
@@ -240,195 +233,242 @@ export function AppointmentForm() {
         </p>
       )}
 
-      <div className="grid gap-x-5 gap-y-6 sm:grid-cols-2">
-        <FormField id="fullName" label="Nombre completo" required error={errors.fullName}>
-          <input
-            id="fullName"
-            name="fullName"
-            type="text"
-            autoComplete="name"
-            required
-            value={values.fullName}
-            onChange={(event) => updateField('fullName', event.target.value)}
-            aria-invalid={Boolean(errors.fullName)}
-            aria-describedby={errors.fullName ? 'fullName-error' : undefined}
-            className={controlClassName}
-          />
-        </FormField>
-        <FormField id="phone" label="Teléfono" required error={errors.phone}>
-          <input
-            id="phone"
-            name="phone"
-            type="tel"
-            autoComplete="tel"
-            inputMode="tel"
-            required
-            value={values.phone}
-            onChange={(event) => updateField('phone', event.target.value)}
-            aria-invalid={Boolean(errors.phone)}
-            aria-describedby={errors.phone ? 'phone-error' : 'phone-hint'}
-            className={controlClassName}
-          />
-          {!errors.phone && (
-            <span id="phone-hint" className="sr-only">
-              Incluye el código de país si aplica.
-            </span>
-          )}
-        </FormField>
-        <FormField id="email" label="Correo electrónico (opcional)" error={errors.email}>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            value={values.email}
-            onChange={(event) => updateField('email', event.target.value)}
-            aria-invalid={Boolean(errors.email)}
-            aria-describedby={errors.email ? 'email-error' : undefined}
-            className={controlClassName}
-          />
-        </FormField>
-        <FormField id="vehicleMake" label="Marca del vehículo" required error={errors.vehicleMake}>
-          <input
-            id="vehicleMake"
-            name="vehicleMake"
-            type="text"
-            required
-            value={values.vehicleMake}
-            onChange={(event) => updateField('vehicleMake', event.target.value)}
-            aria-invalid={Boolean(errors.vehicleMake)}
-            aria-describedby={errors.vehicleMake ? 'vehicleMake-error' : undefined}
-            className={controlClassName}
-          />
-        </FormField>
-        <FormField
-          id="vehicleModel"
-          label="Modelo del vehículo"
-          required
-          error={errors.vehicleModel}
-        >
-          <input
-            id="vehicleModel"
-            name="vehicleModel"
-            type="text"
-            required
-            value={values.vehicleModel}
-            onChange={(event) => updateField('vehicleModel', event.target.value)}
-            aria-invalid={Boolean(errors.vehicleModel)}
-            aria-describedby={errors.vehicleModel ? 'vehicleModel-error' : undefined}
-            className={controlClassName}
-          />
-        </FormField>
-        <FormField id="vehicleYear" label="Año del vehículo" required error={errors.vehicleYear}>
-          <input
-            id="vehicleYear"
-            name="vehicleYear"
-            type="number"
-            inputMode="numeric"
-            min="1886"
-            max={new Date().getFullYear() + 1}
-            required
-            value={values.vehicleYear}
-            onChange={(event) => updateField('vehicleYear', event.target.value)}
-            aria-invalid={Boolean(errors.vehicleYear)}
-            aria-describedby={errors.vehicleYear ? 'vehicleYear-error' : undefined}
-            className={controlClassName}
-          />
-        </FormField>
-        <FormField id="service" label="Servicio solicitado" required error={errors.service}>
-          <select
-            id="service"
-            name="service"
-            required
-            disabled={servicesLoading || Boolean(servicesError)}
-            value={values.service}
-            onChange={(event) => updateField('service', event.target.value)}
-            aria-invalid={Boolean(errors.service)}
-            aria-describedby={errors.service ? 'service-error' : undefined}
-            className={controlClassName}
-          >
-            <option value="">
-              {servicesLoading ? 'Cargando servicios…' : 'Selecciona un servicio'}
-            </option>
-            {services.map((service) => (
-              <option key={service.id} value={service.id}>
-                {service.name}
-              </option>
-            ))}
-          </select>
-        </FormField>
-        <div className="sm:col-span-2 mt-2 border-t border-slate-200 pt-5">
-          <h3 className="text-base font-extrabold text-slate-950">Cuándo podemos atenderte</h3>
-          <p className="mt-1 text-sm text-slate-600">
-            Primero elige el servicio y el día para mostrarte las horas disponibles.
-          </p>
-        </div>
-        <FormField id="preferredDate" label="Fecha preferida" required error={errors.preferredDate}>
-          <input
-            id="preferredDate"
-            name="preferredDate"
-            type="date"
-            min={getLocalDateValue()}
-            required
-            value={values.preferredDate}
-            onChange={(event) => updateField('preferredDate', event.target.value)}
-            aria-invalid={Boolean(errors.preferredDate)}
-            aria-describedby={errors.preferredDate ? 'preferredDate-error' : undefined}
-            className={controlClassName}
-          />
-        </FormField>
-        <FormField id="preferredTime" label="Hora preferida" required error={errors.preferredTime}>
-          <select
-            id="preferredTime"
-            name="preferredTime"
-            required
-            disabled={availabilityLoading || Boolean(availabilityError) || !currentAvailability}
-            value={values.preferredTime}
-            onChange={(event) => updateField('preferredTime', event.target.value)}
-            aria-invalid={Boolean(errors.preferredTime)}
-            aria-describedby={errors.preferredTime ? 'preferredTime-error' : undefined}
-            className={controlClassName}
-          >
-            <option value="">
-              {!values.preferredDate
-                ? 'Elige primero una fecha'
-                : !values.service
-                  ? 'Elige primero un servicio'
-                  : availabilityLoading
-                    ? 'Cargando horarios…'
-                    : !currentAvailability
-                      ? 'No se pudieron cargar los horarios'
-                      : currentAvailability.horarios.length === 0
-                        ? 'No hay horarios disponibles'
-                        : 'Selecciona una hora disponible'}
-            </option>
-            {currentAvailability?.horarios.map((slot) => {
-              const label = new Intl.DateTimeFormat('es-HN', {
-                timeZone: 'America/Tegucigalpa',
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: false,
-              }).format(new Date(slot.inicio))
-              return (
-                <option key={slot.inicio} value={label} disabled={!slot.disponible}>
-                  {label}
-                  {!slot.disponible ? ` · ${slot.motivo}` : ''}
+      <div className="appointment-form-sections">
+        <section className="appointment-form-section">
+          <header>
+            <h3>Tus datos</h3>
+            <p>Así podemos contactarte para confirmar la visita.</p>
+          </header>
+          <div className="appointment-fields appointment-fields--contact">
+            <FormField id="fullName" label="Nombre completo" required error={errors.fullName}>
+              <input
+                id="fullName"
+                name="fullName"
+                type="text"
+                autoComplete="name"
+                required
+                value={values.fullName}
+                onChange={(event) => updateField('fullName', event.target.value)}
+                aria-invalid={Boolean(errors.fullName)}
+                aria-describedby={errors.fullName ? 'fullName-error' : undefined}
+                className={controlClassName}
+              />
+            </FormField>
+            <FormField id="phone" label="Teléfono" required error={errors.phone}>
+              <input
+                id="phone"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                inputMode="tel"
+                required
+                value={values.phone}
+                onChange={(event) => updateField('phone', event.target.value)}
+                aria-invalid={Boolean(errors.phone)}
+                aria-describedby={errors.phone ? 'phone-error' : 'phone-hint'}
+                className={controlClassName}
+              />
+              {!errors.phone && (
+                <span id="phone-hint" className="sr-only">
+                  Incluye el código de país si aplica.
+                </span>
+              )}
+            </FormField>
+            <FormField id="email" label="Correo electrónico (opcional)" error={errors.email}>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={values.email}
+                onChange={(event) => updateField('email', event.target.value)}
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? 'email-error' : undefined}
+                className={controlClassName}
+              />
+            </FormField>
+          </div>
+        </section>
+
+        <section className="appointment-form-section">
+          <header>
+            <h3>Tu vehículo</h3>
+            <p>Con estos datos identificamos el auto que traerás.</p>
+          </header>
+          <div className="appointment-fields appointment-fields--vehicle">
+            <FormField
+              id="vehicleMake"
+              label="Marca del vehículo"
+              required
+              error={errors.vehicleMake}
+            >
+              <input
+                id="vehicleMake"
+                name="vehicleMake"
+                type="text"
+                required
+                value={values.vehicleMake}
+                onChange={(event) => updateField('vehicleMake', event.target.value)}
+                aria-invalid={Boolean(errors.vehicleMake)}
+                aria-describedby={errors.vehicleMake ? 'vehicleMake-error' : undefined}
+                className={controlClassName}
+              />
+            </FormField>
+            <FormField
+              id="vehicleModel"
+              label="Modelo del vehículo"
+              required
+              error={errors.vehicleModel}
+            >
+              <input
+                id="vehicleModel"
+                name="vehicleModel"
+                type="text"
+                required
+                value={values.vehicleModel}
+                onChange={(event) => updateField('vehicleModel', event.target.value)}
+                aria-invalid={Boolean(errors.vehicleModel)}
+                aria-describedby={errors.vehicleModel ? 'vehicleModel-error' : undefined}
+                className={controlClassName}
+              />
+            </FormField>
+            <FormField
+              id="vehicleYear"
+              label="Año del vehículo"
+              required
+              error={errors.vehicleYear}
+            >
+              <input
+                id="vehicleYear"
+                name="vehicleYear"
+                type="number"
+                inputMode="numeric"
+                min="1886"
+                max={new Date().getFullYear() + 1}
+                required
+                value={values.vehicleYear}
+                onChange={(event) => updateField('vehicleYear', event.target.value)}
+                aria-invalid={Boolean(errors.vehicleYear)}
+                aria-describedby={errors.vehicleYear ? 'vehicleYear-error' : undefined}
+                className={controlClassName}
+              />
+            </FormField>
+          </div>
+        </section>
+
+        <section className="appointment-form-section appointment-form-section--schedule">
+          <header>
+            <h3>Servicio y horario</h3>
+            <p>Elige un servicio y una fecha para consultar los espacios disponibles.</p>
+          </header>
+          <div className="appointment-fields appointment-fields--schedule">
+            <FormField id="service" label="Servicio solicitado" required error={errors.service}>
+              <select
+                id="service"
+                name="service"
+                required
+                disabled={servicesLoading || Boolean(servicesError)}
+                value={values.service}
+                onChange={(event) => updateField('service', event.target.value)}
+                aria-invalid={Boolean(errors.service)}
+                aria-describedby={errors.service ? 'service-error' : undefined}
+                className={controlClassName}
+              >
+                <option value="">
+                  {servicesLoading ? 'Cargando servicios…' : 'Selecciona un servicio'}
                 </option>
-              )
-            })}
-          </select>
-          {currentAvailability && (
-            <p className="text-xs text-slate-600">
-              {currentAvailability.mensaje ??
-                `Duración: ${currentAvailability.duracion} minutos · Hora de Honduras`}
-            </p>
-          )}
-          {availabilityError && (
-            <p role="alert" className="text-sm text-red-700">
-              {availabilityError}
-            </p>
-          )}
-        </FormField>
+                {services.map((service) => (
+                  <option key={service.id} value={service.id}>
+                    {service.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <FormField
+              id="preferredDate"
+              label="Fecha preferida"
+              required
+              error={errors.preferredDate}
+            >
+              <input
+                id="preferredDate"
+                name="preferredDate"
+                type="date"
+                min={getLocalDateValue()}
+                required
+                value={values.preferredDate}
+                onChange={(event) => updateField('preferredDate', event.target.value)}
+                aria-invalid={Boolean(errors.preferredDate)}
+                aria-describedby={errors.preferredDate ? 'preferredDate-error' : undefined}
+                className={controlClassName}
+              />
+            </FormField>
+            <FormField
+              id="preferredTime"
+              label="Hora preferida"
+              required
+              error={errors.preferredTime}
+            >
+              <select
+                id="preferredTime"
+                name="preferredTime"
+                required
+                disabled={availabilityLoading || Boolean(availabilityError) || !currentAvailability}
+                value={values.preferredTime}
+                onChange={(event) => updateField('preferredTime', event.target.value)}
+                aria-invalid={Boolean(errors.preferredTime)}
+                aria-describedby={errors.preferredTime ? 'preferredTime-error' : undefined}
+                className={controlClassName}
+              >
+                <option value="">
+                  {!values.preferredDate
+                    ? 'Elige primero una fecha'
+                    : !values.service
+                      ? 'Elige primero un servicio'
+                      : availabilityLoading
+                        ? 'Cargando horarios…'
+                        : !currentAvailability
+                          ? 'No se pudieron cargar los horarios'
+                          : currentAvailability.horarios.length === 0
+                            ? 'No hay horarios disponibles'
+                            : 'Selecciona una hora disponible'}
+                </option>
+                {currentAvailability?.horarios.map((slot) => {
+                  const label = new Intl.DateTimeFormat('es-HN', {
+                    timeZone: 'America/Tegucigalpa',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                  }).format(new Date(slot.inicio))
+                  return (
+                    <option key={slot.inicio} value={label} disabled={!slot.disponible}>
+                      {label}
+                      {!slot.disponible ? ` · ${slot.motivo}` : ''}
+                    </option>
+                  )
+                })}
+              </select>
+              {currentAvailability && (
+                <p className="text-xs text-slate-600">
+                  {currentAvailability.mensaje ??
+                    `Duración: ${currentAvailability.duracion} minutos · Hora de Honduras`}
+                </p>
+              )}
+              {availabilityError && (
+                <p role="alert" className="text-sm text-red-700">
+                  {availabilityError}
+                </p>
+              )}
+            </FormField>
+          </div>
+        </section>
+      </div>
+
+      <section className="appointment-notes">
+        <header>
+          <h3>Algo más que debamos saber</h3>
+          <p>Describe brevemente el problema o cualquier detalle útil.</p>
+        </header>
         <FormField id="notes" label="Observaciones">
           <textarea
             id="notes"
@@ -439,10 +479,10 @@ export function AppointmentForm() {
             className={`${controlClassName} min-h-28 resize-y`}
           />
         </FormField>
-      </div>
+      </section>
 
-      <div className="flex flex-col items-start gap-4 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-xl text-sm leading-6 text-slate-600">
+      <div className="appointment-form-submit">
+        <p className="appointment-form-submit__note">
           La solicitud se guardará en el taller y quedará pendiente de confirmación.
         </p>
         <button
@@ -450,17 +490,14 @@ export function AppointmentForm() {
           disabled={
             isSubmitting || servicesLoading || Boolean(servicesError) || services.length === 0
           }
-          className="inline-flex min-h-12 w-full items-center justify-center rounded-md bg-blue-700 px-6 py-3 font-bold text-white transition-colors hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
+          className="appointment-form-submit__button inline-flex min-h-12 w-full items-center justify-center rounded-md bg-blue-700 px-6 py-3 font-bold text-white transition-colors hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
         >
           {isSubmitting ? 'Enviando…' : 'Enviar solicitud de cita'}
         </button>
       </div>
 
       {submission && (
-        <div
-          role="status"
-          className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-4 leading-7 text-amber-950"
-        >
+        <div role="status" className="appointment-form-success">
           <p>
             Tu solicitud quedó registrada con estado <strong>{submission.status}</strong>.
           </p>

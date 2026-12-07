@@ -1,6 +1,6 @@
 import { Permission } from '../auth/PermissionGuard'
 import { AdminAvailability } from '../components/AdminAvailability'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
@@ -16,6 +16,23 @@ import { PageMetadata } from '../components/PageMetadata'
 import { supabase } from '../auth/supabaseClient'
 
 const appointmentCache = new Map<string, AdminAppointment[]>()
+type AppointmentFilter = 'TODAS' | 'PENDIENTE' | 'CONFIRMADA' | 'COMPLETADA' | 'CANCELADA'
+
+const appointmentFilters: Array<{ value: AppointmentFilter; label: string }> = [
+  { value: 'TODAS', label: 'Todas' },
+  { value: 'PENDIENTE', label: 'Pendientes' },
+  { value: 'CONFIRMADA', label: 'Confirmadas' },
+  { value: 'COMPLETADA', label: 'Completadas' },
+  { value: 'CANCELADA', label: 'Canceladas' },
+]
+
+const statusLabel: Record<AppointmentFilter, string> = {
+  TODAS: 'Todas',
+  PENDIENTE: 'Pendiente',
+  CONFIRMADA: 'Confirmada',
+  COMPLETADA: 'Completada',
+  CANCELADA: 'Cancelada',
+}
 
 function saveAppointmentsToCache(employeeId: string, appointments: AdminAppointment[]) {
   appointmentCache.delete(employeeId)
@@ -43,6 +60,8 @@ export function AdminPage() {
     supabase ? 'connecting' : 'offline',
   )
   const [receivableAlerts, setReceivableAlerts] = useState<Array<Receivable & { tipo: string }>>([])
+  const [filter, setFilter] = useState<AppointmentFilter>('TODAS')
+  const [search, setSearch] = useState('')
   const visibleAppointments = employee
     ? appointmentsEmployeeId === employee.id
       ? appointments
@@ -51,6 +70,41 @@ export function AdminPage() {
   const isLoading =
     employeeLoading ||
     Boolean(employee && !cachedAppointments && (loading || loadedEmployeeId !== employee.id))
+  const appointmentCounts = useMemo(
+    () => ({
+      TODAS: visibleAppointments.length,
+      PENDIENTE: visibleAppointments.filter((item) => item.status === 'PENDIENTE').length,
+      CONFIRMADA: visibleAppointments.filter((item) => item.status === 'CONFIRMADA').length,
+      COMPLETADA: visibleAppointments.filter((item) => item.status === 'COMPLETADA').length,
+      CANCELADA: visibleAppointments.filter((item) => item.status === 'CANCELADA').length,
+    }),
+    [visibleAppointments],
+  )
+  const filteredAppointments = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase('es-HN')
+    return visibleAppointments
+      .filter((appointment) => filter === 'TODAS' || appointment.status === filter)
+      .filter((appointment) => {
+        if (!query) return true
+        const haystack = [
+          appointment.customer.name,
+          appointment.customer.phone,
+          appointment.customer.email,
+          appointment.vehicle.make,
+          appointment.vehicle.model,
+          appointment.vehicle.year,
+          appointment.service.name,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLocaleLowerCase('es-HN')
+        return haystack.includes(query)
+      })
+      .sort(
+        (left, right) =>
+          new Date(left.requestedAt).getTime() - new Date(right.requestedAt).getTime(),
+      )
+  }, [filter, search, visibleAppointments])
 
   const refreshAppointments = useCallback(async () => {
     if (!session) return
@@ -176,161 +230,196 @@ export function AdminPage() {
         description="Panel privado para la gestión de citas de Claros Auto."
         indexable={false}
       />
-      <div className="admin-dashboard mx-auto max-w-6xl">
+      <div className="admin-dashboard mx-auto max-w-7xl">
         <AdminNavigation
-          title="Panel de citas"
+          title="Agenda de citas"
           employee={employee}
           onSignOut={() => {
             if (employee) appointmentCache.delete(employee.id)
             void signOut()
           }}
         />
-        <div className="admin-toolbar mb-5 flex flex-wrap items-center justify-between gap-3 text-sm">
-          <p className={realtimeStatus === 'live' ? 'text-green-800' : 'text-slate-600'}>
-            {realtimeStatus === 'live'
-              ? 'Citas actualizadas en tiempo real'
-              : realtimeStatus === 'connecting'
-                ? 'Conectando actualizaciones en tiempo real…'
-                : 'Actualización en tiempo real no disponible.'}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setShowAvailability((open) => !open)}
-              aria-expanded={showAvailability}
-              className="rounded-md border border-slate-300 bg-white px-3 py-2 font-semibold"
-            >
-              {showAvailability ? 'Ocultar disponibilidad' : 'Disponibilidad y reprogramación'}
-            </button>
+        <header className="admin-workspace-heading">
+          <div>
+            <h2>Solicitudes</h2>
+            <p>Revisa los datos y confirma cada visita con el cliente.</p>
+          </div>
+          <div className="admin-workspace-actions">
+            <span className={`admin-live-state admin-live-state--${realtimeStatus}`}>
+              <i aria-hidden="true" />
+              {realtimeStatus === 'live'
+                ? 'Actualizado al momento'
+                : realtimeStatus === 'connecting'
+                  ? 'Conectando…'
+                  : 'Actualización pausada'}
+            </span>
             <button
               type="button"
               onClick={() => void refreshAppointments()}
               disabled={refreshing}
-              className="rounded-md bg-slate-900 px-3 py-2 font-semibold text-white disabled:opacity-60"
+              className="admin-refresh"
             >
-              {refreshing ? 'Actualizando…' : 'Actualizar citas'}
+              {refreshing ? 'Actualizando…' : 'Actualizar'}
             </button>
           </div>
-        </div>
-        {session && showAvailability && (
-          <div className="mb-5">
-            <AdminAvailability token={session.access_token} />
-          </div>
-        )}
-        {error && (
-          <p
-            role="alert"
-            className="mb-5 rounded-md border border-red-300 bg-red-50 p-4 text-red-900"
-          >
-            {error}
-          </p>
-        )}
-        {employee?.role === 'ADMINISTRADOR' && (
-          <section className="admin-alerts mb-5 rounded-xl border border-amber-200 bg-amber-50 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-bold">Alertas de cuentas por cobrar</h2>
-              <Link
-                className="font-semibold text-blue-700 underline"
-                to="/admin/ventas/cuentas-por-cobrar"
-              >
-                Abrir cartera
-              </Link>
+        </header>
+        <section className="admin-appointment-workspace" aria-label="Gestión de citas">
+          <div className="admin-appointment-toolbar">
+            <div className="admin-filter-list" role="group" aria-label="Filtrar citas por estado">
+              {appointmentFilters.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  aria-pressed={filter === item.value}
+                  onClick={() => setFilter(item.value)}
+                  className="admin-filter-tab"
+                >
+                  {item.label}
+                  <span>{appointmentCounts[item.value]}</span>
+                </button>
+              ))}
             </div>
-            {receivableAlerts.length ? (
-              <ul className="mt-3 grid gap-2 md:grid-cols-2">
-                {receivableAlerts.slice(0, 6).map((alert, index) => (
-                  <li
-                    key={`${alert.id}-${alert.tipo}-${index}`}
-                    className="rounded border border-amber-200 bg-white p-3"
-                  >
-                    <Link
-                      className="font-semibold text-blue-700 underline"
-                      to={
-                        alert.clienteId
-                          ? `/admin/ventas/cuentas-por-cobrar/clientes/${alert.clienteId}`
-                          : `/admin/ventas/${alert.id}`
-                      }
-                    >
-                      {alert.numeroVenta} · {alert.cliente?.name ?? 'Sin cliente'}
-                    </Link>
-                    <p className="mt-1 text-sm text-slate-600">
-                      {alert.tipo.replaceAll('_', ' ')} · saldo HNL {alert.saldoPendiente}
+            <label className="admin-search">
+              <span className="sr-only">Buscar citas</span>
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <circle cx="8.5" cy="8.5" r="5.5" />
+                <path d="m13 13 4 4" />
+              </svg>
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Cliente, vehículo, teléfono o servicio"
+              />
+            </label>
+          </div>
+          <div className="admin-appointment-list-heading">
+            <h3>{filter === 'TODAS' ? 'Todas las solicitudes' : statusLabel[filter]}</h3>
+            <button
+              type="button"
+              onClick={() => setShowAvailability((open) => !open)}
+              aria-expanded={showAvailability}
+              className="admin-availability-toggle"
+            >
+              {showAvailability ? 'Cerrar disponibilidad' : 'Ver disponibilidad y reprogramar'}
+            </button>
+          </div>
+          {session && showAvailability && <AdminAvailability token={session.access_token} />}
+          {employee?.role === 'ADMINISTRADOR' && (
+            <div className="admin-receivables-notice">
+              <div>
+                <strong>Seguimiento de cobros</strong>
+                <span>
+                  {receivableAlerts.length
+                    ? `${receivableAlerts.length} cuenta${receivableAlerts.length === 1 ? '' : 's'} requiere${receivableAlerts.length === 1 ? '' : 'n'} atención`
+                    : 'Sin cuentas que requieran atención'}
+                </span>
+              </div>
+              <Link to="/admin/ventas/cuentas-por-cobrar">Abrir cartera</Link>
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="admin-error">
+              {error}
+            </p>
+          )}
+          <div className="admin-appointment-column-headings" aria-hidden="true">
+            <span>Cliente y vehículo</span>
+            <span>Servicio</span>
+            <span>Fecha solicitada</span>
+            <span>Estado</span>
+            <span>Acciones</span>
+          </div>
+          {isLoading ? (
+            <p role="status" className="admin-list-message">
+              Cargando solicitudes…
+            </p>
+          ) : error && visibleAppointments.length === 0 ? null : filteredAppointments.length ===
+            0 ? (
+            <div className="admin-list-message">
+              <strong>
+                {search || filter !== 'TODAS' ? 'No hay coincidencias' : 'Aún no hay solicitudes'}
+              </strong>
+              <span>
+                {search || filter !== 'TODAS'
+                  ? 'Prueba con otro término o cambia el filtro.'
+                  : 'Las nuevas citas aparecerán aquí.'}
+              </span>
+            </div>
+          ) : (
+            <div className="admin-appointment-rows">
+              {filteredAppointments.map((appointment) => (
+                <article key={appointment.id} className="admin-appointment-row">
+                  <div className="admin-appointment-customer">
+                    <h4>{appointment.customer.name}</h4>
+                    <p>
+                      {appointment.vehicle.make} {appointment.vehicle.model} ·{' '}
+                      {appointment.vehicle.year}
                     </p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-sm text-slate-600">No hay alertas actualmente.</p>
-            )}
-          </section>
-        )}
-        {isLoading ? (
-          <p role="status">Cargando citas…</p>
-        ) : !error && visibleAppointments.length === 0 ? (
-          <p className="admin-empty rounded-xl border border-slate-200 bg-white p-8 text-slate-600">
-            Todavía no hay citas registradas.
-          </p>
-        ) : (
-          <section aria-label="Solicitudes de cita" className="grid gap-4">
-            {visibleAppointments.map((appointment) => (
-              <article
-                key={appointment.id}
-                className="admin-appointment rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-bold">{appointment.customer.name}</h2>
-                    <p className="text-sm text-slate-600">
-                      {appointment.service.name} · {appointment.vehicle.make}{' '}
-                      {appointment.vehicle.model} ({appointment.vehicle.year})
-                    </p>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <p>
                       {appointment.customer.phone}
                       {appointment.customer.email ? ` · ${appointment.customer.email}` : ''}
                     </p>
-                    <p className="mt-2 text-sm font-semibold">
-                      Preferida:{' '}
-                      {new Intl.DateTimeFormat('es-HN', {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      }).format(new Date(appointment.requestedAt))}
-                    </p>
                     {appointment.notes && (
-                      <p className="mt-2 text-sm">Notas: {appointment.notes}</p>
+                      <p className="admin-appointment-note">Observaciones: {appointment.notes}</p>
                     )}
                   </div>
-                  <span
-                    className={`admin-status-pill rounded-full px-3 py-1 text-sm font-bold admin-status-pill--${appointment.status.toLowerCase()}`}
-                  >
-                    {appointment.status}
-                  </span>
-                </div>
-                {appointment.status === 'PENDIENTE' && (
-                  <div className="mt-4 flex gap-3">
-                    <Permission code="citas.editar">
-                      <button
-                        disabled={pendingId === appointment.id}
-                        onClick={() => void updateStatus(appointment, 'CONFIRMADA')}
-                        className="rounded-md bg-blue-700 px-4 py-2 font-bold text-white disabled:opacity-50"
-                      >
-                        Confirmar
-                      </button>
-                    </Permission>
-                    <Permission code="citas.cancelar">
-                      <button
-                        disabled={pendingId === appointment.id}
-                        onClick={() => void updateStatus(appointment, 'CANCELADA')}
-                        className="rounded-md border border-red-300 px-4 py-2 font-bold text-red-800 disabled:opacity-50"
-                      >
-                        Cancelar
-                      </button>
-                    </Permission>
+                  <div className="admin-appointment-service">
+                    <span className="admin-mobile-label">Servicio</span>
+                    <strong>{appointment.service.name}</strong>
                   </div>
-                )}
-              </article>
-            ))}
-          </section>
-        )}
+                  <div className="admin-appointment-date">
+                    <span className="admin-mobile-label">Fecha solicitada</span>
+                    <strong>
+                      {new Intl.DateTimeFormat('es-HN', {
+                        timeZone: 'America/Tegucigalpa',
+                        dateStyle: 'medium',
+                      }).format(new Date(appointment.requestedAt))}
+                    </strong>
+                    <span>
+                      {new Intl.DateTimeFormat('es-HN', {
+                        timeZone: 'America/Tegucigalpa',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      }).format(new Date(appointment.requestedAt))}
+                    </span>
+                  </div>
+                  <span
+                    className={`admin-status-pill admin-status-pill--${appointment.status.toLowerCase()}`}
+                  >
+                    {statusLabel[appointment.status]}
+                  </span>
+                  <div className="admin-appointment-actions">
+                    {appointment.status === 'PENDIENTE' ? (
+                      <>
+                        <Permission code="citas.editar">
+                          <button
+                            disabled={pendingId === appointment.id}
+                            onClick={() => void updateStatus(appointment, 'CONFIRMADA')}
+                            className="admin-confirm-button"
+                          >
+                            {pendingId === appointment.id ? 'Guardando…' : 'Confirmar'}
+                          </button>
+                        </Permission>
+                        <Permission code="citas.cancelar">
+                          <button
+                            disabled={pendingId === appointment.id}
+                            onClick={() => void updateStatus(appointment, 'CANCELADA')}
+                            className="admin-cancel-button"
+                          >
+                            Cancelar
+                          </button>
+                        </Permission>
+                      </>
+                    ) : (
+                      <span className="admin-action-complete">Sin acciones</span>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
     </main>
   )

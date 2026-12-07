@@ -52,7 +52,8 @@ export function AdminNavigation({ title, employee, onSignOut }: AdminNavigationP
           </div>
           {employee && (
             <p className="admin-header__employee">
-              {employee.displayName ?? employee.email} · {employee.role}
+              {employee.displayName ?? employee.email} ·{' '}
+              {employee.role === 'ADMINISTRADOR' ? 'Administrador' : 'Recepcionista'}
             </p>
           )}
         </div>
