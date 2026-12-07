@@ -1,38 +1,40 @@
+import { lazy, Suspense } from 'react'
 import { PermissionGuard } from './auth/PermissionGuard'
-import { RolePermissionsPage } from './pages/RolePermissionsPage'
-import { StaffUsersPage } from './pages/StaffUsersPage'
 import { StaffAccessPage } from './pages/StaffAccessPage'
-import { SettingsGeneralPage } from './pages/SettingsGeneralPage'
 import { Route, Routes } from 'react-router-dom'
 import { PublicLayout } from './layouts/PublicLayout'
 import { AppointmentsPage } from './pages/AppointmentsPage'
-import { AdminPage } from './pages/AdminPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ServicesPage } from './pages/ServicesPage'
-import { WorkOrdersPage } from './pages/WorkOrdersPage'
-import { InventoryPage } from './pages/InventoryPage'
-import { InventoryCategoriesPage } from './pages/InventoryCategoriesPage'
-import { InventoryPartsPage } from './pages/InventoryPartsPage'
-import { InventoryMovementsPage } from './pages/InventoryMovementsPage'
-import { SalesPage } from './pages/SalesPage'
-import { DirectSalePage } from './pages/DirectSalePage'
-import { WorkOrderBillingPage } from './pages/WorkOrderBillingPage'
-import { SalePaymentPage } from './pages/SalePaymentPage'
-import { PaymentsPage } from './pages/PaymentsPage'
-import { ReceivablesPage } from './pages/ReceivablesPage'
-import { CashDeskPage } from './pages/CashDeskPage'
-import { CashOpeningPage } from './pages/CashOpeningPage'
-import { CashExpensePage } from './pages/CashExpensePage'
-import { CashArqueoPage } from './pages/CashArqueoPage'
-import { CashClosePage } from './pages/CashClosePage'
-import { CashHistoryPage } from './pages/CashHistoryPage'
-import { CashReportsPage } from './pages/CashReportsPage'
+
+const RolePermissionsPage = lazy(() => import('./pages/RolePermissionsPage').then(({ RolePermissionsPage }) => ({ default: RolePermissionsPage })))
+const StaffUsersPage = lazy(() => import('./pages/StaffUsersPage').then(({ StaffUsersPage }) => ({ default: StaffUsersPage })))
+const SettingsGeneralPage = lazy(() => import('./pages/SettingsGeneralPage').then(({ SettingsGeneralPage }) => ({ default: SettingsGeneralPage })))
+const AdminPage = lazy(() => import('./pages/AdminPage').then(({ AdminPage }) => ({ default: AdminPage })))
+const WorkOrdersPage = lazy(() => import('./pages/WorkOrdersPage').then(({ WorkOrdersPage }) => ({ default: WorkOrdersPage })))
+const InventoryPage = lazy(() => import('./pages/InventoryPage').then(({ InventoryPage }) => ({ default: InventoryPage })))
+const InventoryCategoriesPage = lazy(() => import('./pages/InventoryCategoriesPage').then(({ InventoryCategoriesPage }) => ({ default: InventoryCategoriesPage })))
+const InventoryPartsPage = lazy(() => import('./pages/InventoryPartsPage').then(({ InventoryPartsPage }) => ({ default: InventoryPartsPage })))
+const InventoryMovementsPage = lazy(() => import('./pages/InventoryMovementsPage').then(({ InventoryMovementsPage }) => ({ default: InventoryMovementsPage })))
+const SalesPage = lazy(() => import('./pages/SalesPage').then(({ SalesPage }) => ({ default: SalesPage })))
+const DirectSalePage = lazy(() => import('./pages/DirectSalePage').then(({ DirectSalePage }) => ({ default: DirectSalePage })))
+const WorkOrderBillingPage = lazy(() => import('./pages/WorkOrderBillingPage').then(({ WorkOrderBillingPage }) => ({ default: WorkOrderBillingPage })))
+const SalePaymentPage = lazy(() => import('./pages/SalePaymentPage').then(({ SalePaymentPage }) => ({ default: SalePaymentPage })))
+const PaymentsPage = lazy(() => import('./pages/PaymentsPage').then(({ PaymentsPage }) => ({ default: PaymentsPage })))
+const ReceivablesPage = lazy(() => import('./pages/ReceivablesPage').then(({ ReceivablesPage }) => ({ default: ReceivablesPage })))
+const CashDeskPage = lazy(() => import('./pages/CashDeskPage').then(({ CashDeskPage }) => ({ default: CashDeskPage })))
+const CashOpeningPage = lazy(() => import('./pages/CashOpeningPage').then(({ CashOpeningPage }) => ({ default: CashOpeningPage })))
+const CashExpensePage = lazy(() => import('./pages/CashExpensePage').then(({ CashExpensePage }) => ({ default: CashExpensePage })))
+const CashArqueoPage = lazy(() => import('./pages/CashArqueoPage').then(({ CashArqueoPage }) => ({ default: CashArqueoPage })))
+const CashClosePage = lazy(() => import('./pages/CashClosePage').then(({ CashClosePage }) => ({ default: CashClosePage })))
+const CashHistoryPage = lazy(() => import('./pages/CashHistoryPage').then(({ CashHistoryPage }) => ({ default: CashHistoryPage })))
+const CashReportsPage = lazy(() => import('./pages/CashReportsPage').then(({ CashReportsPage }) => ({ default: CashReportsPage })))
 
 export function App() {
   return (
-    <PermissionGuard><Routes>
+    <PermissionGuard><Suspense fallback={<main role="status" className="p-8">Cargando página…</main>}><Routes>
       <Route path="/admin/configuracion/permisos" element={<RolePermissionsPage />} />
       <Route path="/admin/configuracion/usuarios" element={<StaffUsersPage />} />
       <Route path="/admin/perfil" element={<StaffUsersPage personal />} />
@@ -69,6 +71,6 @@ export function App() {
         <Route path="/citas" element={<AppointmentsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
-    </Routes></PermissionGuard>
+    </Routes></Suspense></PermissionGuard>
   )
 }

@@ -570,6 +570,7 @@ model Venta {
   movimientosCaja MovimientoCaja[]
 
   @@index([estado, fechaCreacion(sort: Desc)])
+  @@index([estado, fechaConfirmacion], map: "Venta_estado_fechaConfirmacion_idx")
   @@index([tipoVenta, fechaCreacion(sort: Desc)])
   @@index([clienteId, fechaCreacion(sort: Desc)])
   @@index([usuarioRegistroId, fechaCreacion(sort: Desc)])
@@ -682,6 +683,7 @@ model Pago {
 
   @@unique([operacionCobroId, numeroPago])
   @@index([ventaId, fechaRegistro(sort: Desc)])
+  @@index([fechaRegistro], map: "Pago_fechaRegistro_idx")
   @@index([metodoPago, fechaRegistro(sort: Desc)])
   @@index([usuarioRegistroId, fechaRegistro(sort: Desc)])
 }

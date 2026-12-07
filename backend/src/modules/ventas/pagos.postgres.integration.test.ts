@@ -58,6 +58,43 @@ run('integración PostgreSQL de cobros', () => {
 
   afterAll(async () => { await prisma.$disconnect() })
 
+  it('concilia L 500 en efectivo y L 930 por transferencia sin duplicar efectivo', async () => {
+    const customer = await prisma.customer.create({
+      data: { name: 'Cliente conciliación de prueba', phone: `+504${Date.now()}` },
+    })
+    const { userId, sale } = await saleFixture('1430.00', 'CONFIRMADA', customer.id)
+    const before = await prisma.movimientoCaja.aggregate({
+      where: { tipoMovimiento: 'INGRESO', concepto: { in: ['COBRO_VENTA', 'COBRO_ABONO'] } },
+      _sum: { monto: true },
+    })
+    const cash = await registrarCobro(sale.id, userId, {
+      claveIdempotencia: randomUUID(),
+      pagos: [{ metodoPago: 'EFECTIVO', monto: '500.00' }],
+      efectivoRecibido: '500.00',
+    })
+    expect(cash.totalCobrado).toBe('500.00')
+    expect((await consultarResumenPago(sale.id)).saldoPendiente).toBe('930.00')
+
+    const transfer = await registrarCobro(sale.id, userId, {
+      claveIdempotencia: randomUUID(),
+      efectivoRecibido: '0.00',
+      pagos: [{ metodoPago: 'TRANSFERENCIA_BANCARIA', monto: '930.00', referencia: 'TRX-PRUEBA', entidadBancaria: 'Banco de prueba' }],
+    })
+    expect(transfer.totalCobrado).toBe('930.00')
+    expect((await consultarResumenPago(sale.id))).toMatchObject({
+      totalPagado: '1430.00', saldoPendiente: '0.00', estadoPago: 'PAGADO',
+    })
+    const movements = await prisma.movimientoCaja.findMany({ where: { ventaId: sale.id } })
+    expect(movements).toHaveLength(1)
+    expect(movements[0]?.monto.toFixed(2)).toBe('500.00')
+    const after = await prisma.movimientoCaja.aggregate({
+      where: { tipoMovimiento: 'INGRESO', concepto: { in: ['COBRO_VENTA', 'COBRO_ABONO'] } },
+      _sum: { monto: true },
+    })
+    expect(after._sum.monto!.minus(before._sum.monto ?? 0).toFixed(2)).toBe('500.00')
+    expect(await prisma.movimientoInventario.count({ where: { ventaId: sale.id } })).toBe(0)
+  })
+
   it('registra el efectivo como importe asignado y calcula el cambio', async () => {
     const { userId, sale } = await saleFixture('1430.00')
     const operation = await registrarCobro(sale.id, userId, {

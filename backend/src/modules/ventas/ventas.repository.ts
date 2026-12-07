@@ -207,18 +207,38 @@ function estadoPagoVenta(total: Prisma.Decimal, pagos: Prisma.Decimal[]) {
 export async function consultarResumenFiltradoVentas(filters: FiltrosVentas) {
   const where = crearWhereVentas(filters)
   const saleWhere = { AND: [where, { estado: 'CONFIRMADA' as const }] }
-  const rows = await prisma.venta.findMany({ where, select: { id: true, estado: true, total: true, pagos: { select: { monto: true } } } })
-  const selectedRows = filters.estadoPago ? rows.filter((row) => estadoPagoVenta(row.total, row.pagos.map((payment) => payment.monto)) === filters.estadoPago) : rows
-  const confirmed = selectedRows.filter((row) => row.estado === 'CONFIRMADA')
   const dateFilter: Prisma.DateTimeFilter = {}
   if (filters.fechaPagoDesde) dateFilter.gte = dateBoundary(filters.fechaPagoDesde)
   if (filters.fechaPagoHasta) dateFilter.lt = dateBoundary(filters.fechaPagoHasta, true)
   const paymentWhere: Prisma.PagoWhereInput = {
     venta: { is: saleWhere },
-    ...(filters.estadoPago ? { ventaId: { in: confirmed.map((row) => row.id) } } : {}),
   }
   if (Object.keys(dateFilter).length) paymentWhere.fechaRegistro = dateFilter
   if (filters.metodoPago) paymentWhere.metodoPago = filters.metodoPago
+  if (!filters.estadoPago) {
+    const [groups, allPayments, payments] = await Promise.all([
+      prisma.venta.groupBy({ by: ['estado'], where, _count: { _all: true }, _sum: { total: true } }),
+      prisma.pago.aggregate({ where: { venta: { is: saleWhere } }, _sum: { monto: true } }),
+      prisma.pago.aggregate({ where: paymentWhere, _sum: { monto: true }, _count: { id: true } }),
+    ])
+    const count = (estado: 'CONFIRMADA' | 'BORRADOR' | 'ANULADA') => groups.find((group) => group.estado === estado)?._count._all ?? 0
+    const confirmedTotal = groups.find((group) => group.estado === 'CONFIRMADA')?._sum.total ?? new Prisma.Decimal(0)
+    return {
+      ventasEncontradas: groups.reduce((sum, group) => sum + group._count._all, 0),
+      ventasConfirmadas: count('CONFIRMADA'),
+      ventasBorrador: count('BORRADOR'),
+      ventasAnuladas: count('ANULADA'),
+      totalVentasConfirmadas: confirmedTotal.toFixed(2),
+      saldoPendiente: confirmedTotal.minus(allPayments._sum.monto ?? 0).toFixed(2),
+      cobrosEnPeriodo: Number(payments._count.id),
+      totalCobradoEnPeriodo: (payments._sum.monto ?? new Prisma.Decimal(0)).toFixed(2),
+      moneda: 'HNL' as const,
+    }
+  }
+  const rows = await prisma.venta.findMany({ where, select: { id: true, estado: true, total: true, pagos: { select: { monto: true } } } })
+  const selectedRows = rows.filter((row) => estadoPagoVenta(row.total, row.pagos.map((payment) => payment.monto)) === filters.estadoPago)
+  const confirmed = selectedRows.filter((row) => row.estado === 'CONFIRMADA')
+  paymentWhere.ventaId = { in: confirmed.map((row) => row.id) }
   const payments = await prisma.pago.aggregate({ where: paymentWhere, _sum: { monto: true }, _count: { id: true } })
   const confirmedTotal = confirmed.reduce((sum, row) => sum.plus(row.total), new Prisma.Decimal(0))
   const balance = confirmed.reduce((sum, row) => sum.plus(calcularSaldoPendienteVenta(row.total, row.pagos.map((payment) => payment.monto))), new Prisma.Decimal(0))

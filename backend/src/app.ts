@@ -5,9 +5,10 @@ import cors from 'cors'
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { errorHandler } from './middleware/errorHandler.js'
+import { requestTelemetry } from './middleware/requestTelemetry.js'
 import { crearRutasCitas } from './modules/citas/cita.routes.js'
 import { crearRutasServicios } from './modules/servicios/servicio.routes.js'
-import { healthRouter } from './routes/health.js'
+import { createHealthRouter } from './routes/health.js'
 import { apiConfig } from './config/api.js'
 import { HttpError } from './utils/httpError.js'
 import { createAuthRouter } from './modules/auth/auth.routes.js'
@@ -40,11 +41,14 @@ export type ApiDependencies = {
 
 export type AppOptions = {
   allowedOrigins?: ReadonlySet<string>
+  readyCheck?: () => Promise<void>
 }
 
 export function createApp(dependencies: ApiDependencies = {}, options: AppOptions = {}) {
   const app = express()
   const allowedOrigins = options.allowedOrigins ?? apiConfig.allowedOrigins
+
+  app.use(requestTelemetry)
 
   app.use(
     cors({
@@ -64,14 +68,23 @@ export function createApp(dependencies: ApiDependencies = {}, options: AppOption
       },
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Accept', 'Authorization', 'Content-Type', 'X-Requested-With'],
+      exposedHeaders: ['X-Request-Id'],
       maxAge: 600,
     } satisfies CorsOptions),
   )
   app.use(express.json({ limit: '16kb' }))
+  const healthRouter = createHealthRouter(options.readyCheck)
+  app.use(healthRouter)
   app.use('/api', healthRouter)
-  app.use('/api/usuarios', usuariosRouter(dependencies.authenticateEmployee ?? authenticateEmployee))
-  app.use('/api/configuracion', configuracionRouter(dependencies.authenticateEmployee ?? authenticateEmployee))
-  app.use('/api',permisosRouter(dependencies.authenticateEmployee ?? authenticateEmployee))
+  app.use(
+    '/api/usuarios',
+    usuariosRouter(dependencies.authenticateEmployee ?? authenticateEmployee),
+  )
+  app.use(
+    '/api/configuracion',
+    configuracionRouter(dependencies.authenticateEmployee ?? authenticateEmployee),
+  )
+  app.use('/api', permisosRouter(dependencies.authenticateEmployee ?? authenticateEmployee))
   app.use('/api/auth', createAuthRouter(dependencies.authenticateEmployee))
   app.use(
     '/api/ventas',
@@ -80,9 +93,18 @@ export function createApp(dependencies: ApiDependencies = {}, options: AppOption
       dependencies.ventas,
     ),
   )
-  app.use('/api/cuentas-por-cobrar', crearRutasCuentasPorCobrar(dependencies.authenticateEmployee ?? authenticateEmployee))
-  app.use('/api/caja', crearRutasCaja(dependencies.authenticateEmployee ?? authenticateEmployee, dependencies.caja))
-  app.use('/api/reportes/caja', crearRutasReportesCaja(dependencies.authenticateEmployee ?? authenticateEmployee))
+  app.use(
+    '/api/cuentas-por-cobrar',
+    crearRutasCuentasPorCobrar(dependencies.authenticateEmployee ?? authenticateEmployee),
+  )
+  app.use(
+    '/api/caja',
+    crearRutasCaja(dependencies.authenticateEmployee ?? authenticateEmployee, dependencies.caja),
+  )
+  app.use(
+    '/api/reportes/caja',
+    crearRutasReportesCaja(dependencies.authenticateEmployee ?? authenticateEmployee),
+  )
   app.use(
     '/api/admin',
     createAdminRouter(

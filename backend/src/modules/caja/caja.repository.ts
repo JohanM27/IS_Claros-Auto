@@ -12,16 +12,20 @@ function money(value: { toFixed: (places: number) => string } | null | undefined
   return value?.toFixed(2) ?? '0.00'
 }
 
-async function resumenMovimientos(sesionCajaId: string) {
-  const groups = await prisma.movimientoCaja.groupBy({
-    by: ['tipoMovimiento'],
-    where: { sesionCajaId },
+async function cargarResumenesMovimientos(sesionCajaIds: string[]) {
+  return prisma.movimientoCaja.groupBy({
+    by: ['sesionCajaId', 'tipoMovimiento'],
+    where: { sesionCajaId: { in: sesionCajaIds } },
     _sum: { monto: true },
     _count: { _all: true },
   })
+}
+
+type GrupoMovimiento = Awaited<ReturnType<typeof cargarResumenesMovimientos>>[number]
+
+function resumenMovimientos(groups: GrupoMovimiento[], fondo: Prisma.Decimal) {
   const ingresos = groups.find((group) => group.tipoMovimiento === 'INGRESO')
   const egresos = groups.find((group) => group.tipoMovimiento === 'EGRESO')
-  const fondo = (await prisma.sesionCaja.findUniqueOrThrow({ where: { id: sesionCajaId }, select: { fondoInicial: true } })).fondoInicial
   const totalIngresos = ingresos?._sum.monto
   const totalEgresos = egresos?._sum.monto
   return {
@@ -101,8 +105,8 @@ function serializarArqueo(arqueo: ArqueoRecord) {
   }
 }
 
-async function serializeSession(session: SessionRecord) {
-  const movementTotals = await resumenMovimientos(session.id)
+async function serializeSession(session: SessionRecord, groups?: GrupoMovimiento[]) {
+  const movementTotals = resumenMovimientos(groups ?? await cargarResumenesMovimientos([session.id]), session.fondoInicial)
   return {
     id: session.id,
     numeroSesion: session.numeroSesion,
@@ -176,7 +180,14 @@ export async function listarSesionesCaja(employee: EmployeeIdentity, page: numbe
     prisma.sesionCaja.count({ where }),
     prisma.sesionCaja.findMany({ where, skip: (page - 1) * pageSize, take: pageSize, orderBy: [{ fechaApertura: filters.orden === 'antiguo' ? 'asc' : 'desc' }, { id: 'desc' }], include: sessionInclude }),
   ])
-  const data = await Promise.all(rows.map(serializeSession))
+  const groups = rows.length ? await cargarResumenesMovimientos(rows.map((row) => row.id)) : []
+  const groupsBySession = new Map<string, GrupoMovimiento[]>()
+  for (const group of groups) {
+    const sessionGroups = groupsBySession.get(group.sesionCajaId) ?? []
+    sessionGroups.push(group)
+    groupsBySession.set(group.sesionCajaId, sessionGroups)
+  }
+  const data = await Promise.all(rows.map((row) => serializeSession(row, groupsBySession.get(row.id) ?? [])))
   return { data, pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) } }
 }
 
