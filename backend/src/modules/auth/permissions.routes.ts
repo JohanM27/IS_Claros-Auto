@@ -68,7 +68,7 @@ export function permisosRouter(auth: RequestHandler) {
           )
         const input = updateSchema.parse(action ? { ...req.body, revocados: [] } : req.body)
         const row = await prisma.$transaction(async (tx) => {
-          await tx.$queryRaw`SELECT pg_advisory_xact_lock(81910084)`
+          await tx.$queryRaw`WITH permission_lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(81910084)) SELECT 1 FROM permission_lock`
           const previous = await tx.configuracionPermisos.findUnique({
             where: { rol: 'RECEPCIONISTA' },
           })

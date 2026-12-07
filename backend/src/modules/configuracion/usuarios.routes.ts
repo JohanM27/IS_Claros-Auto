@@ -9,7 +9,7 @@ import { assertAccountChange, personSchema, staffRole, userSchema } from './usua
 import { checkAuthError, staffAuthProvider } from './usuarios.provider.js'
 
 const selection={userId:true,firstName:true,lastName:true,displayName:true,email:true,phone:true,role:true,active:true,invitationStatus:true,createdAt:true,updatedAt:true} as const
-const accountLock=async(tx:Prisma.TransactionClient)=>{await tx.$queryRaw`SELECT pg_advisory_xact_lock(81910083)`}
+const accountLock=async(tx:Prisma.TransactionClient)=>{await tx.$queryRaw`WITH account_lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(81910083)) SELECT 1 FROM account_lock`}
 async function completeProvision(jobId:string,authId:string){
  return prisma.$transaction(async tx=>{
   await accountLock(tx)
