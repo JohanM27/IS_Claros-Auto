@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ApiError, createAppointment, getAvailability, getServices, type Availability } from '../services/api'
+import {
+  ApiError,
+  createAppointment,
+  getAvailability,
+  getServices,
+  type Availability,
+} from '../services/api'
 import type {
   AppointmentErrors,
   AppointmentField,
@@ -71,9 +77,10 @@ const backendFieldToForm: Record<string, AppointmentField> = {
 export function AppointmentForm() {
   const [searchParams] = useSearchParams()
   const requestedServiceSlug = searchParams.get('servicio') ?? ''
-  const reservationKey=useRef(crypto.randomUUID())
-  const [availability,setAvailability]=useState<Availability|null>(null)
-  const [availabilityError,setAvailabilityError]=useState('')
+  const reservationKey = useRef(crypto.randomUUID())
+  const [availability, setAvailability] = useState<Availability | null>(null)
+  const [availabilityLoading, setAvailabilityLoading] = useState(false)
+  const [availabilityError, setAvailabilityError] = useState('')
   const [services, setServices] = useState<Service[]>([])
   const [servicesLoading, setServicesLoading] = useState(true)
   const [servicesError, setServicesError] = useState('')
@@ -104,16 +111,46 @@ export function AppointmentForm() {
     }
   }, [requestedServiceSlug])
 
-  useEffect(()=>{
-    if(!values.preferredDate||!values.service)return
-    let active=true
-    void getAvailability(values.preferredDate,values.service).then(data=>{if(active){setAvailability(data);setAvailabilityError('')}}).catch(e=>{if(active){setAvailability(null);setAvailabilityError(e instanceof Error?e.message:'No se pudo consultar disponibilidad.')}})
-    return ()=>{active=false}
-  },[values.preferredDate,values.service])
+  useEffect(() => {
+    if (!values.preferredDate || !values.service) {
+      setAvailability(null)
+      setAvailabilityError('')
+      setAvailabilityLoading(false)
+      return
+    }
+    let active = true
+    setAvailabilityLoading(true)
+    setAvailabilityError('')
+    void getAvailability(values.preferredDate, values.service)
+      .then((data) => {
+        if (active) {
+          setAvailability(data)
+          setAvailabilityError('')
+        }
+      })
+      .catch((e) => {
+        if (active) {
+          setAvailability(null)
+          setAvailabilityError(
+            e instanceof Error ? e.message : 'No se pudo consultar disponibilidad.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) setAvailabilityLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [values.preferredDate, values.service])
   function updateField(field: AppointmentField, value: string) {
-    const updatedValues = { ...values, [field]: value, ...(['preferredDate','service'].includes(field)?{preferredTime:''}:{}) }
-    if(['preferredDate','service'].includes(field))setAvailability(null)
-    reservationKey.current=crypto.randomUUID()
+    const updatedValues = {
+      ...values,
+      [field]: value,
+      ...(['preferredDate', 'service'].includes(field) ? { preferredTime: '' } : {}),
+    }
+    if (['preferredDate', 'service'].includes(field)) setAvailability(null)
+    reservationKey.current = crypto.randomUUID()
     setValues(updatedValues)
     setSubmission(null)
     setRequestError('')
@@ -139,7 +176,7 @@ export function AppointmentForm() {
 
     setIsSubmitting(true)
     try {
-      const result = await createAppointment(values,reservationKey.current)
+      const result = await createAppointment(values, reservationKey.current)
       setSubmission(result)
       setValues(initialValues)
       setErrors({})
@@ -168,8 +205,10 @@ export function AppointmentForm() {
   return (
     <form noValidate onSubmit={handleSubmit} className="space-y-8">
       <div>
-        <h2 className="text-xl font-bold text-slate-950">Tus datos</h2>
-        <p className="mt-1 text-sm text-slate-600">Los campos marcados con * son obligatorios.</p>
+        <h3 className="text-base font-extrabold text-slate-950">Sobre ti y tu vehículo</h3>
+        <p className="mt-1 text-sm text-slate-600">
+          Completa tus datos de contacto y la información básica del auto.
+        </p>
       </div>
 
       {errorEntries.length > 0 && (
@@ -321,6 +360,12 @@ export function AppointmentForm() {
             ))}
           </select>
         </FormField>
+        <div className="sm:col-span-2 mt-2 border-t border-slate-200 pt-5">
+          <h3 className="text-base font-extrabold text-slate-950">Cuándo podemos atenderte</h3>
+          <p className="mt-1 text-sm text-slate-600">
+            Primero elige el servicio y el día para mostrarte las horas disponibles.
+          </p>
+        </div>
         <FormField id="preferredDate" label="Fecha preferida" required error={errors.preferredDate}>
           <input
             id="preferredDate"
@@ -340,14 +385,52 @@ export function AppointmentForm() {
             id="preferredTime"
             name="preferredTime"
             required
+            disabled={availabilityLoading || Boolean(availabilityError) || !availability}
             value={values.preferredTime}
             onChange={(event) => updateField('preferredTime', event.target.value)}
             aria-invalid={Boolean(errors.preferredTime)}
             aria-describedby={errors.preferredTime ? 'preferredTime-error' : undefined}
             className={controlClassName}
-          ><option value="">Selecciona un horario disponible</option>{availability?.horarios.map(slot=>{const label=new Intl.DateTimeFormat('es-HN',{timeZone:'America/Tegucigalpa',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(slot.inicio));return <option key={slot.inicio} value={label} disabled={!slot.disponible}>{label}{!slot.disponible?' · '+slot.motivo:''}</option>})}</select>
-          {availability&&<p>{availability.mensaje??('Duración: '+availability.duracion+' minutos · Hora de Honduras')}</p>}
-          {availabilityError&&<p role="alert">{availabilityError}</p>}
+          >
+            <option value="">
+              {!values.preferredDate
+                ? 'Elige primero una fecha'
+                : !values.service
+                  ? 'Elige primero un servicio'
+                  : availabilityLoading
+                    ? 'Cargando horarios…'
+                    : !availability
+                      ? 'No se pudieron cargar los horarios'
+                      : availability.horarios.length === 0
+                        ? 'No hay horarios disponibles'
+                        : 'Selecciona una hora disponible'}
+            </option>
+            {availability?.horarios.map((slot) => {
+              const label = new Intl.DateTimeFormat('es-HN', {
+                timeZone: 'America/Tegucigalpa',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+              }).format(new Date(slot.inicio))
+              return (
+                <option key={slot.inicio} value={label} disabled={!slot.disponible}>
+                  {label}
+                  {!slot.disponible ? ` · ${slot.motivo}` : ''}
+                </option>
+              )
+            })}
+          </select>
+          {availability && (
+            <p className="text-xs text-slate-600">
+              {availability.mensaje ??
+                `Duración: ${availability.duracion} minutos · Hora de Honduras`}
+            </p>
+          )}
+          {availabilityError && (
+            <p role="alert" className="text-sm text-red-700">
+              {availabilityError}
+            </p>
+          )}
         </FormField>
         <FormField id="notes" label="Observaciones">
           <textarea

@@ -37,7 +37,7 @@ export function AdminPage() {
   const [loading, setLoading] = useState(true)
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const [showAvailability,setShowAvailability]=useState(false)
+  const [showAvailability, setShowAvailability] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'live' | 'offline'>(() =>
     supabase ? 'connecting' : 'offline',
@@ -133,8 +133,16 @@ export function AdminPage() {
   useEffect(() => {
     if (!session || employee?.role !== 'ADMINISTRADOR') return
     let active = true
-    void getReceivablesAlerts(session.access_token).then((rows) => { if (active) setReceivableAlerts(rows) }).catch(() => { if (active) setReceivableAlerts([]) })
-    return () => { active = false }
+    void getReceivablesAlerts(session.access_token)
+      .then((rows) => {
+        if (active) setReceivableAlerts(rows)
+      })
+      .catch(() => {
+        if (active) setReceivableAlerts([])
+      })
+    return () => {
+      active = false
+    }
   }, [session, employee?.role])
 
   if (authLoading) return <main className="p-10 text-center">Verificando sesión…</main>
@@ -168,10 +176,8 @@ export function AdminPage() {
         description="Panel privado para la gestión de citas de Claros Auto."
         indexable={false}
       />
-      <div className="mx-auto max-w-6xl">
-        <button className="rounded border px-4 py-2" onClick={()=>setShowAvailability(x=>!x)}>Consultar disponibilidad y reprogramar</button>
-      {session && showAvailability && <AdminAvailability token={session.access_token} />}
-      <AdminNavigation
+      <div className="admin-dashboard mx-auto max-w-6xl">
+        <AdminNavigation
           title="Panel de citas"
           employee={employee}
           onSignOut={() => {
@@ -179,7 +185,7 @@ export function AdminPage() {
             void signOut()
           }}
         />
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div className="admin-toolbar mb-5 flex flex-wrap items-center justify-between gap-3 text-sm">
           <p className={realtimeStatus === 'live' ? 'text-green-800' : 'text-slate-600'}>
             {realtimeStatus === 'live'
               ? 'Citas actualizadas en tiempo real'
@@ -187,15 +193,30 @@ export function AdminPage() {
                 ? 'Conectando actualizaciones en tiempo real…'
                 : 'Actualización en tiempo real no disponible.'}
           </p>
-          <button
-            type="button"
-            onClick={() => void refreshAppointments()}
-            disabled={refreshing}
-            className="rounded-md border border-slate-300 bg-white px-3 py-2 font-semibold disabled:opacity-60"
-          >
-            {refreshing ? 'Actualizando…' : 'Actualizar citas'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAvailability((open) => !open)}
+              aria-expanded={showAvailability}
+              className="rounded-md border border-slate-300 bg-white px-3 py-2 font-semibold"
+            >
+              {showAvailability ? 'Ocultar disponibilidad' : 'Disponibilidad y reprogramación'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void refreshAppointments()}
+              disabled={refreshing}
+              className="rounded-md bg-slate-900 px-3 py-2 font-semibold text-white disabled:opacity-60"
+            >
+              {refreshing ? 'Actualizando…' : 'Actualizar citas'}
+            </button>
+          </div>
         </div>
+        {session && showAvailability && (
+          <div className="mb-5">
+            <AdminAvailability token={session.access_token} />
+          </div>
+        )}
         {error && (
           <p
             role="alert"
@@ -204,11 +225,49 @@ export function AdminPage() {
             {error}
           </p>
         )}
-        {employee?.role === 'ADMINISTRADOR' && <section className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">Alertas de cuentas por cobrar</h2><Link className="font-semibold text-blue-700 underline" to="/admin/ventas/cuentas-por-cobrar">Abrir cartera</Link></div>{receivableAlerts.length ? <ul className="mt-2 grid gap-2 md:grid-cols-2">{receivableAlerts.slice(0, 6).map((alert, index) => <li key={`${alert.id}-${alert.tipo}-${index}`} className="rounded border border-amber-200 bg-white p-3"><Link className="font-semibold text-blue-700 underline" to={alert.clienteId ? `/admin/ventas/cuentas-por-cobrar/clientes/${alert.clienteId}` : `/admin/ventas/${alert.id}`}>{alert.numeroVenta} · {alert.cliente?.name ?? 'Sin cliente'}</Link><p>{alert.tipo.replaceAll('_', ' ')} · saldo HNL {alert.saldoPendiente}</p></li>)}</ul> : <p className="mt-2 text-sm text-slate-600">No hay alertas actualmente.</p>}</section>}
+        {employee?.role === 'ADMINISTRADOR' && (
+          <section className="admin-alerts mb-5 rounded-xl border border-amber-200 bg-amber-50 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-bold">Alertas de cuentas por cobrar</h2>
+              <Link
+                className="font-semibold text-blue-700 underline"
+                to="/admin/ventas/cuentas-por-cobrar"
+              >
+                Abrir cartera
+              </Link>
+            </div>
+            {receivableAlerts.length ? (
+              <ul className="mt-3 grid gap-2 md:grid-cols-2">
+                {receivableAlerts.slice(0, 6).map((alert, index) => (
+                  <li
+                    key={`${alert.id}-${alert.tipo}-${index}`}
+                    className="rounded border border-amber-200 bg-white p-3"
+                  >
+                    <Link
+                      className="font-semibold text-blue-700 underline"
+                      to={
+                        alert.clienteId
+                          ? `/admin/ventas/cuentas-por-cobrar/clientes/${alert.clienteId}`
+                          : `/admin/ventas/${alert.id}`
+                      }
+                    >
+                      {alert.numeroVenta} · {alert.cliente?.name ?? 'Sin cliente'}
+                    </Link>
+                    <p className="mt-1 text-sm text-slate-600">
+                      {alert.tipo.replaceAll('_', ' ')} · saldo HNL {alert.saldoPendiente}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-slate-600">No hay alertas actualmente.</p>
+            )}
+          </section>
+        )}
         {isLoading ? (
           <p role="status">Cargando citas…</p>
         ) : !error && visibleAppointments.length === 0 ? (
-          <p className="rounded-xl border border-slate-200 bg-white p-8 text-slate-600">
+          <p className="admin-empty rounded-xl border border-slate-200 bg-white p-8 text-slate-600">
             Todavía no hay citas registradas.
           </p>
         ) : (
@@ -216,7 +275,7 @@ export function AdminPage() {
             {visibleAppointments.map((appointment) => (
               <article
                 key={appointment.id}
-                className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                className="admin-appointment rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -240,26 +299,32 @@ export function AdminPage() {
                       <p className="mt-2 text-sm">Notas: {appointment.notes}</p>
                     )}
                   </div>
-                  <span className="rounded-full bg-blue-50 px-3 py-1 text-sm font-bold text-blue-800">
+                  <span
+                    className={`admin-status-pill rounded-full px-3 py-1 text-sm font-bold admin-status-pill--${appointment.status.toLowerCase()}`}
+                  >
                     {appointment.status}
                   </span>
                 </div>
                 {appointment.status === 'PENDIENTE' && (
                   <div className="mt-4 flex gap-3">
-                    <Permission code="citas.editar"><button
-                      disabled={pendingId === appointment.id}
-                      onClick={() => void updateStatus(appointment, 'CONFIRMADA')}
-                      className="rounded-md bg-blue-700 px-4 py-2 font-bold text-white disabled:opacity-50"
-                    >
-                      Confirmar
-                    </button></Permission>
-                    <Permission code="citas.cancelar"><button
-                      disabled={pendingId === appointment.id}
-                      onClick={() => void updateStatus(appointment, 'CANCELADA')}
-                      className="rounded-md border border-red-300 px-4 py-2 font-bold text-red-800 disabled:opacity-50"
-                    >
-                      Cancelar
-                    </button></Permission>
+                    <Permission code="citas.editar">
+                      <button
+                        disabled={pendingId === appointment.id}
+                        onClick={() => void updateStatus(appointment, 'CONFIRMADA')}
+                        className="rounded-md bg-blue-700 px-4 py-2 font-bold text-white disabled:opacity-50"
+                      >
+                        Confirmar
+                      </button>
+                    </Permission>
+                    <Permission code="citas.cancelar">
+                      <button
+                        disabled={pendingId === appointment.id}
+                        onClick={() => void updateStatus(appointment, 'CANCELADA')}
+                        className="rounded-md border border-red-300 px-4 py-2 font-bold text-red-800 disabled:opacity-50"
+                      >
+                        Cancelar
+                      </button>
+                    </Permission>
                   </div>
                 )}
               </article>

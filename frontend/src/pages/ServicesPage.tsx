@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { ServiceCard } from '../components/ServiceCard'
-import { PageHeading } from '../components/PageHeading'
 import { getServices } from '../services/api'
 import type { Service } from '../types/service'
 import { PageMetadata } from '../components/PageMetadata'
@@ -28,16 +27,20 @@ export function ServicesPage() {
   }, [])
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20">
+    <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
       <PageMetadata
         title="Servicios"
         description="Consulta los servicios de Claros Auto para tu vehículo y envía una solicitud de atención al taller."
       />
-      <PageHeading
-        eyebrow="Claros Auto"
-        title="Servicios para tu vehículo"
-        description="Conoce algunas opciones de atención automotriz. La disponibilidad y los detalles se confirmarán con el taller."
-      />
+      <header className="max-w-3xl">
+        <h1 className="text-4xl font-black tracking-tight text-slate-950 sm:text-5xl">
+          Servicios para tu vehículo
+        </h1>
+        <p className="mt-4 max-w-2xl text-lg leading-8 text-slate-600">
+          Explora nuestras especialidades y solicita atención para la que necesitas. El taller
+          confirmará los detalles y la disponibilidad.
+        </p>
+      </header>
       {loading && (
         <p role="status" className="mt-12 text-slate-600">
           Cargando servicios…
