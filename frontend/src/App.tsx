@@ -17,6 +17,13 @@ import { WorkOrderBillingPage } from './pages/WorkOrderBillingPage'
 import { SalePaymentPage } from './pages/SalePaymentPage'
 import { PaymentsPage } from './pages/PaymentsPage'
 import { ReceivablesPage } from './pages/ReceivablesPage'
+import { CashDeskPage } from './pages/CashDeskPage'
+import { CashOpeningPage } from './pages/CashOpeningPage'
+import { CashExpensePage } from './pages/CashExpensePage'
+import { CashArqueoPage } from './pages/CashArqueoPage'
+import { CashClosePage } from './pages/CashClosePage'
+import { CashHistoryPage } from './pages/CashHistoryPage'
+import { CashReportsPage } from './pages/CashReportsPage'
 
 export function App() {
   return (
@@ -34,6 +41,13 @@ export function App() {
       <Route path="/admin/ventas/pagos" element={<PaymentsPage />} />
       <Route path="/admin/ventas/cuentas-por-cobrar" element={<ReceivablesPage />} />
       <Route path="/admin/ventas/cuentas-por-cobrar/clientes/:clienteId" element={<ReceivablesPage />} />
+      <Route path="/admin/caja" element={<CashDeskPage />} />
+      <Route path="/admin/caja/apertura" element={<CashOpeningPage />} />
+      <Route path="/admin/caja/egresos" element={<CashExpensePage />} />
+      <Route path="/admin/caja/arqueo" element={<CashArqueoPage />} />
+      <Route path="/admin/caja/cierre" element={<CashClosePage />} />
+      <Route path="/admin/caja/historial" element={<CashHistoryPage />} />
+      <Route path="/admin/caja/reportes" element={<CashReportsPage />} />
       <Route path="/admin/ventas/:ventaId/cobrar" element={<SalePaymentPage />} />
       <Route path="/admin/ventas/nueva" element={<DirectSalePage />} />
       <Route path="/admin/ventas/ordenes" element={<WorkOrderBillingPage />} />
