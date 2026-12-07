@@ -177,6 +177,14 @@ describe('API inicial de caja', () => {
     expect(xlsx.status).toBe(200)
     expect(xlsx.headers['content-type']).toContain('spreadsheetml')
     expect(xlsx.body.subarray(0, 2).toString()).toBe('PK')
+    const pdf = await request(administrator.app).get('/api/caja/exportar?tipo=sesiones&formato=pdf').set('Authorization', 'Bearer token').buffer(true).parse((response, callback) => {
+      const chunks: Buffer[] = []
+      response.on('data', (chunk: Buffer) => chunks.push(chunk))
+      response.on('end', () => callback(null, Buffer.concat(chunks)))
+    })
+    expect(pdf.status).toBe(200)
+    expect(pdf.headers['content-type']).toContain('application/pdf')
+    expect(pdf.body.subarray(0, 8).toString()).toContain('%PDF-1.4')
     const receptionist = makeApp('RECEPCIONISTA')
     const denied = await request(receptionist.app).get('/api/caja/integridad').set('Authorization', 'Bearer token')
     expect(denied.status).toBe(403)
@@ -184,6 +192,20 @@ describe('API inicial de caja', () => {
     expect(deniedExport.status).toBe(403)
     const mechanic = makeApp('MECANICO')
     expect((await request(mechanic.app).get('/api/caja/movimientos').set('Authorization', 'Bearer token')).status).toBe(403)
+  })
+
+  it('valida el período de reportes y protege el análisis por responsables', async () => {
+    const administrator = makeApp('ADMINISTRADOR')
+    const invalid = await request(administrator.app).get('/api/reportes/caja/resumen?desde=2026-12-08&hasta=2026-12-02').set('Authorization', 'Bearer token')
+    expect(invalid.status).toBe(400)
+
+    const receptionist = makeApp('RECEPCIONISTA')
+    const denied = await request(receptionist.app).get('/api/reportes/caja/responsables?desde=2026-12-02&hasta=2026-12-08').set('Authorization', 'Bearer token')
+    expect(denied.status).toBe(403)
+
+    const mechanic = makeApp('MECANICO')
+    const deniedSummary = await request(mechanic.app).get('/api/reportes/caja/resumen?desde=2026-12-02&hasta=2026-12-08').set('Authorization', 'Bearer token')
+    expect(deniedSummary.status).toBe(403)
   })
 
 })

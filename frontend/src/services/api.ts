@@ -1439,9 +1439,21 @@ export type CashReport = {
   flujoDiario: { fecha: string; ingresos: string; egresos: string; flujoNeto: string }[]
   responsables: { usuarioId: string; usuario: string | null; sesionesAbiertas: number; sesionesCerradas: number; ingresosEfectivoRegistrados: string; egresosAutorizados: string; movimientosRegistrados: number; arqueosRealizados: number; diferenciaAtribuida: null }[]
 }
+export type CashComparison = {
+  periodoActual: { desde: string; hasta: string }
+  periodoAnterior: { desde: string; hasta: string }
+  ingresos: { actual: string; anterior: string; diferencia: string; variacionPorcentual: number | null }
+  egresos: { actual: string; anterior: string; diferencia: string; variacionPorcentual: number | null }
+  flujoNeto: { actual: string; anterior: string; diferencia: string; variacionPorcentual: number | null }
+  totalCobrado: { actual: string; anterior: string }
+}
 export function getCashReport(accessToken: string, filters: { desde?: string; hasta?: string; sesionCajaId?: string } = {}) {
   const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value) as [string, string][])
   return authenticatedRequest<CashReport>(`/reportes/caja/resumen${query.size ? `?${query}` : ''}`, accessToken)
+}
+export function getCashComparison(accessToken: string, filters: { desde: string; hasta: string }) {
+  const query = new URLSearchParams(filters)
+  return authenticatedRequest<CashComparison>(`/reportes/caja/comparacion?${query}`, accessToken)
 }
 export function downloadCashReport(accessToken: string, format: 'xlsx' | 'pdf', filters: { desde?: string; hasta?: string; sesionCajaId?: string } = {}) {
   const query = new URLSearchParams({ formato: format, ...filters })
