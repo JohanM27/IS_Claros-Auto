@@ -14,6 +14,9 @@ function makeApp(role: 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO') {
   const close = vi.fn().mockResolvedValue({ duplicate: false, cierre: { numeroSesion: 'CAJ-000001', estado: 'CERRADA' } })
   const preview = vi.fn().mockResolvedValue({ sesionCajaId: 'a1c2c356-8d86-4dad-a9b1-31a0b6834c12', saldoEsperado: '10.00', versionMovimientos: 'a'.repeat(64) })
   const counts = vi.fn().mockResolvedValue({ data: [], pagination: { page: 1, pageSize: 25, total: 0, totalPages: 1 } })
+  const movements = vi.fn().mockResolvedValue({ data: [], pagination: { page: 1, pageSize: 25, total: 0, totalPages: 1 } })
+  const differences = vi.fn().mockResolvedValue({ data: [], pagination: { page: 1, pageSize: 25, total: 0, totalPages: 1 }, truncado: false })
+  const integrity = vi.fn().mockResolvedValue({ fechaInicioControlEfectivo: '2026-12-14T00:00:00.000Z', limiteSesionesRevisadas: 0, inconsistencias: [] })
   const denominations = vi.fn().mockReturnValue([{ tipo: 'BILLETE', denominacion: '1.00', etiqueta: 'L 1' }])
   const app = createApp({
     authenticateEmployee: createAuthenticateEmployee({
@@ -32,6 +35,9 @@ function makeApp(role: 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO') {
       registrarArqueoCaja: count,
       consultarPreviaArqueo: preview,
       listarArqueosCaja: counts,
+      listarMovimientosCaja: movements,
+      listarDiferenciasCaja: differences,
+      consultarIntegridadCaja: integrity,
       consultarArqueoCaja: vi.fn().mockResolvedValue(null),
       listarArqueosSesion: vi.fn().mockResolvedValue([]),
       cerrarSesionCaja: close,
@@ -43,7 +49,7 @@ function makeApp(role: 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO') {
       }),
     },
   })
-  return { app, sessions, opening, denominations, expense, count, preview, counts, close }
+  return { app, sessions, opening, denominations, expense, count, preview, counts, movements, differences, integrity, close }
 }
 
 describe('API inicial de caja', () => {
@@ -54,7 +60,7 @@ describe('API inicial de caja', () => {
     expect(response.body.data).toEqual(state)
     const history = await request(receptionist.app).get('/api/caja/sesiones?page=1&pageSize=25').set('Authorization', 'Bearer token')
     expect(history.status).toBe(200)
-    expect(receptionist.sessions).toHaveBeenCalledWith(expect.objectContaining({ userId, role: 'RECEPCIONISTA' }), 1, 25)
+    expect(receptionist.sessions).toHaveBeenCalledWith(expect.objectContaining({ userId, role: 'RECEPCIONISTA' }), 1, 25, expect.objectContaining({ orden: 'reciente' }))
 
     const administrator = makeApp('ADMINISTRADOR')
     const summary = await request(administrator.app).get('/api/caja/resumen').set('Authorization', 'Bearer token')
@@ -142,4 +148,42 @@ describe('API inicial de caja', () => {
     const invalid = await request(receptionist.app).post('/api/caja/cierre').set('Authorization', 'Bearer token').send({ ...body, versionMovimientos: 'old' })
     expect(invalid.status).toBe(400)
   })
+
+  it('aplica filtros, orden y paginación a los historiales de caja', async () => {
+    const administrator = makeApp('ADMINISTRADOR')
+    const date = '2026-12-05T00:00:00.000Z'
+    const movement = await request(administrator.app).get('/api/caja/movimientos?page=2&pageSize=50&desde=2026-12-01T00%3A00%3A00.000Z&hasta=2026-12-05T23%3A59%3A59.000Z&tipoMovimiento=EGRESO&concepto=RETIRO_EFECTIVO&orden=antiguo').set('Authorization', 'Bearer token')
+    expect(movement.status).toBe(200)
+    expect(administrator.movements).toHaveBeenCalledWith(expect.objectContaining({ role: 'ADMINISTRADOR' }), 2, 50, expect.objectContaining({ desde: new Date('2026-12-01T00:00:00.000Z'), tipoMovimiento: 'EGRESO', concepto: 'RETIRO_EFECTIVO', orden: 'antiguo' }))
+    const invalidRange = await request(administrator.app).get('/api/caja/sesiones').query({ desde: '2026-12-06T00:00:00.000Z', hasta: date }).set('Authorization', 'Bearer token')
+    expect(invalidRange.status).toBe(400)
+    expect(administrator.sessions).not.toHaveBeenCalled()
+    const receptionist = makeApp('RECEPCIONISTA')
+    const list = await request(receptionist.app).get('/api/caja/diferencias?pageSize=10&resultado=FALTANTE').set('Authorization', 'Bearer token')
+    expect(list.status).toBe(200)
+    expect(receptionist.differences).toHaveBeenCalledWith(expect.objectContaining({ role: 'RECEPCIONISTA' }), 1, 10, expect.objectContaining({ resultado: 'FALTANTE' }))
+  })
+
+  it('reserva la auditoría de integridad y las exportaciones financieras a administración', async () => {
+    const administrator = makeApp('ADMINISTRADOR')
+    const integrity = await request(administrator.app).get('/api/caja/integridad').set('Authorization', 'Bearer token')
+    expect(integrity.status).toBe(200)
+    expect(administrator.integrity).toHaveBeenCalledWith(expect.objectContaining({ role: 'ADMINISTRADOR' }))
+    const xlsx = await request(administrator.app).get('/api/caja/exportar?tipo=sesiones&formato=xlsx').set('Authorization', 'Bearer token').buffer(true).parse((response, callback) => {
+      const chunks: Buffer[] = []
+      response.on('data', (chunk: Buffer) => chunks.push(chunk))
+      response.on('end', () => callback(null, Buffer.concat(chunks)))
+    })
+    expect(xlsx.status).toBe(200)
+    expect(xlsx.headers['content-type']).toContain('spreadsheetml')
+    expect(xlsx.body.subarray(0, 2).toString()).toBe('PK')
+    const receptionist = makeApp('RECEPCIONISTA')
+    const denied = await request(receptionist.app).get('/api/caja/integridad').set('Authorization', 'Bearer token')
+    expect(denied.status).toBe(403)
+    const deniedExport = await request(receptionist.app).get('/api/caja/exportar?tipo=sesiones&formato=pdf').set('Authorization', 'Bearer token')
+    expect(deniedExport.status).toBe(403)
+    const mechanic = makeApp('MECANICO')
+    expect((await request(mechanic.app).get('/api/caja/movimientos').set('Authorization', 'Bearer token')).status).toBe(403)
+  })
+
 })

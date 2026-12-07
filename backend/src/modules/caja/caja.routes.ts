@@ -5,6 +5,7 @@ import type { EmployeeIdentity } from '../auth/auth.types.js'
 import { HttpError } from '../../utils/httpError.js'
 import { cajaRepository } from './caja.repository.js'
 import { abrirCajaSchema, cerrarCajaSchema, registrarArqueoCajaSchema, registrarEgresoCajaSchema } from './caja.validation.js'
+import { createTablePdf, createXlsx } from './caja.export.js'
 
 type CajaService = Partial<typeof cajaRepository>
 
@@ -12,6 +13,24 @@ const pageSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().refine((value) => [10, 25, 50, 100].includes(value)).default(25),
 })
+
+const historyQuerySchema = pageSchema.extend({
+  desde: z.iso.datetime({ offset: true }).optional(), hasta: z.iso.datetime({ offset: true }).optional(),
+  numeroSesion: z.string().trim().max(20).optional(), usuarioId: z.uuid().optional(), estado: z.enum(['ABIERTA', 'CERRADA']).optional(),
+  tipoMovimiento: z.enum(['INGRESO', 'EGRESO']).optional(),
+  concepto: z.enum(['COBRO_VENTA', 'COBRO_ABONO', 'RETIRO_EFECTIVO', 'DEPOSITO_BANCARIO', 'EGRESO_OPERATIVO']).optional(),
+  ventaId: z.uuid().optional(), operacionCobroId: z.uuid().optional(), referencia: z.string().trim().max(150).optional(),
+  resultado: z.enum(['FALTANTE', 'SOBRANTE']).optional(), orden: z.enum(['reciente', 'antiguo']).default('reciente'),
+}).strict().refine((query) => !query.desde || !query.hasta || new Date(query.desde) <= new Date(query.hasta), { message: 'El inicio no puede ser posterior al fin.' })
+
+function historyFilters(query: z.infer<typeof historyQuerySchema>) {
+  return {
+    ...(query.desde ? { desde: new Date(query.desde) } : {}), ...(query.hasta ? { hasta: new Date(query.hasta) } : {}),
+    numeroSesion: query.numeroSesion, usuarioId: query.usuarioId, estado: query.estado, tipoMovimiento: query.tipoMovimiento,
+    concepto: query.concepto, ventaId: query.ventaId, operacionCobroId: query.operacionCobroId,
+    referencia: query.referencia, resultado: query.resultado, orden: query.orden,
+  }
+}
 
 function escapePdfText(value: string) {
   return Array.from(value.normalize('NFC')).map((character) => {
@@ -91,6 +110,50 @@ export function crearRutasCaja(authenticate: RequestHandler, dependencies: CajaS
   const listSessionCounts = dependencies.listarArqueosSesion ?? cajaRepository.listarArqueosSesion
   const closeSession = dependencies.cerrarSesionCaja ?? cajaRepository.cerrarSesionCaja
   const getClose = dependencies.consultarCierreSesion ?? cajaRepository.consultarCierreSesion
+  const movements = dependencies.listarMovimientosCaja ?? cajaRepository.listarMovimientosCaja
+  const differences = dependencies.listarDiferenciasCaja ?? cajaRepository.listarDiferenciasCaja
+  const integrity = dependencies.consultarIntegridadCaja ?? cajaRepository.consultarIntegridadCaja
+
+  router.get('/exportar', authenticate, requireRoles('ADMINISTRADOR'), async (request, response, next) => {
+    try {
+      const parsed = historyQuerySchema.extend({ tipo: z.enum(['sesiones', 'movimientos', 'arqueos', 'diferencias']), formato: z.enum(['xlsx', 'pdf']) }).safeParse(request.query)
+      if (!parsed.success) throw new HttpError(400, 'VALIDATION_ERROR', 'Los parámetros de exportación no son válidos.')
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const pageSize = 100
+      const first = parsed.data.tipo === 'sesiones' ? await sessions(employee, 1, pageSize, historyFilters(parsed.data))
+        : parsed.data.tipo === 'movimientos' ? await movements(employee, 1, pageSize, historyFilters(parsed.data))
+          : parsed.data.tipo === 'arqueos' ? await listCounts(employee, 1, pageSize, historyFilters(parsed.data))
+            : await differences(employee, 1, pageSize, historyFilters(parsed.data))
+      const dataset = [...first.data]
+      const pageCount = Math.min(first.pagination.totalPages, Math.ceil(5000 / pageSize))
+      for (let page = 2; page <= pageCount; page += 1) {
+        const next = parsed.data.tipo === 'sesiones' ? await sessions(employee, page, pageSize, historyFilters(parsed.data))
+          : parsed.data.tipo === 'movimientos' ? await movements(employee, page, pageSize, historyFilters(parsed.data))
+            : parsed.data.tipo === 'arqueos' ? await listCounts(employee, page, pageSize, historyFilters(parsed.data))
+              : await differences(employee, page, pageSize, historyFilters(parsed.data))
+        dataset.push(...next.data)
+      }
+      const columns: Record<typeof parsed.data.tipo, { headers: string[]; row: (item: Record<string, unknown>) => unknown[] }> = {
+        sesiones: { headers: ['Sesión', 'Estado', 'Apertura', 'Cierre', 'Abrió', 'Cerró', 'Fondo inicial', 'Ingresos', 'Egresos', 'Saldo esperado', 'Contado', 'Diferencia'], row: (item) => [item.numeroSesion, item.estado, item.fechaApertura, item.fechaCierre, (item.usuarioApertura as { displayName?: string | null })?.displayName, (item.usuarioCierre as { displayName?: string | null } | null)?.displayName, item.fondoInicial, item.ingresos, item.egresos, item.saldoEsperado, item.efectivoContadoCierre, item.diferenciaCierre] },
+        movimientos: { headers: ['Fecha', 'Sesión', 'Tipo', 'Concepto', 'Importe', 'Venta', 'Cobro', 'Usuario', 'Referencia', 'Observaciones'], row: (item) => [item.fechaRegistro, (item.sesion as { numeroSesion?: string })?.numeroSesion, item.tipoMovimiento, item.concepto, item.monto, (item.venta as { numeroVenta?: string } | null)?.numeroVenta, (item.operacionCobro as { numeroCobro?: string } | null)?.numeroCobro, (item.usuarioRegistro as { displayName?: string | null })?.displayName, item.referencia, item.observaciones] },
+        arqueos: { headers: ['Arqueo', 'Fecha', 'Sesión', 'Responsable', 'Esperado', 'Contado', 'Diferencia', 'Resultado', 'Observaciones'], row: (item) => [item.numeroArqueo, item.fechaRegistro, (item.sesion as { numeroSesion?: string })?.numeroSesion, (item.usuarioRegistro as { displayName?: string | null })?.displayName, item.saldoEsperado, item.efectivoContado, item.diferencia, item.resultado, item.observaciones] },
+        diferencias: { headers: ['Tipo', 'Fecha', 'Sesión', 'Responsable', 'Esperado', 'Contado', 'Diferencia', 'Resultado', 'Autorizó', 'Observaciones'], row: (item) => [item.tipo, item.fecha, item.sesion, item.responsable, item.saldoEsperado, item.efectivoContado, item.diferencia, item.resultado, item.autorizadoPor, item.observaciones] },
+      }
+      const selected = columns[parsed.data.tipo]
+      const generatedAt = new Date().toISOString()
+      const truncated = first.pagination.total > 5000 || ('truncado' in first && Boolean(first.truncado))
+      const headers = ['Fecha de generación', generatedAt, 'Usuario responsable', employee.displayName ?? employee.email, 'Filtros', JSON.stringify({ ...historyFilters(parsed.data), tipo: parsed.data.tipo }), 'Registros exportados', String(dataset.length), 'Límite alcanzado', String(truncated)]
+      const rows = dataset.map((item) => selected.row(item as Record<string, unknown>))
+      if (parsed.data.formato === 'xlsx') {
+        const buffer = createXlsx(`Caja ${parsed.data.tipo}`, selected.headers, [[headers.join(' · ')], ...rows])
+        response.set({ 'Cache-Control': 'no-store', 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="caja-${parsed.data.tipo}.xlsx"` }).send(buffer)
+      } else {
+        const lines = [`Generado: ${generatedAt}`, `Responsable: ${employee.displayName ?? employee.email}`, `Filtros: ${JSON.stringify(historyFilters(parsed.data))}`, `Registros: ${dataset.length}${truncated ? ' (límite de exportación alcanzado)' : ''}`, selected.headers.join(' | '), ...rows.map((row) => row.map((cell) => cell == null ? '—' : String(cell)).join(' | ')), 'Documento interno. No es un estado financiero certificado.']
+        response.set({ 'Cache-Control': 'no-store', 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="caja-${parsed.data.tipo}.pdf"` }).send(createTablePdf(`Historial de caja: ${parsed.data.tipo}`, lines))
+      }
+    } catch (error) { next(error) }
+  })
 
   router.get('/cierre/resumen', ...authorize, async (request, response, next) => {
     try {
@@ -189,11 +252,11 @@ export function crearRutasCaja(authenticate: RequestHandler, dependencies: CajaS
 
   router.get('/arqueos', ...authorize, async (request, response, next) => {
     try {
-      const parsed = pageSchema.safeParse(request.query)
+      const parsed = historyQuerySchema.safeParse(request.query)
       if (!parsed.success) throw new HttpError(400, 'VALIDATION_ERROR', 'La paginación no es válida.', { fieldErrors: parsed.error.flatten().fieldErrors })
       const employee = request.employeeIdentity
       if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
-      response.set('Cache-Control', 'no-store').json(await listCounts(employee, parsed.data.page, parsed.data.pageSize))
+      response.set('Cache-Control', 'no-store').json(await listCounts(employee, parsed.data.page, parsed.data.pageSize, historyFilters(parsed.data)))
     } catch (error) { next(error) }
   })
 
@@ -239,12 +302,40 @@ export function crearRutasCaja(authenticate: RequestHandler, dependencies: CajaS
 
   router.get('/sesiones', ...authorize, async (request, response, next) => {
     try {
-      const parsed = pageSchema.safeParse(request.query)
+      const parsed = historyQuerySchema.safeParse(request.query)
       if (!parsed.success) throw new HttpError(400, 'VALIDATION_ERROR', 'La paginación no es válida.', { fieldErrors: parsed.error.flatten().fieldErrors })
       const employee = request.employeeIdentity
       if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
-      const result = await sessions(employee, parsed.data.page, parsed.data.pageSize)
+      const result = await sessions(employee, parsed.data.page, parsed.data.pageSize, historyFilters(parsed.data))
       response.set('Cache-Control', 'no-store').json(result)
+    } catch (error) { next(error) }
+  })
+
+  router.get('/movimientos', ...authorize, async (request, response, next) => {
+    try {
+      const parsed = historyQuerySchema.safeParse(request.query)
+      if (!parsed.success) throw new HttpError(400, 'VALIDATION_ERROR', 'Los filtros de movimientos no son válidos.', { fieldErrors: parsed.error.flatten().fieldErrors })
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      response.set('Cache-Control', 'no-store').json(await movements(employee, parsed.data.page, parsed.data.pageSize, historyFilters(parsed.data)))
+    } catch (error) { next(error) }
+  })
+
+  router.get('/diferencias', ...authorize, async (request, response, next) => {
+    try {
+      const parsed = historyQuerySchema.safeParse(request.query)
+      if (!parsed.success) throw new HttpError(400, 'VALIDATION_ERROR', 'Los filtros de diferencias no son válidos.', { fieldErrors: parsed.error.flatten().fieldErrors })
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      response.set('Cache-Control', 'no-store').json(await differences(employee, parsed.data.page, parsed.data.pageSize, historyFilters(parsed.data)))
+    } catch (error) { next(error) }
+  })
+
+  router.get('/integridad', authenticate, requireRoles('ADMINISTRADOR'), async (request, response, next) => {
+    try {
+      const employee = request.employeeIdentity
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      response.set('Cache-Control', 'no-store').json({ data: await integrity(employee) })
     } catch (error) { next(error) }
   })
 

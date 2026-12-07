@@ -154,11 +154,27 @@ export async function consultarResumenCaja() {
   }
 }
 
-export async function listarSesionesCaja(employee: EmployeeIdentity, page: number, pageSize: number) {
-  const where = employee.role === 'ADMINISTRADOR' ? {} : { usuarioAperturaId: employee.userId }
+export type CajaHistorialFiltros = {
+  desde?: Date; hasta?: Date; numeroSesion?: string; usuarioId?: string; estado?: 'ABIERTA' | 'CERRADA'
+  tipoMovimiento?: 'INGRESO' | 'EGRESO'; concepto?: 'COBRO_VENTA' | 'COBRO_ABONO' | 'RETIRO_EFECTIVO' | 'DEPOSITO_BANCARIO' | 'EGRESO_OPERATIVO'
+  ventaId?: string; operacionCobroId?: string; referencia?: string; resultado?: 'FALTANTE' | 'SOBRANTE'
+  orden?: 'reciente' | 'antiguo'
+}
+
+function whereSesionHistorial(employee: EmployeeIdentity, filters: CajaHistorialFiltros = {}): Prisma.SesionCajaWhereInput {
+  return {
+    ...(employee.role === 'ADMINISTRADOR' ? (filters.usuarioId ? { usuarioAperturaId: filters.usuarioId } : {}) : { usuarioAperturaId: employee.userId }),
+    ...(filters.estado ? { estado: filters.estado } : {}),
+    ...(filters.numeroSesion ? { numeroSesion: { contains: filters.numeroSesion, mode: 'insensitive' } } : {}),
+    ...(filters.desde || filters.hasta ? { fechaApertura: { ...(filters.desde ? { gte: filters.desde } : {}), ...(filters.hasta ? { lte: filters.hasta } : {}) } } : {}),
+  }
+}
+
+export async function listarSesionesCaja(employee: EmployeeIdentity, page: number, pageSize: number, filters: CajaHistorialFiltros = {}) {
+  const where = whereSesionHistorial(employee, filters)
   const [total, rows] = await Promise.all([
     prisma.sesionCaja.count({ where }),
-    prisma.sesionCaja.findMany({ where, skip: (page - 1) * pageSize, take: pageSize, orderBy: [{ fechaApertura: 'desc' }, { id: 'desc' }], include: sessionInclude }),
+    prisma.sesionCaja.findMany({ where, skip: (page - 1) * pageSize, take: pageSize, orderBy: [{ fechaApertura: filters.orden === 'antiguo' ? 'asc' : 'desc' }, { id: 'desc' }], include: sessionInclude }),
   ])
   const data = await Promise.all(rows.map(serializeSession))
   return { data, pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) } }
@@ -167,12 +183,116 @@ export async function listarSesionesCaja(employee: EmployeeIdentity, page: numbe
 export async function consultarSesionCaja(id: string, employee: EmployeeIdentity) {
   const session = await prisma.sesionCaja.findFirst({
     where: { id, ...(employee.role === 'ADMINISTRADOR' ? {} : { usuarioAperturaId: employee.userId }) },
-    include: { ...sessionInclude, movimientos: { orderBy: [{ fechaRegistro: 'asc' }, { id: 'asc' }], take: 100, include: { usuarioRegistro: { select: { userId: true, displayName: true } } } } },
+    include: {
+      ...sessionInclude,
+      movimientos: { orderBy: [{ fechaRegistro: 'asc' }, { id: 'asc' }], take: 100, include: { usuarioRegistro: { select: { userId: true, displayName: true } }, venta: { select: { id: true, numeroVenta: true } }, operacionCobro: { select: { id: true, numeroCobro: true } } } },
+      conteosEfectivo: { orderBy: [{ fechaRegistro: 'asc' }, { denominacion: 'desc' }] },
+      arqueos: { orderBy: [{ fechaRegistro: 'asc' }, { id: 'asc' }], include: arqueoInclude },
+    },
   })
   return session ? { ...await serializeSession(session), movimientos: session.movimientos.map((movement) => ({
     id: movement.id, tipoMovimiento: movement.tipoMovimiento, concepto: movement.concepto, monto: movement.monto.toFixed(2), moneda: movement.moneda.trim(),
     referencia: movement.referencia, observaciones: movement.observaciones, fechaRegistro: movement.fechaRegistro.toISOString(), usuarioRegistro: movement.usuarioRegistro,
-  })) } : null
+    venta: movement.venta, operacionCobro: movement.operacionCobro, saldoAnterior: null, saldoPosterior: null,
+  })), conteosEfectivo: session.conteosEfectivo.map((item) => ({ tipoConteo: item.tipoConteo, tipoDenominacion: item.tipoDenominacion, denominacion: item.denominacion.toFixed(2), cantidad: item.cantidad, subtotal: item.subtotal.toFixed(2), fechaRegistro: item.fechaRegistro.toISOString() })), arqueos: session.arqueos.map(serializarArqueo) } : null
+}
+
+export async function listarMovimientosCaja(employee: EmployeeIdentity, page: number, pageSize: number, filters: CajaHistorialFiltros = {}) {
+  const where: Prisma.MovimientoCajaWhereInput = {
+    ...(employee.role === 'ADMINISTRADOR' ? {} : { sesionCaja: { usuarioAperturaId: employee.userId } }),
+    ...(filters.usuarioId ? { usuarioRegistroId: filters.usuarioId } : {}),
+    ...(filters.tipoMovimiento ? { tipoMovimiento: filters.tipoMovimiento } : {}),
+    ...(filters.concepto ? { concepto: filters.concepto } : {}),
+    ...(filters.ventaId ? { ventaId: filters.ventaId } : {}),
+    ...(filters.operacionCobroId ? { operacionCobroId: filters.operacionCobroId } : {}),
+    ...(filters.referencia ? { OR: [{ referencia: { contains: filters.referencia, mode: 'insensitive' } }, { observaciones: { contains: filters.referencia, mode: 'insensitive' } }] } : {}),
+    ...(filters.desde || filters.hasta ? { fechaRegistro: { ...(filters.desde ? { gte: filters.desde } : {}), ...(filters.hasta ? { lte: filters.hasta } : {}) } } : {}),
+    AND: [{ sesionCaja: {
+      ...(employee.role === 'ADMINISTRADOR' ? {} : { usuarioAperturaId: employee.userId }),
+      ...(filters.numeroSesion ? { numeroSesion: { contains: filters.numeroSesion, mode: 'insensitive' } } : {}),
+      ...(filters.estado ? { estado: filters.estado } : {}),
+    } }],
+  }
+  const [total, rows] = await Promise.all([
+    prisma.movimientoCaja.count({ where }),
+    prisma.movimientoCaja.findMany({
+      where, skip: (page - 1) * pageSize, take: pageSize,
+      orderBy: [{ fechaRegistro: filters.orden === 'antiguo' ? 'asc' : 'desc' }, { id: filters.orden === 'antiguo' ? 'asc' : 'desc' }],
+      include: { sesionCaja: { select: { id: true, numeroSesion: true, estado: true } }, usuarioRegistro: { select: { userId: true, displayName: true } }, venta: { select: { id: true, numeroVenta: true } }, operacionCobro: { select: { id: true, numeroCobro: true } } },
+    }),
+  ])
+  return { data: rows.map((movement) => ({
+    id: movement.id, sesionCajaId: movement.sesionCajaId, sesion: movement.sesionCaja,
+    tipoMovimiento: movement.tipoMovimiento, concepto: movement.concepto, monto: movement.monto.toFixed(2), moneda: movement.moneda.trim(),
+    fechaRegistro: movement.fechaRegistro.toISOString(), referencia: movement.referencia, observaciones: movement.observaciones,
+    venta: movement.venta, operacionCobro: movement.operacionCobro, usuarioRegistro: movement.usuarioRegistro,
+    saldoAnterior: null, saldoPosterior: null,
+  })), pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) } }
+}
+
+export async function listarDiferenciasCaja(employee: EmployeeIdentity, page: number, pageSize: number, filters: CajaHistorialFiltros = {}) {
+  const sessionWhere = { ...whereSesionHistorial(employee, filters), estado: 'CERRADA' as const, diferenciaCierre: { not: 0 } }
+  const arqueoWhere: Prisma.ArqueoCajaWhereInput = {
+    resultado: filters.resultado,
+    ...(employee.role === 'ADMINISTRADOR' ? {} : { sesionCaja: { usuarioAperturaId: employee.userId } }),
+    ...(filters.usuarioId ? { usuarioRegistroId: filters.usuarioId } : {}),
+    ...(filters.numeroSesion ? { sesionCaja: { ...(employee.role === 'ADMINISTRADOR' ? {} : { usuarioAperturaId: employee.userId }), numeroSesion: { contains: filters.numeroSesion, mode: 'insensitive' } } } : {}),
+    ...(filters.desde || filters.hasta ? { fechaRegistro: { ...(filters.desde ? { gte: filters.desde } : {}), ...(filters.hasta ? { lte: filters.hasta } : {}) } } : {}),
+  }
+  const [sessions, counts] = await Promise.all([
+    prisma.sesionCaja.findMany({ where: sessionWhere, take: 1000, orderBy: [{ fechaCierre: 'desc' }, { id: 'desc' }], include: { ...sessionInclude, conteosEfectivo: false } }),
+    prisma.arqueoCaja.findMany({ where: arqueoWhere, take: 1000, orderBy: [{ fechaRegistro: 'desc' }, { id: 'desc' }], include: arqueoInclude }),
+  ])
+  const records = [
+    ...sessions.map((item) => ({ tipo: 'CIERRE' as const, fecha: item.fechaCierre!.toISOString(), sesion: item.numeroSesion, sesionCajaId: item.id, responsable: item.usuarioApertura.displayName, usuarioRegistro: item.usuarioCierre?.displayName ?? null, autorizadoPor: item.usuarioAutorizacionCierre?.displayName ?? null, saldoEsperado: item.saldoEsperadoCierre!.toFixed(2), efectivoContado: item.efectivoContadoCierre!.toFixed(2), diferencia: item.diferenciaCierre!.toFixed(2), resultado: item.diferenciaCierre!.lessThan(0) ? 'FALTANTE' as const : 'SOBRANTE' as const, observaciones: item.observacionesCierre })),
+    ...counts.map((item) => ({ tipo: 'ARQUEO' as const, fecha: item.fechaRegistro.toISOString(), sesion: item.sesionCaja.numeroSesion, sesionCajaId: item.sesionCajaId, responsable: item.usuarioRegistro.displayName, usuarioRegistro: item.usuarioRegistro.displayName, autorizadoPor: null, saldoEsperado: item.saldoEsperado.toFixed(2), efectivoContado: item.efectivoContado.toFixed(2), diferencia: item.diferencia.toFixed(2), resultado: item.resultado, observaciones: item.observaciones })),
+  ].filter((item) => !filters.resultado || item.resultado === filters.resultado).sort((a, b) => (filters.orden === 'antiguo' ? a.fecha.localeCompare(b.fecha) : b.fecha.localeCompare(a.fecha)) || a.sesion.localeCompare(b.sesion))
+  const total = records.length
+  const data = records.slice((page - 1) * pageSize, page * pageSize)
+  return { data, pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) }, truncado: sessions.length === 1000 || counts.length === 1000 }
+}
+
+export async function consultarIntegridadCaja(employee: EmployeeIdentity) {
+  if (employee.role !== 'ADMINISTRADOR') throw new HttpError(403, 'CASH_INTEGRITY_ADMIN_REQUIRED', 'La auditoría de integridad está reservada a administración.')
+  const fechaActivacionEfectivo = new Date('2026-12-14T00:00:00.000Z')
+  const [missingPayments, cashWithoutPayment, sessions, openSessions, postClose, duplicatePayments, duplicateNumbers] = await Promise.all([
+    prisma.pago.findMany({ where: { metodoPago: 'EFECTIVO', fechaRegistro: { gte: fechaActivacionEfectivo }, movimientoCaja: null }, take: 100, orderBy: [{ fechaRegistro: 'asc' }, { id: 'asc' }], include: { venta: { select: { numeroVenta: true } } } }),
+    prisma.movimientoCaja.findMany({ where: { concepto: { in: ['COBRO_VENTA', 'COBRO_ABONO'] }, pagoId: null }, take: 100, orderBy: [{ fechaRegistro: 'asc' }, { id: 'asc' }], select: { id: true, sesionCajaId: true, monto: true, fechaRegistro: true } }),
+    prisma.sesionCaja.findMany({ take: 1000, orderBy: [{ fechaApertura: 'desc' }, { id: 'desc' }], select: { id: true, numeroSesion: true, estado: true, fondoInicial: true, saldoEsperadoCierre: true } }),
+    prisma.sesionCaja.findMany({ where: { estado: 'ABIERTA' }, take: 1000, select: { id: true, cajaId: true, numeroSesion: true } }),
+    prisma.$queryRaw<Array<{ numeroSesion: string; movimientoId: string; fechaMovimiento: Date }>>(Prisma.sql`SELECT s."numeroSesion", m."id" AS "movimientoId", m."fechaRegistro" AS "fechaMovimiento" FROM "SesionCaja" s JOIN "MovimientoCaja" m ON m."sesionCajaId" = s."id" WHERE s."estado" = 'CERRADA' AND m."fechaRegistro" > s."fechaCierre" ORDER BY m."fechaRegistro" DESC LIMIT 100`),
+    prisma.$queryRaw<Array<{ pagoId: string; cantidad: bigint }>>(Prisma.sql`SELECT "pagoId", COUNT(*) AS "cantidad" FROM "MovimientoCaja" WHERE "pagoId" IS NOT NULL GROUP BY "pagoId" HAVING COUNT(*) > 1 LIMIT 100`),
+    prisma.$queryRaw<Array<{ numeroSesion: string; cantidad: bigint }>>(Prisma.sql`SELECT "numeroSesion", COUNT(*) AS "cantidad" FROM "SesionCaja" GROUP BY "numeroSesion" HAVING COUNT(*) > 1 LIMIT 100`),
+  ])
+  const bySession = new Map<string, { ingresos: Prisma.Decimal; egresos: Prisma.Decimal }>()
+  const grouped = await prisma.movimientoCaja.groupBy({ by: ['sesionCajaId', 'tipoMovimiento'], where: { sesionCajaId: { in: sessions.map((item) => item.id) } }, _sum: { monto: true } })
+  for (const group of grouped) {
+    const totals = bySession.get(group.sesionCajaId) ?? { ingresos: new Prisma.Decimal(0), egresos: new Prisma.Decimal(0) }
+    if (group.tipoMovimiento === 'INGRESO') totals.ingresos = group._sum.monto ?? new Prisma.Decimal(0)
+    else totals.egresos = group._sum.monto ?? new Prisma.Decimal(0)
+    bySession.set(group.sesionCajaId, totals)
+  }
+  const inconsistent = sessions.flatMap((item) => {
+    if (item.estado !== 'CERRADA') return []
+    const totals = bySession.get(item.id) ?? { ingresos: new Prisma.Decimal(0), egresos: new Prisma.Decimal(0) }
+    const calculated = item.fondoInicial.plus(totals.ingresos).minus(totals.egresos)
+    return calculated.equals(item.saldoEsperadoCierre ?? -1) ? [] : [{ sesion: item.numeroSesion, guardado: item.saldoEsperadoCierre?.toFixed(2) ?? null, reconstruido: calculated.toFixed(2) }]
+  })
+  const openByCashbox = new Map<string, string[]>()
+  for (const item of openSessions) openByCashbox.set(item.cajaId, [...(openByCashbox.get(item.cajaId) ?? []), item.numeroSesion])
+  const duplicateOpenSessions = [...openByCashbox].filter(([, ids]) => ids.length > 1)
+  return {
+    fechaInicioControlEfectivo: fechaActivacionEfectivo.toISOString(), limiteSesionesRevisadas: sessions.length,
+    inconsistencias: [
+      ...missingPayments.map((item) => ({ tipo: 'PAGO_EFECTIVO_SIN_MOVIMIENTO', id: item.id, referencia: item.venta.numeroVenta, fecha: item.fechaRegistro.toISOString(), monto: item.monto.toFixed(2) })),
+      ...cashWithoutPayment.map((item) => ({ tipo: 'MOVIMIENTO_DE_COBRO_SIN_PAGO', id: item.id, referencia: item.sesionCajaId, fecha: item.fechaRegistro.toISOString(), monto: item.monto.toFixed(2) })),
+      ...duplicateOpenSessions.map(([id, ids]) => ({ tipo: 'SESIONES_ABIERTAS_DUPLICADAS', id, detalle: ids.join(', ') })),
+      ...postClose.map((item) => ({ tipo: 'MOVIMIENTO_POSTERIOR_AL_CIERRE', id: item.movimientoId, referencia: item.numeroSesion, fecha: item.fechaMovimiento.toISOString() })),
+      ...duplicatePayments.map((item) => ({ tipo: 'MOVIMIENTO_DE_PAGO_DUPLICADO', id: item.pagoId, cantidad: Number(item.cantidad) })),
+      ...duplicateNumbers.map((item) => ({ tipo: 'NUMERO_SESION_DUPLICADO', id: item.numeroSesion, cantidad: Number(item.cantidad) })),
+      ...inconsistent.map((item) => ({ tipo: 'SALDO_CIERRE_INCONSISTENTE', referencia: item.sesion, guardado: item.guardado, reconstruido: item.reconstruido })),
+    ],
+  }
 }
 
 function hashApertura(employee: EmployeeIdentity, cajaId: string, input: AbrirCajaInput) {
@@ -434,8 +554,16 @@ function arqueoScope(employee: EmployeeIdentity): Prisma.ArqueoCajaWhereInput {
   return employee.role === 'ADMINISTRADOR' ? {} : { sesionCaja: { usuarioAperturaId: employee.userId } }
 }
 
-async function listarArqueosCaja(employee: EmployeeIdentity, page: number, pageSize: number) {
-  const where = arqueoScope(employee)
+async function listarArqueosCaja(employee: EmployeeIdentity, page: number, pageSize: number, filters: CajaHistorialFiltros = {}) {
+  const where: Prisma.ArqueoCajaWhereInput = {
+    ...(filters.resultado ? { resultado: filters.resultado } : {}),
+    ...(filters.usuarioId ? { usuarioRegistroId: filters.usuarioId } : {}),
+    ...(filters.desde || filters.hasta ? { fechaRegistro: { ...(filters.desde ? { gte: filters.desde } : {}), ...(filters.hasta ? { lte: filters.hasta } : {}) } } : {}),
+    AND: [{ sesionCaja: {
+      ...(employee.role === 'ADMINISTRADOR' ? {} : { usuarioAperturaId: employee.userId }),
+      ...(filters.numeroSesion ? { numeroSesion: { contains: filters.numeroSesion, mode: 'insensitive' } } : {}),
+    } }],
+  }
   const [total, rows] = await Promise.all([
     prisma.arqueoCaja.count({ where }),
     prisma.arqueoCaja.findMany({ where, skip: (page - 1) * pageSize, take: pageSize, orderBy: [{ fechaRegistro: 'desc' }, { id: 'desc' }], include: arqueoInclude }),
@@ -462,5 +590,5 @@ export const cajaRepository = {
   consultarSesionActiva, consultarEstadoCaja, consultarResumenCaja, listarSesionesCaja, consultarSesionCaja,
   abrirSesionCaja, listarDenominaciones: () => denominacionesEfectivo, registrarEgresoCaja,
   consultarPreviaArqueo, registrarArqueoCaja, listarArqueosCaja, consultarArqueoCaja, listarArqueosSesion,
-  cerrarSesionCaja, consultarCierreSesion,
+  cerrarSesionCaja, consultarCierreSesion, listarMovimientosCaja, listarDiferenciasCaja, consultarIntegridadCaja,
 }
