@@ -3,7 +3,7 @@ import { Link, Navigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
 import { PageMetadata } from '../components/PageMetadata'
-import { associateSaleCustomer, getPaymentSummary, registerSalePayment, searchSaleCustomers, type PaymentMethod, type PaymentSummary, type WorkOrderCustomer } from '../services/api'
+import { associateSaleCustomer, getCashStatus, getPaymentSummary, registerSalePayment, searchSaleCustomers, type CashStatus, type PaymentMethod, type PaymentSummary, type WorkOrderCustomer } from '../services/api'
 
 type PaymentDraft = { id: string; metodoPago: PaymentMethod; monto: string; referencia: string; entidadBancaria: string; observaciones: string }
 const methods: Array<{ value: PaymentMethod; label: string }> = [
@@ -26,6 +26,8 @@ export function SalePaymentPage() {
   const token = session?.access_token
   const canPay = employee?.role === 'ADMINISTRADOR' || employee?.role === 'RECEPCIONISTA'
   const [summary, setSummary] = useState<PaymentSummary | null>(null)
+  const [cashStatus, setCashStatus] = useState<CashStatus | null>(null)
+  const [cashStatusError, setCashStatusError] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [received, setReceived] = useState('')
@@ -53,6 +55,15 @@ export function SalePaymentPage() {
     }).catch((cause: unknown) => active && setError(cause instanceof Error ? cause.message : 'No se pudo cargar el saldo de la venta.'))
     return () => { active = false }
   }, [token, ventaId])
+
+  useEffect(() => {
+    if (!token) return
+    let active = true
+    void getCashStatus(token)
+      .then((status) => active && setCashStatus(status))
+      .catch((cause: unknown) => active && setCashStatusError(cause instanceof Error ? cause.message : 'No se pudo consultar el estado de caja.'))
+    return () => { active = false }
+  }, [token])
 
   const assigned = useMemo(() => payments.reduce((sum, payment) => sum + cents(payment.monto), 0), [payments])
   const balance = cents(summary?.saldoPendiente ?? '0')
@@ -139,6 +150,7 @@ export function SalePaymentPage() {
       <AdminNavigation title="Registrar cobro" employee={employee} onSignOut={() => void signOut()} />
       <div className="mb-5 flex flex-wrap justify-between gap-3"><Link className="font-semibold text-blue-700 underline" to={ventaId ? `/admin/ventas/${ventaId}` : '/admin/ventas'}>← Volver a la venta</Link><Link className="font-semibold text-blue-700 underline" to="/admin/ventas/pagos">Historial general de cobros</Link></div>
       {error && <p role="alert" className="mb-4 rounded border border-red-300 bg-red-50 p-3 text-red-900">{error}</p>}
+      {!cashStatus?.sesionActiva && <p role="status" className="mb-4 rounded border border-amber-300 bg-amber-50 p-3 text-amber-950">{cashStatusError ? 'No se pudo verificar la caja. ' : 'No hay una sesión de caja abierta. '}Los cobros exclusivamente con tarjeta o transferencia pueden continuar. Para recibir efectivo, <Link className="font-semibold underline" to="/admin/caja/apertura">abre la caja</Link>.</p>}
       {loadingSale ? <p role="status">Cargando saldo desde el servidor…</p> : !summary ? null : <>
         <section className="mb-5 grid gap-4 rounded-xl border bg-white p-5 shadow-sm sm:grid-cols-2">
           <div><h2 className="text-xl font-bold">{summary.numeroVenta}</h2><p>{summary.cliente?.name ?? 'Sin cliente asociado'}</p><p className="text-slate-600">{summary.tipoVenta === 'ORDEN_TRABAJO' ? `Orden ${summary.ordenTrabajo?.numeroOrden ?? ''}` : 'Venta directa'}</p>{summary.ordenTrabajo?.vehiculo && <p className="text-sm text-slate-600">{summary.ordenTrabajo.vehiculo.make} {summary.ordenTrabajo.vehiculo.model} · {summary.ordenTrabajo.vehiculo.plate ?? 'Sin placa'}</p>}</div>
@@ -158,7 +170,7 @@ export function SalePaymentPage() {
             {payments.some((payment) => payment.metodoPago === 'EFECTIVO') && <section className="rounded-lg border border-blue-200 bg-blue-50 p-4"><h3 className="font-bold">Efectivo y cambio</h3><p className="mb-3 text-sm text-slate-600">El ingreso se registra por el importe asignado; el excedente se devuelve como cambio.</p><label className="block max-w-sm">Efectivo recibido<input type="number" min="0" step="0.01" inputMode="decimal" className="mt-1 block w-full rounded border px-3 py-2" value={received} onChange={(event) => setReceived(event.target.value)} /></label><div className="mt-3 flex flex-wrap gap-2">{[['Exacto', cashAssigned], ['L 100', 10000], ['L 200', 20000], ['L 500', 50000], ['L 1,000', 100000]].map(([label, value]) => <button key={label} type="button" onClick={() => setReceived((Number(value) / 100).toFixed(2))} className="rounded border border-blue-300 bg-white px-3 py-1">{label}</button>)}</div><p className="mt-3 font-bold">Cambio por entregar: {money(change / 100)}</p></section>}
             <label className="block">Observaciones de la operación<textarea rows={2} maxLength={1000} className="mt-1 w-full rounded border px-3 py-2" value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
             {projectedBalance > 0 && !summary.cliente && <section className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4"><h3 className="font-bold">Se requiere identificar al cliente para dejar saldo pendiente</h3>{employee?.role === 'ADMINISTRADOR' ? <><label className="block">Buscar cliente por nombre, teléfono o correo<input value={customerQuery} onChange={(event) => void findCustomers(event.target.value)} className="mt-1 block w-full rounded border px-3 py-2" /></label>{customerOptions.map((customer) => <button key={customer.id} type="button" onClick={() => setSelectedCustomer(customer.id)} className={`mr-2 mt-1 rounded border px-3 py-2 text-left ${selectedCustomer === customer.id ? 'border-blue-700 bg-blue-100' : 'bg-white'}`}>{customer.name} · {customer.phone}</button>)}<label className="block">Motivo de asociación auditada<input value={associationReason} onChange={(event) => setAssociationReason(event.target.value)} minLength={8} maxLength={500} className="mt-1 block w-full rounded border px-3 py-2" /></label><button type="button" onClick={() => void attachCustomer()} disabled={saving || !selectedCustomer || associationReason.trim().length < 8} className="rounded bg-amber-800 px-4 py-2 font-semibold text-white disabled:opacity-50">Asociar cliente</button></> : <p>Solicita al administrador que identifique y asocie al cliente. Los abonos que dejan deuda no se pueden registrar como consumidor final.</p>}</section>}
-            <div className="flex flex-wrap items-end justify-between gap-4 border-t pt-4"><div className="space-y-1"><p>Importe de esta operación: <strong>{money(assigned / 100)}</strong></p><p>Faltante para saldo completo: <strong>{money(Math.max(0, balance - assigned) / 100)}</strong></p><p>Saldo restante después del abono: <strong>{money(projectedBalance / 100)}</strong></p><p className="text-sm text-slate-500">Métodos distintos: {payments.length}</p></div><button type="button" onClick={() => void submit()} disabled={saving || assigned <= 0 || assigned > balance || (projectedBalance > 0 && !summary.cliente)} className="rounded bg-blue-700 px-5 py-3 font-bold text-white disabled:opacity-50">{saving ? 'Registrando cobro…' : 'Revisar y confirmar cobro'}</button></div>
+            <div className="flex flex-wrap items-end justify-between gap-4 border-t pt-4"><div className="space-y-1"><p>Importe de esta operación: <strong>{money(assigned / 100)}</strong></p><p>Faltante para saldo completo: <strong>{money(Math.max(0, balance - assigned) / 100)}</strong></p><p>Saldo restante después del abono: <strong>{money(projectedBalance / 100)}</strong></p><p className="text-sm text-slate-500">Métodos distintos: {payments.length}</p></div><button type="button" onClick={() => void submit()} disabled={saving || assigned <= 0 || assigned > balance || (projectedBalance > 0 && !summary.cliente) || (cashAssigned > 0 && !cashStatus?.sesionActiva)} className="rounded bg-blue-700 px-5 py-3 font-bold text-white disabled:opacity-50">{saving ? 'Registrando cobro…' : 'Revisar y confirmar cobro'}</button></div>
             <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">Tarjetas y transferencias se registran manualmente. Verifica la aprobación en el POS o la recepción en el banco antes de confirmar; no se conecta con pasarelas ni APIs bancarias.</p>
           </section>}
       </>}

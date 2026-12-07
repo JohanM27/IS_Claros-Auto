@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto'
-import { afterAll, describe, expect, it } from 'vitest'
+import { createHash, randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 const enabled = process.env.RUN_INVENTORY_PG_TESTS === '1'
 const testDatabaseUrl = process.env.INVENTORY_TEST_DATABASE_URL
@@ -35,6 +35,27 @@ async function saleFixture(total: string, estado: 'CONFIRMADA' | 'BORRADOR' | 'A
 const run = enabled ? describe : describe.skip
 
 run('integración PostgreSQL de cobros', () => {
+  beforeAll(async () => {
+    const userId = randomUUID()
+    await prisma.$executeRaw`INSERT INTO auth.users (id) VALUES (${userId}::uuid) ON CONFLICT (id) DO NOTHING`
+    await prisma.staffProfile.create({ data: { userId, role: 'ADMINISTRADOR', displayName: 'Apertura de caja de prueba' } })
+    const cashbox = await prisma.caja.upsert({
+      where: { codigo: 'CAJA-PRINCIPAL' },
+      create: { id: randomUUID(), codigo: 'CAJA-PRINCIPAL', nombre: 'Caja principal', activo: true },
+      update: {},
+    })
+    const active = await prisma.sesionCaja.findFirst({ where: { cajaId: cashbox.id, estado: 'ABIERTA' }, select: { id: true } })
+    if (!active) {
+      const sequence = await prisma.$queryRaw<Array<{ value: bigint }>>`SELECT nextval('"SesionCaja_numeroSesion_seq"') AS value`
+      const claveIdempotencia = randomUUID()
+      const huellaSolicitud = createHash('sha256').update(`integration-cash-session:${claveIdempotencia}`).digest('hex')
+      await prisma.sesionCaja.create({ data: {
+        id: randomUUID(), cajaId: cashbox.id, numeroSesion: `CAJ-${sequence[0]!.value.toString().padStart(6, '0')}`,
+        usuarioAperturaId: userId, fondoInicial: new Prisma.Decimal(0), estado: 'ABIERTA', claveIdempotencia, huellaSolicitud,
+      } })
+    }
+  })
+
   afterAll(async () => { await prisma.$disconnect() })
 
   it('registra el efectivo como importe asignado y calcula el cambio', async () => {
@@ -47,6 +68,10 @@ run('integración PostgreSQL de cobros', () => {
     expect(operation.numeroCobro).toMatch(/^COB-\d{6,}$/)
     expect(operation.totalCobrado).toBe('1430.00')
     expect(operation.cambioEntregado).toBe('70.00')
+    const cashPayment = operation.pagos.find((payment) => payment.metodoPago === 'EFECTIVO')!
+    const movement = await prisma.movimientoCaja.findUnique({ where: { pagoId: cashPayment.id } })
+    expect(movement).toMatchObject({ tipoMovimiento: 'INGRESO', concepto: 'COBRO_VENTA', sesionCajaId: expect.any(String) })
+    expect(movement?.monto.toFixed(2)).toBe('1430.00')
     expect((await consultarResumenPago(sale.id)).saldoPendiente).toBe('0.00')
     expect((await consultarResumenPago(sale.id)).estadoPago).toBe('PAGADO')
   })
@@ -67,6 +92,7 @@ run('integración PostgreSQL de cobros', () => {
     expect(await prisma.operacionCobro.count({ where: { ventaId: sale.id } })).toBe(1)
     expect(await prisma.movimientoInventario.count({ where: { ventaId: sale.id } })).toBe(0)
     expect(await prisma.pago.count({ where: { ventaId: sale.id } })).toBe(3)
+    expect(await prisma.movimientoCaja.count({ where: { ventaId: sale.id } })).toBe(1)
   })
 
   it('devuelve el cobro original para una repetición idempotente y rechaza la misma clave con datos distintos', async () => {
