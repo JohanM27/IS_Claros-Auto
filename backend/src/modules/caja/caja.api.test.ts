@@ -10,6 +10,9 @@ function makeApp(role: 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO') {
   const sessions = vi.fn().mockResolvedValue({ data: [], pagination: { page: 1, pageSize: 25, total: 0, totalPages: 1 } })
   const opening = vi.fn().mockResolvedValue({ duplicate: false, sesion: { numeroSesion: 'CAJ-000001' } })
   const expense = vi.fn().mockResolvedValue({ duplicate: false, movimiento: { monto: '12.00', tipoMovimiento: 'EGRESO' } })
+  const count = vi.fn().mockResolvedValue({ duplicate: false, arqueo: { resultado: 'CUADRADO' } })
+  const preview = vi.fn().mockResolvedValue({ sesionCajaId: 'a1c2c356-8d86-4dad-a9b1-31a0b6834c12', saldoEsperado: '10.00', versionMovimientos: 'a'.repeat(64) })
+  const counts = vi.fn().mockResolvedValue({ data: [], pagination: { page: 1, pageSize: 25, total: 0, totalPages: 1 } })
   const denominations = vi.fn().mockReturnValue([{ tipo: 'BILLETE', denominacion: '1.00', etiqueta: 'L 1' }])
   const app = createApp({
     authenticateEmployee: createAuthenticateEmployee({
@@ -25,9 +28,14 @@ function makeApp(role: 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO') {
       abrirSesionCaja: opening,
       listarDenominaciones: denominations,
       registrarEgresoCaja: expense,
+      registrarArqueoCaja: count,
+      consultarPreviaArqueo: preview,
+      listarArqueosCaja: counts,
+      consultarArqueoCaja: vi.fn().mockResolvedValue(null),
+      listarArqueosSesion: vi.fn().mockResolvedValue([]),
     },
   })
-  return { app, sessions, opening, denominations, expense }
+  return { app, sessions, opening, denominations, expense, count, preview, counts }
 }
 
 describe('API inicial de caja', () => {
@@ -91,5 +99,20 @@ describe('API inicial de caja', () => {
     expect(denied.status).toBe(403)
     const invalid = await request(administrator.app).post('/api/caja/egresos').set('Authorization', 'Bearer token').send({ claveIdempotencia: 'e12ac9fd-cf7d-4a46-950f-77f340520cef', concepto: 'RETIRO_EFECTIVO', monto: '0', motivo: 'No' })
     expect(invalid.status).toBe(400)
+  })
+
+  it('permite realizar y consultar arqueos solo desde sesiones autorizadas', async () => {
+    const receptionist = makeApp('RECEPCIONISTA')
+    const preview = await request(receptionist.app).get('/api/caja/arqueos/previa').query({ sesionCajaId: userId }).set('Authorization', 'Bearer token')
+    expect(preview.status).toBe(200)
+    expect(receptionist.preview).toHaveBeenCalledWith(userId, expect.objectContaining({ userId, role: 'RECEPCIONISTA' }))
+    const submitted = await request(receptionist.app).post('/api/caja/arqueos').set('Authorization', 'Bearer token').send({ modo: 'DIRECTO', sesionCajaId: userId, efectivoContado: '10.00', versionMovimientos: 'a'.repeat(64), claveIdempotencia: 'e12ac9fd-cf7d-4a46-950f-77f340520cef' })
+    expect(submitted.status).toBe(201)
+    const history = await request(receptionist.app).get('/api/caja/arqueos').set('Authorization', 'Bearer token')
+    expect(history.status).toBe(200)
+
+    const mechanic = makeApp('MECANICO')
+    const denied = await request(mechanic.app).get('/api/caja/arqueos').set('Authorization', 'Bearer token')
+    expect(denied.status).toBe(403)
   })
 })

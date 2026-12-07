@@ -257,6 +257,7 @@ export async function registrarCobro(
           cashSessionId = sessions[0]?.id ?? null
           if (!cashSessionId)
             fail(409, 'CASH_SESSION_REQUIRED', 'Abre la caja principal antes de confirmar un cobro en efectivo.')
+          await tx.sesionCaja.update({ where: { id: cashSessionId }, data: { fechaActualizacion: new Date() } })
         }
 
         for (const [index, paymentInput] of normalized.pagos.entries()) {

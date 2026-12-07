@@ -40,6 +40,7 @@ model StaffProfile {
   sesionesCajaCierre SesionCaja[] @relation("SesionCajaCierre")
   sesionesCajaAutorizacion SesionCaja[] @relation("SesionCajaAutorizacion")
   movimientosCaja MovimientoCaja[]
+  arqueosCaja ArqueoCaja[]
 }
 
 enum UnidadMedidaRepuesto {
@@ -368,6 +369,12 @@ enum TipoDenominacionEfectivo {
   MONEDA
 }
 
+enum ResultadoArqueoCaja {
+  CUADRADO
+  FALTANTE
+  SOBRANTE
+}
+
 enum TipoDetalleVenta {
   REPUESTO
   SERVICIO
@@ -635,6 +642,7 @@ model SesionCaja {
   usuarioAutorizacionCierre    StaffProfile?   @relation("SesionCajaAutorizacion", fields: [usuarioAutorizacionCierreId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   movimientos                  MovimientoCaja[]
   conteosEfectivo              ConteoEfectivo[]
+  arqueos                      ArqueoCaja[]
 
   @@index([cajaId, fechaApertura(sort: Desc)])
   @@index([usuarioAperturaId, fechaApertura(sort: Desc)])
@@ -685,9 +693,37 @@ model ConteoEfectivo {
   subtotal          Decimal                  @db.Decimal(14, 2)
   fechaRegistro     DateTime                 @default(now()) @db.Timestamptz(3)
   sesionCaja        SesionCaja               @relation(fields: [sesionCajaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  arqueoCaja        ArqueoCaja?              @relation(fields: [arqueoCajaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([sesionCajaId, tipoConteo, fechaRegistro(sort: Desc)])
   @@index([arqueoCajaId])
+}
+
+model ArqueoCaja {
+  id                  String              @id @default(uuid()) @db.Uuid
+  sesionCajaId        String              @db.Uuid
+  numeroArqueo        String              @unique @db.VarChar(20)
+  usuarioRegistroId   String              @db.Uuid
+  fondoInicial        Decimal             @db.Decimal(14, 2)
+  totalIngresos       Decimal             @db.Decimal(14, 2)
+  totalEgresos        Decimal             @db.Decimal(14, 2)
+  saldoEsperado       Decimal             @db.Decimal(14, 2)
+  efectivoContado     Decimal             @db.Decimal(14, 2)
+  diferencia          Decimal             @db.Decimal(14, 2)
+  resultado           ResultadoArqueoCaja
+  observaciones       String?             @db.VarChar(2000)
+  versionMovimientos  String              @db.Char(64)
+  cantidadMovimientos Int
+  claveIdempotencia   String              @unique @db.Uuid
+  huellaSolicitud     String              @db.Char(64)
+  fechaRegistro       DateTime            @default(now()) @db.Timestamptz(3)
+  sesionCaja          SesionCaja          @relation(fields: [sesionCajaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  usuarioRegistro    StaffProfile        @relation(fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  conteosEfectivo     ConteoEfectivo[]
+
+  @@index([sesionCajaId, fechaRegistro(sort: Desc)])
+  @@index([usuarioRegistroId, fechaRegistro(sort: Desc)])
+  @@index([resultado, fechaRegistro(sort: Desc)])
 }
 
 model DetalleVenta {

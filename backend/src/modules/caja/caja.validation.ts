@@ -23,6 +23,13 @@ const countSchema = z.object({
   denominacion: z.enum(denominacionesEfectivo.map((item) => item.denominacion)),
   cantidad: z.number().int().min(0).max(1_000_000),
 }).strict()
+const conteoDenominacionesSchema = z.array(countSchema).length(denominationKeys.length)
+  .superRefine((conteo, context) => {
+    const keys = conteo.map((entry) => `${entry.tipoDenominacion}:${entry.denominacion}`)
+    if (new Set(keys).size !== keys.length || denominationKeys.some((key) => !keys.includes(key))) {
+      context.addIssue({ code: 'custom', path: [], message: 'Incluye una sola cantidad para cada denominación válida.' })
+    }
+  })
 
 const commonFields = {
   claveIdempotencia: z.uuid(),
@@ -31,13 +38,19 @@ const commonFields = {
 
 export const abrirCajaSchema = z.discriminatedUnion('modo', [
   z.object({ ...commonFields, modo: z.literal('DIRECTO'), fondoInicial: moneySchema }).strict(),
-  z.object({ ...commonFields, modo: z.literal('DENOMINACIONES'), conteo: z.array(countSchema).length(denominationKeys.length) }).strict()
-    .superRefine((input, context) => {
-      const keys = input.conteo.map((entry) => `${entry.tipoDenominacion}:${entry.denominacion}`)
-      if (new Set(keys).size !== keys.length || denominationKeys.some((key) => !keys.includes(key))) {
-        context.addIssue({ code: 'custom', path: ['conteo'], message: 'Incluye una sola cantidad para cada denominación válida.' })
-      }
-    }),
+  z.object({ ...commonFields, modo: z.literal('DENOMINACIONES'), conteo: conteoDenominacionesSchema }).strict(),
+])
+
+const arqueoCommonFields = {
+  sesionCajaId: z.uuid(),
+  claveIdempotencia: z.uuid(),
+  versionMovimientos: z.string().regex(/^[a-f0-9]{64}$/),
+  observaciones: z.string().trim().max(2000).nullable().optional(),
+}
+
+export const registrarArqueoCajaSchema = z.discriminatedUnion('modo', [
+  z.object({ ...arqueoCommonFields, modo: z.literal('DIRECTO'), efectivoContado: moneySchema }).strict(),
+  z.object({ ...arqueoCommonFields, modo: z.literal('DENOMINACIONES'), conteo: conteoDenominacionesSchema }).strict(),
 ])
 
 export const registrarEgresoCajaSchema = z.object({
@@ -51,6 +64,7 @@ export const registrarEgresoCajaSchema = z.object({
 
 export type AbrirCajaInput = z.infer<typeof abrirCajaSchema>
 export type RegistrarEgresoCajaInput = z.infer<typeof registrarEgresoCajaSchema>
+export type RegistrarArqueoCajaInput = z.infer<typeof registrarArqueoCajaSchema>
 
 export function calcularFondoPorDenominaciones(conteo: Extract<AbrirCajaInput, { modo: 'DENOMINACIONES' }>['conteo']) {
   const centavos = conteo.reduce((total, item) => {

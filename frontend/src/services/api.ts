@@ -1263,6 +1263,30 @@ export type CashOpeningInput =
   | { modo: 'DIRECTO'; fondoInicial: string; claveIdempotencia: string; observacionesApertura?: string | null }
   | { modo: 'DENOMINACIONES'; conteo: { tipoDenominacion: 'BILLETE' | 'MONEDA'; denominacion: string; cantidad: number }[]; claveIdempotencia: string; observacionesApertura?: string | null }
 export type CashExpenseInput = { claveIdempotencia: string; concepto: 'RETIRO_EFECTIVO' | 'DEPOSITO_BANCARIO' | 'EGRESO_OPERATIVO'; monto: string; motivo: string; referencia?: string; observaciones?: string }
+export type CashArqueo = {
+  id: string; sesionCajaId: string; sesion: { id: string; numeroSesion: string }; numeroArqueo: string
+  usuarioRegistro: { userId: string; displayName: string | null }; fondoInicial: string; totalIngresos: string; totalEgresos: string
+  saldoEsperado: string; efectivoContado: string; diferencia: string; resultado: 'CUADRADO' | 'FALTANTE' | 'SOBRANTE'
+  observaciones: string | null; versionMovimientos: string; cantidadMovimientos: number
+  conteo: { tipoDenominacion: 'BILLETE' | 'MONEDA'; denominacion: string; cantidad: number; subtotal: string }[]; fechaRegistro: string
+}
+export type CashArqueoPreview = { sesionCajaId: string; numeroSesion: string; fondoInicial: string; totalIngresos: string; totalEgresos: string; saldoEsperado: string; cantidadMovimientos: number; versionMovimientos: string }
+export type CashArqueoInput =
+  | { modo: 'DIRECTO'; efectivoContado: string; sesionCajaId: string; claveIdempotencia: string; versionMovimientos: string; observaciones?: string | null }
+  | { modo: 'DENOMINACIONES'; conteo: { tipoDenominacion: 'BILLETE' | 'MONEDA'; denominacion: string; cantidad: number }[]; sesionCajaId: string; claveIdempotencia: string; versionMovimientos: string; observaciones?: string | null }
+
+export function getCashArqueoPreview(accessToken: string, sesionCajaId: string) {
+  return authenticatedRequest<CashArqueoPreview>(`/caja/arqueos/previa?sesionCajaId=${encodeURIComponent(sesionCajaId)}`, accessToken, undefined, true)
+}
+
+export function registerCashArqueo(accessToken: string, input: CashArqueoInput) {
+  return authenticatedRequest<{ data: CashArqueo; duplicate: boolean }>('/caja/arqueos', accessToken, { method: 'POST', body: JSON.stringify(input) })
+}
+
+export function getCashArqueos(accessToken: string, page = 1, pageSize = 10) {
+  const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+  return authenticatedRequest<{ data: CashArqueo[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } }>(`/caja/arqueos?${query}`, accessToken, undefined, true)
+}
 
 export function registerCashExpense(accessToken: string, input: CashExpenseInput) {
   return authenticatedRequest<{ data: { id: string; monto: string; concepto: CashExpenseInput['concepto']; sesionCajaId: string }; duplicate: boolean }>('/caja/egresos', accessToken, {

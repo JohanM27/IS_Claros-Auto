@@ -3,7 +3,7 @@ import { prisma } from '../../config/database.js'
 import { Prisma } from '../../generated/prisma/client.js'
 import type { EmployeeIdentity } from '../auth/auth.types.js'
 import { HttpError } from '../../utils/httpError.js'
-import { calcularFondoPorDenominaciones, denominacionesEfectivo, type AbrirCajaInput, type RegistrarEgresoCajaInput } from './caja.validation.js'
+import { calcularFondoPorDenominaciones, denominacionesEfectivo, type AbrirCajaInput, type RegistrarArqueoCajaInput, type RegistrarEgresoCajaInput } from './caja.validation.js'
 
 const cashboxCode = 'CAJA-PRINCIPAL'
 
@@ -33,6 +33,29 @@ async function resumenMovimientos(sesionCajaId: string) {
   }
 }
 
+async function obtenerMovimientosSnapshot(sesionCajaId: string, transaction: Prisma.TransactionClient | typeof prisma = prisma) {
+  const movements = await transaction.movimientoCaja.findMany({
+    where: { sesionCajaId },
+    orderBy: [{ id: 'asc' }],
+    select: { id: true, tipoMovimiento: true, concepto: true, monto: true, fechaRegistro: true },
+  })
+  const versionMovimientos = createHash('sha256').update(JSON.stringify(movements.map((movement) => ({
+    id: movement.id,
+    tipo: movement.tipoMovimiento,
+    concepto: movement.concepto,
+    monto: movement.monto.toFixed(2),
+    fecha: movement.fechaRegistro.toISOString(),
+  })))).digest('hex')
+  return { movements, versionMovimientos }
+}
+
+function resumirSnapshot(movements: Awaited<ReturnType<typeof obtenerMovimientosSnapshot>>['movements'], fondoInicial: Prisma.Decimal) {
+  const totalIngresos = movements.filter((movement) => movement.tipoMovimiento === 'INGRESO').reduce((sum, movement) => sum.plus(movement.monto), new Prisma.Decimal(0))
+  const totalEgresos = movements.filter((movement) => movement.tipoMovimiento === 'EGRESO').reduce((sum, movement) => sum.plus(movement.monto), new Prisma.Decimal(0))
+  const saldoEsperado = fondoInicial.plus(totalIngresos).minus(totalEgresos)
+  return { totalIngresos, totalEgresos, saldoEsperado }
+}
+
 async function obtenerCajaPrincipal() {
   const cashbox = await prisma.caja.findUnique({ where: { codigo: cashboxCode } })
   if (!cashbox) throw new HttpError(503, 'CASHBOX_NOT_CONFIGURED', 'La caja principal no está configurada.')
@@ -47,6 +70,35 @@ const sessionInclude = {
 } as const
 
 type SessionRecord = Prisma.SesionCajaGetPayload<{ include: typeof sessionInclude }>
+
+const arqueoInclude = {
+  sesionCaja: { select: { id: true, numeroSesion: true } },
+  usuarioRegistro: { select: { userId: true, displayName: true } },
+  conteosEfectivo: { orderBy: [{ denominacion: 'desc' as const }] },
+} satisfies Prisma.ArqueoCajaInclude
+type ArqueoRecord = Prisma.ArqueoCajaGetPayload<{ include: typeof arqueoInclude }>
+
+function serializarArqueo(arqueo: ArqueoRecord) {
+  return {
+    id: arqueo.id,
+    sesionCajaId: arqueo.sesionCajaId,
+    sesion: arqueo.sesionCaja,
+    numeroArqueo: arqueo.numeroArqueo,
+    usuarioRegistro: arqueo.usuarioRegistro,
+    fondoInicial: arqueo.fondoInicial.toFixed(2),
+    totalIngresos: arqueo.totalIngresos.toFixed(2),
+    totalEgresos: arqueo.totalEgresos.toFixed(2),
+    saldoEsperado: arqueo.saldoEsperado.toFixed(2),
+    efectivoContado: arqueo.efectivoContado.toFixed(2),
+    diferencia: arqueo.diferencia.toFixed(2),
+    resultado: arqueo.resultado,
+    observaciones: arqueo.observaciones,
+    versionMovimientos: arqueo.versionMovimientos.trim(),
+    cantidadMovimientos: arqueo.cantidadMovimientos,
+    conteo: arqueo.conteosEfectivo.map((item) => ({ tipoDenominacion: item.tipoDenominacion, denominacion: item.denominacion.toFixed(2), cantidad: item.cantidad, subtotal: item.subtotal.toFixed(2) })),
+    fechaRegistro: arqueo.fechaRegistro.toISOString(),
+  }
+}
 
 async function serializeSession(session: SessionRecord) {
   const movementTotals = await resumenMovimientos(session.id)
@@ -250,6 +302,7 @@ async function registrarEgresoCaja(employee: EmployeeIdentity, input: RegistrarE
       const requested = new Prisma.Decimal(normalized.monto)
       if (requested.greaterThan(disponible))
         throw new HttpError(409, 'CASH_BALANCE_INSUFFICIENT', 'El egreso supera el efectivo disponible.', { saldoDisponible: disponible.toFixed(2) })
+      await tx.sesionCaja.update({ where: { id: sessionId }, data: { fechaActualizacion: new Date() } })
       const movement = await tx.movimientoCaja.create({ data: {
         id: randomUUID(), sesionCajaId: sessionId, tipoMovimiento: 'EGRESO', concepto: normalized.concepto,
         monto: requested, moneda: 'HNL', referencia: normalized.referencia, observaciones: `${normalized.motivo}${normalized.observaciones ? ` · ${normalized.observaciones}` : ''}`,
@@ -268,4 +321,144 @@ async function registrarEgresoCaja(employee: EmployeeIdentity, input: RegistrarE
   }
 }
 
-export const cajaRepository = { consultarSesionActiva, consultarEstadoCaja, consultarResumenCaja, listarSesionesCaja, consultarSesionCaja, abrirSesionCaja, listarDenominaciones: () => denominacionesEfectivo, registrarEgresoCaja }
+function normalizarArqueo(input: RegistrarArqueoCajaInput) {
+  return input.modo === 'DIRECTO'
+    ? { modo: input.modo, efectivoContado: new Prisma.Decimal(input.efectivoContado).toFixed(2) }
+    : { modo: input.modo, conteo: [...input.conteo].sort((a, b) => a.denominacion.localeCompare(b.denominacion)) }
+}
+
+function calcularConteoArqueo(input: RegistrarArqueoCajaInput) {
+  return input.modo === 'DIRECTO' ? input.efectivoContado : calcularFondoPorDenominaciones(input.conteo)
+}
+
+async function consultarPreviaArqueo(sesionCajaId: string, employee: EmployeeIdentity) {
+  const session = await prisma.sesionCaja.findFirst({
+    where: { id: sesionCajaId, estado: 'ABIERTA', ...(employee.role === 'ADMINISTRADOR' ? {} : { usuarioAperturaId: employee.userId }) },
+    select: { id: true, numeroSesion: true, usuarioAperturaId: true, fondoInicial: true },
+  })
+  if (!session) throw new HttpError(404, 'CASH_SESSION_NOT_FOUND', 'No se encontró una sesión abierta autorizada.')
+  const snapshot = await obtenerMovimientosSnapshot(session.id)
+  const totals = resumirSnapshot(snapshot.movements, session.fondoInicial)
+  return {
+    sesionCajaId: session.id,
+    numeroSesion: session.numeroSesion,
+    fondoInicial: session.fondoInicial.toFixed(2),
+    totalIngresos: totals.totalIngresos.toFixed(2),
+    totalEgresos: totals.totalEgresos.toFixed(2),
+    saldoEsperado: totals.saldoEsperado.toFixed(2),
+    cantidadMovimientos: snapshot.movements.length,
+    versionMovimientos: snapshot.versionMovimientos,
+  }
+}
+
+async function registrarArqueoCaja(employee: EmployeeIdentity, input: RegistrarArqueoCajaInput) {
+  const normalized = normalizarArqueo(input)
+  const observations = input.observaciones?.trim() || null
+  const requestHash = createHash('sha256').update(JSON.stringify({ userId: employee.userId, sesionCajaId: input.sesionCajaId, versionMovimientos: input.versionMovimientos, ...normalized, observations })).digest('hex')
+  const replayArqueo = (record: ArqueoRecord) => {
+    if (record.usuarioRegistroId !== employee.userId || record.huellaSolicitud !== requestHash)
+      throw new HttpError(409, 'IDEMPOTENCY_KEY_REUSED', 'La clave ya se usó con otra solicitud.')
+    return { duplicate: true, arqueo: serializarArqueo(record) }
+  }
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const prior = await tx.arqueoCaja.findUnique({ where: { claveIdempotencia: input.claveIdempotencia }, include: arqueoInclude })
+      if (prior) return replayArqueo(prior)
+      const locked = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "SesionCaja" WHERE "id" = ${input.sesionCajaId}::uuid AND "estado" = 'ABIERTA' FOR UPDATE
+      `
+      if (!locked[0]) throw new HttpError(409, 'CASH_SESSION_NOT_OPEN', 'La sesión ya no está abierta. Actualiza la caja.')
+      const session = await tx.sesionCaja.findUnique({ where: { id: input.sesionCajaId }, select: { id: true, numeroSesion: true, usuarioAperturaId: true, fondoInicial: true, estado: true } })
+      if (!session || (employee.role !== 'ADMINISTRADOR' && session.usuarioAperturaId !== employee.userId))
+        throw new HttpError(404, 'CASH_SESSION_NOT_FOUND', 'No se encontró una sesión autorizada.')
+      const snapshot = await obtenerMovimientosSnapshot(session.id, tx)
+      const totals = resumirSnapshot(snapshot.movements, session.fondoInicial)
+      if (snapshot.versionMovimientos !== input.versionMovimientos)
+        throw new HttpError(409, 'CASH_COUNT_STALE', 'La caja cambió mientras realizabas el conteo. Actualiza los valores y confirma de nuevo.', {
+          versionMovimientos: snapshot.versionMovimientos,
+          cantidadMovimientos: snapshot.movements.length,
+          saldoEsperado: totals.saldoEsperado.toFixed(2),
+        })
+      const efectivoContado = new Prisma.Decimal(calcularConteoArqueo(input))
+      const diferencia = efectivoContado.minus(totals.saldoEsperado)
+      if (!diferencia.isZero() && !observations)
+        throw new HttpError(400, 'CASH_COUNT_OBSERVATIONS_REQUIRED', 'Agrega una observación cuando el conteo tenga una diferencia.', { diferencia: diferencia.toFixed(2) })
+      const resultado = diferencia.isZero() ? 'CUADRADO' : diferencia.lessThan(0) ? 'FALTANTE' : 'SOBRANTE'
+      const sequence = await tx.$queryRaw<Array<{ value: bigint }>>`SELECT nextval('"ArqueoCaja_numeroArqueo_seq"') AS value`
+      const id = randomUUID()
+      await tx.arqueoCaja.create({ data: {
+        id,
+        sesionCajaId: session.id,
+        numeroArqueo: `ARQ-${sequence[0]!.value.toString().padStart(6, '0')}`,
+        usuarioRegistroId: employee.userId,
+        fondoInicial: session.fondoInicial,
+        totalIngresos: totals.totalIngresos,
+        totalEgresos: totals.totalEgresos,
+        saldoEsperado: totals.saldoEsperado,
+        efectivoContado,
+        diferencia,
+        resultado,
+        observaciones: observations,
+        versionMovimientos: snapshot.versionMovimientos,
+        cantidadMovimientos: snapshot.movements.length,
+        claveIdempotencia: input.claveIdempotencia,
+        huellaSolicitud: requestHash,
+      }, include: arqueoInclude })
+      if (input.modo === 'DENOMINACIONES') {
+        await tx.conteoEfectivo.createMany({ data: input.conteo.map((item) => ({
+          sesionCajaId: session.id,
+          arqueoCajaId: id,
+          tipoConteo: 'ARQUEO',
+          tipoDenominacion: item.tipoDenominacion,
+          denominacion: new Prisma.Decimal(item.denominacion),
+          cantidad: item.cantidad,
+          subtotal: new Prisma.Decimal(item.denominacion).mul(item.cantidad),
+        })) })
+      }
+      const withCounts = await tx.arqueoCaja.findUniqueOrThrow({ where: { id }, include: arqueoInclude })
+      return { duplicate: false, arqueo: serializarArqueo(withCounts) }
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+    return result
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === 'P2002' || error.code === 'P2034')) {
+      const prior = await prisma.arqueoCaja.findUnique({ where: { claveIdempotencia: input.claveIdempotencia }, include: arqueoInclude })
+      if (prior) return replayArqueo(prior)
+      if (error.code === 'P2034') throw new HttpError(409, 'CASH_COUNT_CONFLICT', 'Otro movimiento o arqueo cambió la sesión. Actualiza y vuelve a contar.')
+    }
+    throw error
+  }
+}
+
+function arqueoScope(employee: EmployeeIdentity): Prisma.ArqueoCajaWhereInput {
+  return employee.role === 'ADMINISTRADOR' ? {} : { sesionCaja: { usuarioAperturaId: employee.userId } }
+}
+
+async function listarArqueosCaja(employee: EmployeeIdentity, page: number, pageSize: number) {
+  const where = arqueoScope(employee)
+  const [total, rows] = await Promise.all([
+    prisma.arqueoCaja.count({ where }),
+    prisma.arqueoCaja.findMany({ where, skip: (page - 1) * pageSize, take: pageSize, orderBy: [{ fechaRegistro: 'desc' }, { id: 'desc' }], include: arqueoInclude }),
+  ])
+  return { data: rows.map(serializarArqueo), pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) } }
+}
+
+async function consultarArqueoCaja(id: string, employee: EmployeeIdentity) {
+  const record = await prisma.arqueoCaja.findFirst({ where: { id, ...arqueoScope(employee) }, include: arqueoInclude })
+  return record ? serializarArqueo(record) : null
+}
+
+async function listarArqueosSesion(sesionCajaId: string, employee: EmployeeIdentity) {
+  const session = await prisma.sesionCaja.findFirst({
+    where: { id: sesionCajaId, ...(employee.role === 'ADMINISTRADOR' ? {} : { usuarioAperturaId: employee.userId }) },
+    select: { id: true },
+  })
+  if (!session) return null
+  const records = await prisma.arqueoCaja.findMany({ where: { sesionCajaId }, orderBy: [{ fechaRegistro: 'desc' }, { id: 'desc' }], include: arqueoInclude })
+  return records.map(serializarArqueo)
+}
+
+export const cajaRepository = {
+  consultarSesionActiva, consultarEstadoCaja, consultarResumenCaja, listarSesionesCaja, consultarSesionCaja,
+  abrirSesionCaja, listarDenominaciones: () => denominacionesEfectivo, registrarEgresoCaja,
+  consultarPreviaArqueo, registrarArqueoCaja, listarArqueosCaja, consultarArqueoCaja, listarArqueosSesion,
+}
