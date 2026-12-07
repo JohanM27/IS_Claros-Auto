@@ -4,7 +4,7 @@ import { requireRoles } from '../auth/auth.middleware.js'
 import type { EmployeeIdentity } from '../auth/auth.types.js'
 import { HttpError } from '../../utils/httpError.js'
 import { cajaRepository } from './caja.repository.js'
-import { abrirCajaSchema } from './caja.validation.js'
+import { abrirCajaSchema, registrarEgresoCajaSchema } from './caja.validation.js'
 
 type CajaService = Partial<typeof cajaRepository>
 
@@ -23,6 +23,7 @@ export function crearRutasCaja(authenticate: RequestHandler, dependencies: CajaS
   const getSession = dependencies.consultarSesionCaja ?? cajaRepository.consultarSesionCaja
   const openSession = dependencies.abrirSesionCaja ?? cajaRepository.abrirSesionCaja
   const denominations = dependencies.listarDenominaciones ?? cajaRepository.listarDenominaciones
+  const registerExpense = dependencies.registrarEgresoCaja ?? cajaRepository.registrarEgresoCaja
 
   router.get('/denominaciones', ...authorize, (_request, response) => {
     response.set('Cache-Control', 'no-store').json({ data: denominations() })
@@ -36,6 +37,17 @@ export function crearRutasCaja(authenticate: RequestHandler, dependencies: CajaS
       if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
       const result = await openSession(employee, parsed.data)
       response.set('Cache-Control', 'no-store').status(result.duplicate ? 200 : 201).json({ data: result.sesion, duplicate: result.duplicate })
+    } catch (error) { next(error) }
+  })
+
+  router.post('/egresos', authenticate, requireRoles('ADMINISTRADOR'), async (request, response, next) => {
+    try {
+      const parsed = registrarEgresoCajaSchema.safeParse(request.body)
+      if (!parsed.success) throw new HttpError(400, 'VALIDATION_ERROR', 'Los datos del egreso no son válidos.', { fieldErrors: parsed.error.flatten().fieldErrors })
+      const employee = request.employeeIdentity as EmployeeIdentity | undefined
+      if (!employee) throw new HttpError(401, 'AUTHENTICATION_REQUIRED', 'Inicia sesión para continuar.')
+      const result = await registerExpense(employee, parsed.data)
+      response.set('Cache-Control', 'no-store').status(result.duplicate ? 200 : 201).json({ data: result.movimiento, duplicate: result.duplicate })
     } catch (error) { next(error) }
   })
 

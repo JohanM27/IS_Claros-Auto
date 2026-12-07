@@ -9,6 +9,7 @@ const state = { caja: { id: 'cashbox', codigo: 'CAJA-PRINCIPAL', nombre: 'Caja p
 function makeApp(role: 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO') {
   const sessions = vi.fn().mockResolvedValue({ data: [], pagination: { page: 1, pageSize: 25, total: 0, totalPages: 1 } })
   const opening = vi.fn().mockResolvedValue({ duplicate: false, sesion: { numeroSesion: 'CAJ-000001' } })
+  const expense = vi.fn().mockResolvedValue({ duplicate: false, movimiento: { monto: '12.00', tipoMovimiento: 'EGRESO' } })
   const denominations = vi.fn().mockReturnValue([{ tipo: 'BILLETE', denominacion: '1.00', etiqueta: 'L 1' }])
   const app = createApp({
     authenticateEmployee: createAuthenticateEmployee({
@@ -23,9 +24,10 @@ function makeApp(role: 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO') {
       consultarSesionCaja: vi.fn().mockResolvedValue(null),
       abrirSesionCaja: opening,
       listarDenominaciones: denominations,
+      registrarEgresoCaja: expense,
     },
   })
-  return { app, sessions, opening, denominations }
+  return { app, sessions, opening, denominations, expense }
 }
 
 describe('API inicial de caja', () => {
@@ -76,5 +78,18 @@ describe('API inicial de caja', () => {
     const invalid = await request(receptionist.app).post('/api/caja/apertura').set('Authorization', 'Bearer token').send({ modo: 'DIRECTO', fondoInicial: '-1', claveIdempotencia: 'e12ac9fd-cf7d-4a46-950f-77f340520cef' })
     expect(invalid.status).toBe(400)
     expect(receptionist.opening).not.toHaveBeenCalled()
+  })
+
+  it('reserva los egresos a administración y valida el importe y motivo', async () => {
+    const administrator = makeApp('ADMINISTRADOR')
+    const response = await request(administrator.app).post('/api/caja/egresos').set('Authorization', 'Bearer token').send({ claveIdempotencia: 'e12ac9fd-cf7d-4a46-950f-77f340520cef', concepto: 'RETIRO_EFECTIVO', monto: '12.00', motivo: 'Retiro de prueba' })
+    expect(response.status).toBe(201)
+    expect(administrator.expense).toHaveBeenCalledWith(expect.objectContaining({ userId, role: 'ADMINISTRADOR' }), expect.objectContaining({ concepto: 'RETIRO_EFECTIVO', monto: '12.00' }))
+
+    const receptionist = makeApp('RECEPCIONISTA')
+    const denied = await request(receptionist.app).post('/api/caja/egresos').set('Authorization', 'Bearer token').send({ claveIdempotencia: 'e12ac9fd-cf7d-4a46-950f-77f340520cef', concepto: 'RETIRO_EFECTIVO', monto: '12.00', motivo: 'Retiro de prueba' })
+    expect(denied.status).toBe(403)
+    const invalid = await request(administrator.app).post('/api/caja/egresos').set('Authorization', 'Bearer token').send({ claveIdempotencia: 'e12ac9fd-cf7d-4a46-950f-77f340520cef', concepto: 'RETIRO_EFECTIVO', monto: '0', motivo: 'No' })
+    expect(invalid.status).toBe(400)
   })
 })

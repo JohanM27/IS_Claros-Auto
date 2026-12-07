@@ -1262,6 +1262,14 @@ export type CashDenomination = { tipo: 'BILLETE' | 'MONEDA'; denominacion: strin
 export type CashOpeningInput =
   | { modo: 'DIRECTO'; fondoInicial: string; claveIdempotencia: string; observacionesApertura?: string | null }
   | { modo: 'DENOMINACIONES'; conteo: { tipoDenominacion: 'BILLETE' | 'MONEDA'; denominacion: string; cantidad: number }[]; claveIdempotencia: string; observacionesApertura?: string | null }
+export type CashExpenseInput = { claveIdempotencia: string; concepto: 'RETIRO_EFECTIVO' | 'DEPOSITO_BANCARIO' | 'EGRESO_OPERATIVO'; monto: string; motivo: string; referencia?: string; observaciones?: string }
+
+export function registerCashExpense(accessToken: string, input: CashExpenseInput) {
+  return authenticatedRequest<{ data: { id: string; monto: string; concepto: CashExpenseInput['concepto']; sesionCajaId: string }; duplicate: boolean }>('/caja/egresos', accessToken, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
 
 export function getCashDenominations(accessToken: string) {
   return authenticatedRequest<CashDenomination[]>('/caja/denominaciones', accessToken, undefined, true)

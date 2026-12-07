@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { abrirCajaSchema, calcularFondoPorDenominaciones, denominacionesEfectivo } from './caja.validation.js'
+import { abrirCajaSchema, calcularFondoPorDenominaciones, denominacionesEfectivo, registrarEgresoCajaSchema } from './caja.validation.js'
 
 const key = 'e12ac9fd-cf7d-4a46-950f-77f340520cef'
 
@@ -22,5 +22,11 @@ describe('validación de apertura y conteo de efectivo', () => {
     const conteo = denominacionesEfectivo.map((item) => ({ tipoDenominacion: item.tipo, denominacion: item.denominacion, cantidad: 0 }))
     expect(abrirCajaSchema.safeParse({ modo: 'DENOMINACIONES', conteo: conteo.slice(1), claveIdempotencia: key }).success).toBe(false)
     expect(abrirCajaSchema.safeParse({ modo: 'DENOMINACIONES', conteo: conteo.map((item, i) => i === 0 ? { ...item, cantidad: 1.5 } : item), claveIdempotencia: key }).success).toBe(false)
+  })
+
+  it('acepta egresos descritos y rechaza importe cero o motivos vacíos', () => {
+    expect(registrarEgresoCajaSchema.safeParse({ claveIdempotencia: key, concepto: 'DEPOSITO_BANCARIO', monto: '12.50', motivo: 'Depósito de cierre' }).success).toBe(true)
+    expect(registrarEgresoCajaSchema.safeParse({ claveIdempotencia: key, concepto: 'EGRESO_OPERATIVO', monto: '0.00', motivo: 'Compra' }).success).toBe(false)
+    expect(registrarEgresoCajaSchema.safeParse({ claveIdempotencia: key, concepto: 'EGRESO_OPERATIVO', monto: '10.00', motivo: '   ' }).success).toBe(false)
   })
 })

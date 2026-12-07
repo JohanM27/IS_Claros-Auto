@@ -40,7 +40,17 @@ export const abrirCajaSchema = z.discriminatedUnion('modo', [
     }),
 ])
 
+export const registrarEgresoCajaSchema = z.object({
+  claveIdempotencia: z.uuid(),
+  concepto: z.enum(['RETIRO_EFECTIVO', 'DEPOSITO_BANCARIO', 'EGRESO_OPERATIVO']),
+  monto: moneySchema.refine((value) => Number(value) > 0, 'El importe debe ser mayor que cero.'),
+  motivo: z.string().trim().min(5).max(500),
+  referencia: z.string().trim().max(150).optional().or(z.literal('')),
+  observaciones: z.string().trim().max(1000).optional().or(z.literal('')),
+}).strict()
+
 export type AbrirCajaInput = z.infer<typeof abrirCajaSchema>
+export type RegistrarEgresoCajaInput = z.infer<typeof registrarEgresoCajaSchema>
 
 export function calcularFondoPorDenominaciones(conteo: Extract<AbrirCajaInput, { modo: 'DENOMINACIONES' }>['conteo']) {
   const centavos = conteo.reduce((total, item) => {

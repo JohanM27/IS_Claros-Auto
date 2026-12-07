@@ -3,7 +3,7 @@ import { prisma } from '../../config/database.js'
 import { Prisma } from '../../generated/prisma/client.js'
 import type { EmployeeIdentity } from '../auth/auth.types.js'
 import { HttpError } from '../../utils/httpError.js'
-import { calcularFondoPorDenominaciones, denominacionesEfectivo, type AbrirCajaInput } from './caja.validation.js'
+import { calcularFondoPorDenominaciones, denominacionesEfectivo, type AbrirCajaInput, type RegistrarEgresoCajaInput } from './caja.validation.js'
 
 const cashboxCode = 'CAJA-PRINCIPAL'
 
@@ -196,4 +196,76 @@ async function abrirSesionCaja(employee: EmployeeIdentity, input: AbrirCajaInput
   }
 }
 
-export const cajaRepository = { consultarSesionActiva, consultarEstadoCaja, consultarResumenCaja, listarSesionesCaja, consultarSesionCaja, abrirSesionCaja, listarDenominaciones: () => denominacionesEfectivo }
+function normalizarEgreso(input: RegistrarEgresoCajaInput) {
+  return {
+    concepto: input.concepto,
+    monto: new Prisma.Decimal(input.monto).toFixed(2),
+    motivo: input.motivo.trim(),
+    referencia: input.referencia?.trim() || null,
+    observaciones: input.observaciones?.trim() || null,
+  }
+}
+
+function serializarMovimiento(movement: Prisma.MovimientoCajaGetPayload<object>) {
+  return {
+    id: movement.id,
+    sesionCajaId: movement.sesionCajaId,
+    tipoMovimiento: movement.tipoMovimiento,
+    concepto: movement.concepto,
+    monto: movement.monto.toFixed(2),
+    moneda: movement.moneda.trim(),
+    referencia: movement.referencia,
+    observaciones: movement.observaciones,
+    fechaRegistro: movement.fechaRegistro.toISOString(),
+    usuarioRegistroId: movement.usuarioRegistroId,
+  }
+}
+
+async function registrarEgresoCaja(employee: EmployeeIdentity, input: RegistrarEgresoCajaInput) {
+  const normalized = normalizarEgreso(input)
+  const requestHash = createHash('sha256').update(JSON.stringify({ userId: employee.userId, ...normalized })).digest('hex')
+  const replayMovement = (movement: Prisma.MovimientoCajaGetPayload<object>) => {
+    if (movement.usuarioRegistroId !== employee.userId || movement.huellaSolicitud !== requestHash)
+      throw new HttpError(409, 'IDEMPOTENCY_KEY_REUSED', 'La clave ya se usó con otra solicitud.')
+    return serializarMovimiento(movement)
+  }
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const prior = await tx.movimientoCaja.findUnique({ where: { claveIdempotencia: input.claveIdempotencia } })
+      if (prior) return { duplicate: true, movimiento: replayMovement(prior) }
+      const rows = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT s."id" FROM "SesionCaja" s
+        INNER JOIN "Caja" c ON c."id" = s."cajaId"
+        WHERE c."codigo" = 'CAJA-PRINCIPAL' AND c."activo" = true AND s."estado" = 'ABIERTA'
+        FOR UPDATE OF s
+      `
+      const sessionId = rows[0]?.id
+      if (!sessionId) throw new HttpError(409, 'CASH_SESSION_REQUIRED', 'Abre la caja principal antes de registrar una salida de efectivo.')
+      const session = await tx.sesionCaja.findUnique({ where: { id: sessionId }, select: { fondoInicial: true } })
+      if (!session) throw new HttpError(409, 'CASH_SESSION_REQUIRED', 'No hay una sesión de caja disponible.')
+      const totals = await tx.movimientoCaja.groupBy({ by: ['tipoMovimiento'], where: { sesionCajaId: sessionId }, _sum: { monto: true } })
+      const ingresos = totals.find((item) => item.tipoMovimiento === 'INGRESO')?._sum.monto ?? new Prisma.Decimal(0)
+      const egresos = totals.find((item) => item.tipoMovimiento === 'EGRESO')?._sum.monto ?? new Prisma.Decimal(0)
+      const disponible = session.fondoInicial.plus(ingresos).minus(egresos)
+      const requested = new Prisma.Decimal(normalized.monto)
+      if (requested.greaterThan(disponible))
+        throw new HttpError(409, 'CASH_BALANCE_INSUFFICIENT', 'El egreso supera el efectivo disponible.', { saldoDisponible: disponible.toFixed(2) })
+      const movement = await tx.movimientoCaja.create({ data: {
+        id: randomUUID(), sesionCajaId: sessionId, tipoMovimiento: 'EGRESO', concepto: normalized.concepto,
+        monto: requested, moneda: 'HNL', referencia: normalized.referencia, observaciones: `${normalized.motivo}${normalized.observaciones ? ` · ${normalized.observaciones}` : ''}`,
+        usuarioRegistroId: employee.userId, claveIdempotencia: input.claveIdempotencia, huellaSolicitud: requestHash,
+      } })
+      return { duplicate: false, movimiento: serializarMovimiento(movement) }
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+    return result
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === 'P2002' || error.code === 'P2034')) {
+      const prior = await prisma.movimientoCaja.findUnique({ where: { claveIdempotencia: input.claveIdempotencia } })
+      if (prior) return { duplicate: true, movimiento: replayMovement(prior) }
+      if (error.code === 'P2034') throw new HttpError(409, 'CASH_MOVEMENT_CONFLICT', 'Otra operación modificó el saldo de caja. Actualiza e intenta de nuevo.')
+    }
+    throw error
+  }
+}
+
+export const cajaRepository = { consultarSesionActiva, consultarEstadoCaja, consultarResumenCaja, listarSesionesCaja, consultarSesionCaja, abrirSesionCaja, listarDenominaciones: () => denominacionesEfectivo, registrarEgresoCaja }
