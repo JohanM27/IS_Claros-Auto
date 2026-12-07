@@ -2,6 +2,10 @@
 
 Claros Auto es una aplicación web para apoyar la administración de un taller automotriz. El sistema ofrece un catálogo público, solicitudes de citas guardadas en Supabase PostgreSQL, inicio de sesión de empleados con Supabase Auth y un panel inicial para recepción y administración.
 
+## Caja y control financiero
+
+El módulo de caja, sus permisos, flujos, limitaciones y rutas se describen en [docs/caja.md](docs/caja.md). El personal puede consultar [el manual de caja](docs/manual-caja.md); los resultados de verificación y pendientes están en [la matriz de pruebas](docs/pruebas-caja.md).
+
 ## Tecnologías
 
 - **Frontend:** React, TypeScript, Vite, Tailwind CSS y React Router.

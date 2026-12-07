@@ -530,14 +530,6 @@
           "type": "String"
         },
         {
-          "name": "claveIdempotenciaCierre",
-          "type": "String"
-        },
-        {
-          "name": "huellaSolicitudCierre",
-          "type": "String"
-        },
-        {
           "name": "fechaCreacion",
           "type": "DateTime"
         },
@@ -2569,6 +2561,16 @@
         {
           "name": "huellaSolicitud",
           "type": "String"
+        },
+        {
+          "name": "claveIdempotenciaCierre",
+          "type": "String",
+          "optional": true
+        },
+        {
+          "name": "huellaSolicitudCierre",
+          "type": "String",
+          "optional": true
         },
         {
           "name": "fechaCreacion",
