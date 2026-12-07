@@ -49,6 +49,8 @@ export function AdminNavigation({ title, employee, onSignOut }: AdminNavigationP
         <NavLink to="/admin/inventario/categorias" className={linkClassName}>
           Categorías
         </NavLink>
+        {employee?.role === 'ADMINISTRADOR' && <NavLink to="/admin/configuracion/usuarios" className={linkClassName}>Usuarios</NavLink>}
+        <NavLink to="/admin/perfil" className={linkClassName}>Mi perfil</NavLink>
         <NavLink to="/admin/configuracion/general" className={linkClassName}>Configuración</NavLink>
         <Link className="ml-2 rounded-md border border-slate-300 px-4 py-2 font-semibold" to="/">
           Ver sitio

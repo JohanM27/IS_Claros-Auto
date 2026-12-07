@@ -1,3 +1,5 @@
+import { StaffUsersPage } from './pages/StaffUsersPage'
+import { StaffAccessPage } from './pages/StaffAccessPage'
 import { SettingsGeneralPage } from './pages/SettingsGeneralPage'
 import { Route, Routes } from 'react-router-dom'
 import { PublicLayout } from './layouts/PublicLayout'
@@ -29,6 +31,9 @@ import { CashReportsPage } from './pages/CashReportsPage'
 export function App() {
   return (
     <Routes>
+      <Route path="/admin/configuracion/usuarios" element={<StaffUsersPage />} />
+      <Route path="/admin/perfil" element={<StaffUsersPage personal />} />
+      <Route path="/acceso-personal" element={<StaffAccessPage />} />
       <Route path="/admin/configuracion/general" element={<SettingsGeneralPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/admin" element={<AdminPage />} />

@@ -168,6 +168,34 @@
           "name": "updatedAt",
           "type": "DateTime",
           "databaseType": "TIMESTAMPTZ(3)"
+        },
+        {
+          "name": "firstName",
+          "type": "String",
+          "optional": true
+        },
+        {
+          "name": "lastName",
+          "type": "String",
+          "optional": true
+        },
+        {
+          "name": "email",
+          "type": "String",
+          "optional": true
+        },
+        {
+          "name": "phone",
+          "type": "String",
+          "optional": true
+        },
+        {
+          "name": "active",
+          "type": "Boolean"
+        },
+        {
+          "name": "invitationStatus",
+          "type": "String"
         }
       ],
       "relations": [
@@ -2930,6 +2958,47 @@
           "cardinality": "many-to-one"
         }
       ],
+      "indexes": []
+    },
+    {
+      "name": "ProvisionCuenta",
+      "table": "ProvisionCuenta",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "email",
+          "type": "String"
+        },
+        {
+          "name": "datos",
+          "type": "Json"
+        },
+        {
+          "name": "estado",
+          "type": "String"
+        },
+        {
+          "name": "authUserId",
+          "type": "String",
+          "optional": true
+        },
+        {
+          "name": "responsableId",
+          "type": "String"
+        },
+        {
+          "name": "createdAt",
+          "type": "DateTime"
+        },
+        {
+          "name": "updatedAt",
+          "type": "DateTime"
+        }
+      ],
+      "relations": [],
       "indexes": []
     }
   ]

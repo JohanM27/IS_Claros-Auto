@@ -14,6 +14,12 @@ enum StaffRole {
 }
 
 model StaffProfile {
+  firstName String? @db.VarChar(80)
+  lastName String? @db.VarChar(80)
+  email String? @unique @db.VarChar(254)
+  phone String? @db.VarChar(30)
+  active Boolean @default(true)
+  invitationStatus String @default("EXISTENTE") @db.VarChar(30)
   configuraciones ConfiguracionTaller[]
   userId                 String                    @id @db.Uuid
   role                   StaffRole
@@ -42,6 +48,17 @@ model StaffProfile {
   sesionesCajaAutorizacion SesionCaja[] @relation("SesionCajaAutorizacion")
   movimientosCaja MovimientoCaja[]
   arqueosCaja ArqueoCaja[]
+}
+
+model ProvisionCuenta {
+ id String @id @db.Uuid
+ email String @unique @db.VarChar(254)
+ datos Json @db.JsonB
+ estado String @db.VarChar(30)
+ authUserId String? @db.Uuid
+ responsableId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ updatedAt DateTime @updatedAt @db.Timestamptz(3)
 }
 
 enum UnidadMedidaRepuesto {

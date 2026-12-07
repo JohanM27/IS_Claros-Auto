@@ -13,6 +13,7 @@ type VerifyAccessToken = (token: string) => Promise<VerifiedSupabaseUser | null>
 type FindEmployeeProfile = (userId: string) => Promise<{
   role: EmployeeIdentity['role']
   displayName: string | null
+  active?: boolean
 } | null>
 
 let supabaseAuthClient: SupabaseClient | null = null
@@ -64,7 +65,7 @@ async function verifySupabaseAccessToken(token: string): Promise<VerifiedSupabas
 async function findEmployeeProfile(userId: string) {
   return prisma.staffProfile.findUnique({
     where: { userId },
-    select: { role: true, displayName: true },
+    select: { role: true, displayName: true, active: true },
   })
 }
 
@@ -110,6 +111,8 @@ export function createAuthenticateEmployee(
         )
         return
       }
+
+      if (profile.active === false) { next(new HttpError(403,'ACCOUNT_INACTIVE','La cuenta está desactivada.')); return }
 
       if (profile.role !== 'ADMINISTRADOR' && profile.role !== 'RECEPCIONISTA') {
         next(
