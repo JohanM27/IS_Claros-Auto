@@ -18,7 +18,7 @@ export function HomePage() {
   return (
     <>
       <PageMetadata
-        title="Atención automotriz en Puerto Cortés | Claros Auto"
+        title="Atención automotriz en Puerto Cortés"
         description="Mecánica, refrigeración, pintura al horno, TPMS, repuestos y más. Visita Claros Auto en Puerto Cortés o solicita tu cita."
       />
       <section className="home-hero" aria-labelledby="home-title">

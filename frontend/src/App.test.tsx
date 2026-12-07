@@ -52,13 +52,13 @@ describe('rutas públicas', () => {
     renderApp()
 
     await waitFor(() =>
-      expect(document.title).toBe('Taller de confianza en Puerto Cortés | Claros Auto'),
+      expect(document.title).toBe('Atención automotriz en Puerto Cortés | Claros Auto'),
     )
     expect(document.head.querySelector('meta[name="description"]')?.content).toContain(
       'Mecánica, refrigeración',
     )
     expect(document.head.querySelector('meta[property="og:title"]')?.content).toBe(
-      'Taller de confianza en Puerto Cortés | Claros Auto',
+      'Atención automotriz en Puerto Cortés | Claros Auto',
     )
     expect(document.head.querySelector('meta[name="robots"]')?.content).toBe('index, follow')
     expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe(
@@ -150,6 +150,6 @@ describe('rutas públicas', () => {
 
     const serviceField = screen.getByLabelText(/servicio solicitado/i) as HTMLSelectElement
     await vi.waitFor(() => expect(serviceField.value).toBe('svc-1'))
-    expect(screen.getByRole('heading', { name: 'Hablemos de tu vehículo.' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Solicitud de servicio' })).toBeTruthy()
   })
 })
