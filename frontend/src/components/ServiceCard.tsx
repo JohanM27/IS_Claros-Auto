@@ -9,20 +9,14 @@ export function ServiceCard({ service }: ServiceCardProps) {
   const appointmentUrl = `/citas?servicio=${encodeURIComponent(service.slug)}`
 
   return (
-    <article className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md sm:p-7">
-      <div
-        aria-hidden="true"
-        className="flex size-12 items-center justify-center rounded-lg bg-blue-50 text-lg font-black text-blue-800"
-      >
-        {service.name.slice(0, 1)}
-      </div>
-      <h2 className="mt-6 text-xl font-bold text-slate-950">{service.name}</h2>
+    <article className="service-card flex h-full flex-col rounded-xl border border-slate-200 bg-white p-6 sm:p-7">
+      <h2 className="text-xl font-bold text-slate-950">{service.name}</h2>
       <p className="mt-3 flex-1 leading-7 text-slate-600">{service.description}</p>
       <Link
         to={appointmentUrl}
-        className="mt-6 inline-flex w-fit items-center rounded-sm font-bold text-blue-800 underline decoration-blue-300 underline-offset-4 transition-colors hover:text-blue-950 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700"
+        className="mt-6 inline-flex w-fit items-center gap-2 font-bold text-red-800 underline decoration-red-300 underline-offset-4 hover:text-red-950"
       >
-        Solicitar este servicio
+        Solicitar este servicio <span aria-hidden="true">→</span>
       </Link>
     </article>
   )

@@ -1,165 +1,147 @@
 import { Link } from 'react-router-dom'
 import { PageMetadata } from '../components/PageMetadata'
 
-const benefits = [
-  {
-    number: '01',
-    title: 'Atención clara',
-    description: 'Información sencilla para que sepas qué necesita tu vehículo.',
-  },
-  {
-    number: '02',
-    title: 'Cuidado responsable',
-    description: 'Un enfoque pensado para acompañarte en cada visita al taller.',
-  },
-  {
-    number: '03',
-    title: 'Mantenimiento oportuno',
-    description: 'Conoce opciones de servicio que ayudan a cuidar tu vehículo.',
-  },
+const services = [
+  'Mecánica general',
+  'Refrigeración automotriz',
+  'Programación y TPMS',
+  'Electricidad automotriz',
+  'Pintura al horno',
+  'Tratamiento cerámico',
+  'Compra y venta de vehículos',
+  'Importación de vehículos',
+  'Aceites, lubricantes y baterías',
+  'Venta de repuestos',
 ]
 
 export function HomePage() {
   return (
     <>
       <PageMetadata
-        title="Taller automotriz"
-        description="Conoce el catálogo de servicios de Claros Auto y envía una solicitud de atención para tu vehículo."
+        title="Taller de confianza en Puerto Cortés"
+        description="Mecánica, refrigeración, pintura al horno, TPMS, repuestos y más. Visita Claros Auto en Puerto Cortés o solicita tu cita."
       />
-      <section className="relative isolate overflow-hidden bg-slate-950 text-white">
-        <div
-          aria-hidden="true"
-          className="absolute -right-40 -top-40 -z-10 size-[34rem] rounded-full border border-white/10 sm:right-0 sm:top-[-18rem]"
-        >
-          <div className="absolute inset-10 rounded-full border border-white/10" />
-          <div className="absolute inset-24 rounded-full border border-white/10" />
-          <div className="absolute inset-40 rounded-full border border-blue-400/30 bg-blue-600/10" />
-        </div>
-        <div className="mx-auto grid min-h-[36rem] max-w-7xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:py-28">
-          <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-2 rounded-full border border-blue-300/30 bg-blue-400/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-blue-200">
-              <span aria-hidden="true" className="size-2 rounded-full bg-amber-400" />
-              Taller automotriz
+      <section className="home-hero">
+        <div className="home-hero__glow" aria-hidden="true" />
+        <div className="mx-auto grid min-h-[38rem] max-w-7xl items-center gap-8 px-5 py-16 sm:px-8 lg:grid-cols-[1.08fr_.92fr] lg:gap-12 lg:py-20">
+          <div className="relative z-10 max-w-2xl">
+            <p className="location-tag">
+              <span className="status-dot" /> Puerto Cortés, Honduras
             </p>
-            <h1 className="mt-7 text-5xl font-black leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
-              Tu vehículo,
-              <span className="block text-blue-300">en buenas manos.</span>
+            <h1 className="mt-6 text-5xl font-black leading-[.98] tracking-[-.045em] text-white sm:text-6xl lg:text-[4.5rem]">
+              Tu taller de <span className="text-red-400">confianza.</span>
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">
-              En Claros Auto trabajamos para que cuidar tu vehículo sea una experiencia clara,
-              cercana y sencilla.
+            <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300 sm:text-xl">
+              Desde mecánica y electricidad hasta pintura al horno. Encuentra en un solo lugar el
+              cuidado que tu vehículo necesita.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Link
-                to="/servicios"
-                className="inline-flex min-h-12 items-center justify-center rounded-md bg-blue-600 px-6 py-3 font-bold text-white transition-colors hover:bg-blue-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-300"
-              >
-                Conocer servicios
+              <Link to="/citas" className="button button--primary button--large">
+                Solicitar una cita <span aria-hidden="true">↗</span>
               </Link>
-              <Link
-                to="/citas"
-                className="inline-flex min-h-12 items-center justify-center rounded-md border border-white/30 px-6 py-3 font-bold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-300"
-              >
-                Solicitar una cita
+              <Link to="/servicios" className="button button--outline button--large">
+                Explorar servicios
               </Link>
+            </div>
+            <div className="mt-11 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/15 pt-6 text-sm text-slate-300">
+              <span className="inline-flex items-center gap-2">
+                <span className="status-dot" aria-hidden="true" /> Atención integral
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span className="status-dot" aria-hidden="true" /> Servicio local
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span className="status-dot" aria-hidden="true" /> Agenda en línea
+              </span>
             </div>
           </div>
-
-          <div aria-hidden="true" className="relative mx-auto w-full max-w-md">
-            <div className="aspect-square rounded-full border border-white/10 bg-gradient-to-br from-blue-500/20 via-slate-900 to-slate-950 p-8 shadow-2xl shadow-blue-950/50">
-              <div className="flex size-full items-center justify-center rounded-full border border-white/10 bg-slate-950/70">
-                <div className="flex size-52 items-center justify-center rounded-full border-[18px] border-slate-700 bg-slate-900 shadow-[inset_0_0_0_2px_rgba(255,255,255,0.08)] sm:size-64">
-                  <div className="flex size-28 items-center justify-center rounded-full border-2 border-blue-300/70 bg-blue-500/10 sm:size-36">
-                    <span className="size-4 rounded-full bg-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.8)]" />
-                  </div>
-                </div>
-              </div>
+          <div className="relative mx-auto w-full max-w-[34rem]">
+            <div className="logo-frame">
+              <img
+                src="/images/claros-auto-logo.jpg"
+                alt="Claros Auto, tu taller de confianza"
+                className="w-full rounded-xl"
+              />
             </div>
-            <p className="absolute bottom-4 right-0 rounded-lg border border-white/10 bg-slate-900/90 px-4 py-3 text-sm font-semibold text-slate-200 shadow-xl sm:-right-4">
-              Cuidado para seguir avanzando
-            </p>
+            <div className="hero-note">
+              <span className="hero-note__icon">CA</span>
+              <span>
+                <strong>Todo para tu vehículo</strong>
+                <small>Diagnóstico, reparación y cuidado</small>
+              </span>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="bg-white py-20 sm:py-24" aria-labelledby="about-title">
-        <div className="mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
-          <div>
-            <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
-              Sobre el taller
-            </p>
-            <h2 id="about-title" className="mt-4 text-4xl font-black leading-tight tracking-tight">
-              Servicio pensado alrededor de ti.
-            </h2>
-          </div>
-          <div className="max-w-3xl">
-            <p className="text-lg leading-8 text-slate-600">
-              Claros Auto nace con el propósito de hacer más simple la gestión del cuidado
-              automotriz. Queremos ofrecer un trato cercano, explicar cada paso y ayudar a nuestros
-              clientes a tomar decisiones informadas sobre su vehículo.
-            </p>
-            <p className="mt-5 leading-7 text-slate-600">
-              Estamos construyendo una experiencia digital que reúna la información del taller y
-              facilite el contacto para solicitar atención.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-slate-100 py-20 sm:py-24" aria-labelledby="benefits-title">
+      <section className="bg-white py-20 sm:py-24" aria-labelledby="services-title">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          <div className="max-w-2xl">
-            <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
-              Nuestra forma de trabajar
-            </p>
-            <h2 id="benefits-title" className="mt-4 text-4xl font-black tracking-tight">
-              Confianza en cada visita.
+          <div className="section-intro">
+            <h2 id="services-title" className="section-title">
+              Lo que tu auto necesita, <span className="text-red-600">aquí.</span>
             </h2>
+            <p className="section-copy">
+              Reunimos distintas especialidades automotrices para que recibas atención completa en
+              un solo lugar.
+            </p>
           </div>
-          <div className="mt-12 grid gap-5 md:grid-cols-3">
-            {benefits.map((benefit) => (
-              <article
-                key={benefit.number}
-                className="rounded-xl border border-slate-200 bg-white p-7 shadow-sm"
-              >
-                <p className="text-sm font-black tracking-[0.18em] text-blue-700">
-                  {benefit.number}
-                </p>
-                <h3 className="mt-8 text-xl font-bold text-slate-950">{benefit.title}</h3>
-                <p className="mt-3 leading-7 text-slate-600">{benefit.description}</p>
-              </article>
+          <div className="service-pills mt-10">
+            {services.map((service, index) => (
+              <div className="service-pill" key={service}>
+                <span className="service-pill__number">{String(index + 1).padStart(2, '0')}</span>
+                <span>{service}</span>
+                <span className="service-pill__arrow" aria-hidden="true">
+                  ↗
+                </span>
+              </div>
             ))}
           </div>
+          <div className="mt-9">
+            <Link to="/servicios" className="text-link">
+              Ver catálogo y detalles <span aria-hidden="true">→</span>
+            </Link>
+          </div>
         </div>
       </section>
 
-      <section className="bg-blue-800 py-16 text-white sm:py-20" aria-labelledby="contact-title">
-        <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-8 lg:grid-cols-[1fr_auto] lg:items-center">
-          <div className="max-w-2xl">
-            <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-200">Hablemos</p>
-            <h2 id="contact-title" className="mt-4 text-4xl font-black tracking-tight">
-              Estamos preparando nuestro espacio digital.
+      <section className="location-section" aria-labelledby="location-title">
+        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[1fr_.9fr] lg:items-center">
+          <div>
+            <h2
+              id="location-title"
+              className="mt-4 max-w-xl text-4xl font-black tracking-tight text-white sm:text-5xl"
+            >
+              Ven a conocernos en <span className="text-red-400">Puerto Cortés.</span>
             </h2>
-            <p className="mt-4 leading-7 text-blue-100">
-              Pronto podrás conocer nuestros servicios y enviar una solicitud de cita desde aquí.
+            <p className="mt-5 max-w-xl leading-7 text-slate-300">
+              Nuestro equipo está listo para ayudarte con el mantenimiento, reparación y cuidado de
+              tu vehículo.
             </p>
+            <Link to="/citas" className="button button--primary mt-8">
+              Coordinar visita <span aria-hidden="true">↗</span>
+            </Link>
           </div>
-          <div className="rounded-xl border border-white/20 bg-white/10 p-6 sm:min-w-72">
-            <p className="font-bold">Contacto del taller</p>
-            <dl className="mt-4 space-y-3 text-sm text-blue-100">
-              <div className="flex justify-between gap-6">
-                <dt>Teléfono</dt>
-                <dd>Pendiente de definir</dd>
-              </div>
-              <div className="flex justify-between gap-6">
-                <dt>Ubicación</dt>
-                <dd>Pendiente de definir</dd>
-              </div>
-              <div className="flex justify-between gap-6">
-                <dt>Horario</dt>
-                <dd>Pendiente de definir</dd>
-              </div>
-            </dl>
+          <div className="location-card">
+            <div className="location-card__top">
+              <span className="location-pin" aria-hidden="true">
+                CA
+              </span>
+              <span className="text-xs font-bold uppercase tracking-[.12em] text-slate-300">
+                Claros Auto · Taller automotriz
+              </span>
+            </div>
+            <h3>El Centro, Puerto Cortés</h3>
+            <p>
+              1.ª y 2.ª avenida, 5.ª calle
+              <br />
+              Puerto Cortés, Honduras
+            </p>
+            <a className="location-card__email" href="mailto:inversionesayg@clarosauto.com">
+              inversionesayg@clarosauto.com
+            </a>
+            <div className="location-card__services">
+              Mecánica · Refrigeración · Pintura · Repuestos
+            </div>
           </div>
         </div>
       </section>

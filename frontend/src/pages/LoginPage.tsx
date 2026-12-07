@@ -34,15 +34,19 @@ export function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-12">
+    <main className="login-shell flex min-h-screen items-center justify-center px-5 py-12">
       <PageMetadata
         title="Acceso de empleados"
         description="Inicio de sesión privado para el personal de Claros Auto."
         indexable={false}
       />
-      <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-xl sm:p-9">
-        <Link to="/" className="text-lg font-black tracking-tight text-slate-950">
-          Claros <span className="text-blue-700">Auto</span>
+      <section className="login-panel w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 sm:p-9">
+        <Link to="/" className="brand-lockup">
+          <img src="/images/claros-auto-logo.jpg" alt="" className="brand-lockup__mark" />
+          <span>
+            Claros <b>Auto</b>
+            <small>Tu taller de confianza</small>
+          </span>
         </Link>
         <p className="mt-8 text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
           Acceso del taller

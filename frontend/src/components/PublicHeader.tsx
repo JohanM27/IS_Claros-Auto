@@ -7,23 +7,21 @@ const navigation = [
 ]
 
 const linkClassName = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
-    isActive ? 'text-blue-800' : 'text-slate-600 hover:text-blue-800'
-  }`
+  `public-nav-link ${isActive ? 'public-nav-link--active' : ''}`
 
 export function PublicHeader() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const closeMenu = () => setIsMenuOpen(false)
 
   return (
-    <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
-        <Link
-          to="/"
-          className="rounded-sm text-xl font-black tracking-tight text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700"
-          onClick={closeMenu}
-        >
-          Claros <span className="text-blue-700">Auto</span>
+    <header className="public-header">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3 sm:px-8">
+        <Link to="/" className="brand-lockup" onClick={closeMenu}>
+          <img src="/images/claros-auto-logo.jpg" alt="" className="brand-lockup__mark" />
+          <span>
+            Claros <b>Auto</b>
+            <small>Tu taller de confianza</small>
+          </span>
         </Link>
 
         <nav aria-label="Navegación principal" className="hidden items-center gap-2 md:flex">
@@ -32,10 +30,7 @@ export function PublicHeader() {
               {item.label}
             </NavLink>
           ))}
-          <NavLink
-            to="/citas"
-            className="ml-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-          >
+          <NavLink to="/citas" className="button button--primary ml-3">
             Solicitar cita
           </NavLink>
         </nav>
@@ -46,7 +41,7 @@ export function PublicHeader() {
           aria-controls="mobile-navigation"
           aria-label={isMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
           onClick={() => setIsMenuOpen((open) => !open)}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 md:hidden"
+          className="button button--menu md:hidden"
         >
           {isMenuOpen ? 'Cerrar' : 'Menú'}
         </button>
@@ -56,7 +51,7 @@ export function PublicHeader() {
         id="mobile-navigation"
         aria-label="Navegación móvil"
         hidden={!isMenuOpen}
-        className="flex flex-col gap-1 border-t border-slate-200 px-5 py-3 md:hidden"
+        className="mobile-nav flex flex-col gap-1 px-5 py-3 md:hidden"
       >
         {navigation.map((item) => (
           <NavLink
@@ -69,11 +64,7 @@ export function PublicHeader() {
             {item.label}
           </NavLink>
         ))}
-        <NavLink
-          to="/citas"
-          className="rounded-md bg-blue-700 px-3 py-2.5 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-          onClick={closeMenu}
-        >
+        <NavLink to="/citas" className="button button--primary mt-2" onClick={closeMenu}>
           Solicitar cita
         </NavLink>
       </nav>
