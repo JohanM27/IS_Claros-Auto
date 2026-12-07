@@ -22,9 +22,11 @@ export function createAuthRouter(authenticate: RequestHandler = authenticateEmpl
           email: employee.email,
           role: employee.role,
           displayName: employee.displayName,
+          permissions: employee.permissions,
         },
       })
   })
 
+  router.get('/permisos',authenticate,(req,res)=>res.set('Cache-Control','no-store').json({data:req.employeeIdentity?.permissions??[]}))
   return router
 }

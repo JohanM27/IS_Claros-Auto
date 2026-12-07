@@ -1,3 +1,5 @@
+import { effectivePermissions, requiredPermissions } from './permissions.catalog.js'
+import { loadPermissions } from './permissions.repository.js'
 import type { RequestHandler } from 'express'
 import { z } from 'zod'
 import {
@@ -13,6 +15,8 @@ type VerifyAccessToken = (token: string) => Promise<VerifiedSupabaseUser | null>
 type FindEmployeeProfile = (userId: string) => Promise<{
   role: EmployeeIdentity['role']
   displayName: string | null
+  active?: boolean
+  permissions?: string[]
 } | null>
 
 let supabaseAuthClient: SupabaseClient | null = null
@@ -62,10 +66,11 @@ async function verifySupabaseAccessToken(token: string): Promise<VerifiedSupabas
 }
 
 async function findEmployeeProfile(userId: string) {
-  return prisma.staffProfile.findUnique({
+  const profile=await prisma.staffProfile.findUnique({
     where: { userId },
-    select: { role: true, displayName: true },
+    select: { role: true, displayName: true, active: true },
   })
+  return profile ? {...profile,permissions:profile.active?await loadPermissions(profile.role):[]} : null
 }
 
 export function createAuthenticateEmployee(
@@ -111,6 +116,8 @@ export function createAuthenticateEmployee(
         return
       }
 
+      if (profile.active === false) { next(new HttpError(403,'ACCOUNT_INACTIVE','La cuenta está desactivada.')); return }
+
       if (profile.role !== 'ADMINISTRADOR' && profile.role !== 'RECEPCIONISTA') {
         next(
           new HttpError(
@@ -127,7 +134,10 @@ export function createAuthenticateEmployee(
         email: user.email,
         role: profile.role,
         displayName: profile.displayName,
+        permissions: profile.permissions ?? effectivePermissions(profile.role),
       }
+      const required=requiredPermissions(request.method,request.originalUrl,request.body)
+      if(required.some(code=>!request.employeeIdentity!.permissions!.includes(code)))throw new HttpError(403,'INSUFFICIENT_PERMISSIONS','No tienes permiso para esta acción.')
       next()
     } catch (error) {
       next(error)

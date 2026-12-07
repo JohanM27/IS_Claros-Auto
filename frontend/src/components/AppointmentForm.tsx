@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ApiError, createAppointment, getServices } from '../services/api'
+import { ApiError, createAppointment, getAvailability, getServices, type Availability } from '../services/api'
 import type {
   AppointmentErrors,
   AppointmentField,
@@ -71,6 +71,9 @@ const backendFieldToForm: Record<string, AppointmentField> = {
 export function AppointmentForm() {
   const [searchParams] = useSearchParams()
   const requestedServiceSlug = searchParams.get('servicio') ?? ''
+  const reservationKey=useRef(crypto.randomUUID())
+  const [availability,setAvailability]=useState<Availability|null>(null)
+  const [availabilityError,setAvailabilityError]=useState('')
   const [services, setServices] = useState<Service[]>([])
   const [servicesLoading, setServicesLoading] = useState(true)
   const [servicesError, setServicesError] = useState('')
@@ -101,8 +104,16 @@ export function AppointmentForm() {
     }
   }, [requestedServiceSlug])
 
+  useEffect(()=>{
+    if(!values.preferredDate||!values.service)return
+    let active=true
+    void getAvailability(values.preferredDate,values.service).then(data=>{if(active){setAvailability(data);setAvailabilityError('')}}).catch(e=>{if(active){setAvailability(null);setAvailabilityError(e instanceof Error?e.message:'No se pudo consultar disponibilidad.')}})
+    return ()=>{active=false}
+  },[values.preferredDate,values.service])
   function updateField(field: AppointmentField, value: string) {
-    const updatedValues = { ...values, [field]: value }
+    const updatedValues = { ...values, [field]: value, ...(['preferredDate','service'].includes(field)?{preferredTime:''}:{}) }
+    if(['preferredDate','service'].includes(field))setAvailability(null)
+    reservationKey.current=crypto.randomUUID()
     setValues(updatedValues)
     setSubmission(null)
     setRequestError('')
@@ -128,7 +139,7 @@ export function AppointmentForm() {
 
     setIsSubmitting(true)
     try {
-      const result = await createAppointment(values)
+      const result = await createAppointment(values,reservationKey.current)
       setSubmission(result)
       setValues(initialValues)
       setErrors({})
@@ -325,17 +336,18 @@ export function AppointmentForm() {
           />
         </FormField>
         <FormField id="preferredTime" label="Hora preferida" required error={errors.preferredTime}>
-          <input
+          <select
             id="preferredTime"
             name="preferredTime"
-            type="time"
             required
             value={values.preferredTime}
             onChange={(event) => updateField('preferredTime', event.target.value)}
             aria-invalid={Boolean(errors.preferredTime)}
             aria-describedby={errors.preferredTime ? 'preferredTime-error' : undefined}
             className={controlClassName}
-          />
+          ><option value="">Selecciona un horario disponible</option>{availability?.horarios.map(slot=>{const label=new Intl.DateTimeFormat('es-HN',{timeZone:'America/Tegucigalpa',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(slot.inicio));return <option key={slot.inicio} value={label} disabled={!slot.disponible}>{label}{!slot.disponible?' · '+slot.motivo:''}</option>})}</select>
+          {availability&&<p>{availability.mensaje??('Duración: '+availability.duracion+' minutos · Hora de Honduras')}</p>}
+          {availabilityError&&<p role="alert">{availabilityError}</p>}
         </FormField>
         <FormField id="notes" label="Observaciones">
           <textarea
@@ -370,8 +382,7 @@ export function AppointmentForm() {
           className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-4 leading-7 text-amber-950"
         >
           <p>
-            Tu solicitud quedó registrada con estado <strong>PENDIENTE</strong>. El taller debe
-            confirmarla.
+            Tu solicitud quedó registrada con estado <strong>{submission.status}</strong>.
           </p>
           <p>Guarda este token privado para consultar el estado. No se volverá a mostrar:</p>
           <code className="block break-all rounded bg-white p-2 text-sm">

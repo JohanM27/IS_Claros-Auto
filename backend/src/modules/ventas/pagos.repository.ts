@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto'
+import { effectivePermissions } from '../auth/permissions.catalog.js'
+import { createHash, randomUUID } from 'node:crypto'
 import { Prisma } from '../../generated/prisma/client.js'
 import { prisma } from '../../config/database.js'
 import { HttpError } from '../../utils/httpError.js'
@@ -216,6 +217,11 @@ export async function registrarCobro(
         if (sale.estado !== 'CONFIRMADA')
           fail(409, 'SALE_NOT_PAYABLE', 'Solo se aceptan pagos para ventas confirmadas.')
         if (sale.moneda.trim() !== 'HNL') fail(409, 'SALE_CURRENCY_UNSUPPORTED', 'La venta no está expresada en HNL.')
+        if(sale.pagos.length>0||requestedAmount.lessThan(sale.total)){
+          const actor=await tx.staffProfile.findUniqueOrThrow({where:{userId:usuarioRegistroId},select:{role:true,active:true}})
+          const rules=actor.role==='RECEPCIONISTA'?await tx.configuracionPermisos.findUnique({where:{rol:'RECEPCIONISTA'}}):null
+          if(!actor.active||!effectivePermissions(actor.role,rules?.revocados).includes('pagos.registrar_abono'))fail(403,'INSUFFICIENT_PERMISSIONS','No tienes permiso para registrar abonos.')
+        }
         const balance = redondearImporteVenta(sale.total).minus(
           sumarImportesVenta(sale.pagos.map((payment) => payment.monto)),
         )
@@ -245,20 +251,57 @@ export async function registrarCobro(
           },
           select: { id: true },
         })
-        await tx.pago.createMany({
-          data: normalized.pagos.map((payment, index) => ({
+        let cashSessionId: string | null = null
+        if (cashAssigned.greaterThan(0)) {
+          const sessions = await tx.$queryRaw<Array<{ id: string }>>`
+            SELECT s."id"
+            FROM "SesionCaja" s
+            INNER JOIN "Caja" c ON c."id" = s."cajaId"
+            WHERE c."codigo" = 'CAJA-PRINCIPAL' AND c."activo" = true AND s."estado" = 'ABIERTA'
+            FOR UPDATE OF s
+          `
+          cashSessionId = sessions[0]?.id ?? null
+          if (!cashSessionId)
+            fail(409, 'CASH_SESSION_REQUIRED', 'Abre la caja principal antes de confirmar un cobro en efectivo.')
+          await tx.sesionCaja.update({ where: { id: cashSessionId }, data: { fechaActualizacion: new Date() } })
+        }
+
+        for (const [index, paymentInput] of normalized.pagos.entries()) {
+          const payment = await tx.pago.create({
+            data: {
             ventaId,
             operacionCobroId: operation.id,
             numeroPago: index + 1,
-            metodoPago: payment.metodoPago,
-            monto: new Prisma.Decimal(payment.monto),
+            metodoPago: paymentInput.metodoPago,
+            monto: new Prisma.Decimal(paymentInput.monto),
             moneda: 'HNL',
-            referencia: payment.referencia,
-            entidadBancaria: payment.entidadBancaria,
-            observaciones: payment.observaciones,
+            referencia: paymentInput.referencia,
+            entidadBancaria: paymentInput.entidadBancaria,
+            observaciones: paymentInput.observaciones,
             usuarioRegistroId,
-          })),
-        })
+            },
+            select: { id: true, metodoPago: true, monto: true },
+          })
+          if (payment.metodoPago === 'EFECTIVO' && cashSessionId) {
+            const movementFingerprint = createHash('sha256').update(JSON.stringify({ operationId: operation.id, paymentId: payment.id, cashSessionId, monto: payment.monto.toFixed(2) })).digest('hex')
+            await tx.movimientoCaja.create({
+              data: {
+                id: randomUUID(),
+                sesionCajaId: cashSessionId,
+                tipoMovimiento: 'INGRESO',
+                concepto: sale.pagos.length === 0 && requestedAmount.equals(sale.total) ? 'COBRO_VENTA' : 'COBRO_ABONO',
+                monto: payment.monto,
+                moneda: 'HNL',
+                ventaId,
+                operacionCobroId: operation.id,
+                pagoId: payment.id,
+                usuarioRegistroId,
+                claveIdempotencia: randomUUID(),
+                huellaSolicitud: movementFingerprint,
+              },
+            })
+          }
+        }
         return operation.id
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },

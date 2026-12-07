@@ -1,7 +1,11 @@
+import { createHash } from 'node:crypto'
+import { lockAgenda, readAgenda } from '../configuracion/configuracion.repository.js'
+import { conflicto } from '../configuracion/agenda.js'
+import { HttpError } from '../../utils/httpError.js'
 import { prisma } from '../../config/database.js'
 import type { CrearCitaInput } from './cita.schema.js'
 
-export async function crearRegistroCita(input: CrearCitaInput, lookupTokenHash: string) {
+export async function crearRegistroCita(input: CrearCitaInput, lookupTokenHash: string, publicBooking = true) {
   const [service, existingCustomer] = await Promise.all([
     prisma.service.findFirst({
       where: { id: input.serviceId, isActive: true },
@@ -17,6 +21,18 @@ export async function crearRegistroCita(input: CrearCitaInput, lookupTokenHash: 
 
   return prisma.$transaction(
     async (transaction) => {
+      await lockAgenda(transaction)
+      const hash = createHash('sha256').update(JSON.stringify(input)).digest('hex')
+      if(input.reservationKey) {
+        const prior=await transaction.appointment.findUnique({where:{reservationKey:input.reservationKey},include:{service:{select:{id:true,name:true}}}})
+        if(prior){if(prior.reservationHash!==hash) throw new HttpError(409,'IDEMPOTENCY_CONFLICT','La solicitud cambió; inicia una reserva nueva.');return prior}
+      }
+      const config=await readAgenda(transaction)
+      const durationMinutes=config.datos.duracionesServicio[input.serviceId]??config.datos.duracionPredeterminadaCita
+      const reservations=await transaction.appointment.findMany({where:{status:{in:['PENDIENTE','CONFIRMADA']},requestedAt:{gte:new Date(input.requestedAt.getTime()-86400000),lt:new Date(input.requestedAt.getTime()+86400000)}},select:{requestedAt:true,durationMinutes:true}})
+      const reason=conflicto(config.datos,input.requestedAt,durationMinutes,reservations,new Date(),publicBooking)
+      if(reason) throw new HttpError(409,'SLOT_UNAVAILABLE',reason)
+
       const customer = existingCustomer
         ? input.email && input.email !== existingCustomer.email
           ? await transaction.customer.update({
@@ -61,7 +77,8 @@ export async function crearRegistroCita(input: CrearCitaInput, lookupTokenHash: 
           serviceId: service.id,
           requestedAt: input.requestedAt,
           notes: input.notes || null,
-          status: 'PENDIENTE',
+          status: config.datos.confirmacionAutomaticaCitas ? 'CONFIRMADA' : 'PENDIENTE',
+          durationMinutes,reservationKey:input.reservationKey,reservationHash:hash,
           lookupTokenHash,
         },
         select: { id: true, status: true, requestedAt: true, createdAt: true },

@@ -34,6 +34,7 @@ async function request<T>(path: string, init?: RequestInit, includeEnvelope = fa
     | null
 
   if (!response.ok) {
+    if(response.status===403&&path!=='/auth/me'&&typeof window!=='undefined')window.dispatchEvent(new Event('claros-permissions-refresh'))
     const error = payload && 'error' in payload ? payload.error : undefined
     throw new ApiError(
       error?.message ?? 'No se pudo completar la solicitud.',
@@ -64,12 +65,14 @@ export type CreateAppointmentResponse = {
 
 export async function createAppointment(
   values: AppointmentFormValues,
+  reservationKey?: string,
 ): Promise<CreateAppointmentResponse> {
-  const requestedAt = new Date(`${values.preferredDate}T${values.preferredTime}:00`).toISOString()
+  const requestedAt = new Date(`${values.preferredDate}T${values.preferredTime}:00-06:00`).toISOString()
 
   return request<CreateAppointmentResponse>('/citas', {
     method: 'POST',
     body: JSON.stringify({
+      reservationKey,
       name: values.fullName,
       phone: values.phone,
       email: values.email,
@@ -85,6 +88,7 @@ export async function createAppointment(
 
 export type EmployeeRole = 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO'
 export type EmployeeIdentity = {
+  permissions?: string[]
   id: string
   email: string | null
   role: EmployeeRole
@@ -1305,6 +1309,231 @@ export function getEmployeeIdentity(accessToken: string) {
   return authenticatedRequest<EmployeeIdentity>('/auth/me', accessToken)
 }
 
+export type CashSession = {
+  id: string
+  numeroSesion: string
+  estado: 'ABIERTA' | 'CERRADA'
+  caja: { id: string; codigo: string; nombre: string; activo: boolean }
+  usuarioApertura: { userId: string; displayName: string | null }
+  usuarioCierre: { userId: string; displayName: string | null } | null
+  fechaApertura: string
+  fechaCierre: string | null
+  fondoInicial: string
+  ingresos: string
+  egresos: string
+  saldoEsperado: string
+  saldoEsperadoCierre: string
+  efectivoContadoCierre: string
+  diferenciaCierre: string
+}
+export type CashStatus = {
+  caja: { id: string; codigo: string; nombre: string; activa: boolean }
+  estado: 'ABIERTA' | 'CERRADA'
+  sesionActiva: CashSession | null
+}
+
+export type CashDenomination = { tipo: 'BILLETE' | 'MONEDA'; denominacion: string; etiqueta: string }
+export type CashOpeningInput =
+  | { modo: 'DIRECTO'; fondoInicial: string; claveIdempotencia: string; observacionesApertura?: string | null }
+  | { modo: 'DENOMINACIONES'; conteo: { tipoDenominacion: 'BILLETE' | 'MONEDA'; denominacion: string; cantidad: number }[]; claveIdempotencia: string; observacionesApertura?: string | null }
+export type CashExpenseInput = { claveIdempotencia: string; concepto: 'RETIRO_EFECTIVO' | 'DEPOSITO_BANCARIO' | 'EGRESO_OPERATIVO'; monto: string; motivo: string; referencia?: string; observaciones?: string }
+export type CashArqueo = {
+  id: string; sesionCajaId: string; sesion: { id: string; numeroSesion: string }; numeroArqueo: string
+  usuarioRegistro: { userId: string; displayName: string | null }; fondoInicial: string; totalIngresos: string; totalEgresos: string
+  saldoEsperado: string; efectivoContado: string; diferencia: string; resultado: 'CUADRADO' | 'FALTANTE' | 'SOBRANTE'
+  observaciones: string | null; versionMovimientos: string; cantidadMovimientos: number
+  conteo: { tipoDenominacion: 'BILLETE' | 'MONEDA'; denominacion: string; cantidad: number; subtotal: string }[]; fechaRegistro: string
+}
+export type CashArqueoPreview = { sesionCajaId: string; numeroSesion: string; fondoInicial: string; totalIngresos: string; totalEgresos: string; saldoEsperado: string; cantidadMovimientos: number; versionMovimientos: string }
+export type CashArqueoInput =
+  | { modo: 'DIRECTO'; efectivoContado: string; sesionCajaId: string; claveIdempotencia: string; versionMovimientos: string; observaciones?: string | null }
+  | { modo: 'DENOMINACIONES'; conteo: { tipoDenominacion: 'BILLETE' | 'MONEDA'; denominacion: string; cantidad: number }[]; sesionCajaId: string; claveIdempotencia: string; versionMovimientos: string; observaciones?: string | null }
+
+export type CashCloseInput =
+  | { modo: 'DIRECTO'; efectivoContado: string; sesionCajaId: string; claveIdempotencia: string; versionMovimientos: string; observaciones?: string | null; confirmarDiferencia: boolean }
+  | { modo: 'DENOMINACIONES'; conteo: { tipoDenominacion: 'BILLETE' | 'MONEDA'; denominacion: string; cantidad: number }[]; sesionCajaId: string; claveIdempotencia: string; versionMovimientos: string; observaciones?: string | null; confirmarDiferencia: boolean }
+
+export type CashClosure = {
+  id: string; numeroSesion: string; estado: 'CERRADA';
+  usuarioApertura: { userId: string; displayName: string | null };
+  usuarioCierre: { userId: string; displayName: string | null } | null;
+  usuarioAutorizacionCierre: { userId: string; displayName: string | null } | null;
+  fechaApertura: string; fechaCierre: string | null; fondoInicial: string; ingresos: string; egresos: string;
+  saldoEsperado: string; efectivoContado: string; diferencia: string; observaciones: string | null;
+  conteo: { tipoDenominacion: 'BILLETE' | 'MONEDA'; denominacion: string; cantidad: number; subtotal: string }[]
+}
+
+export function getCashClosePreview(accessToken: string) {
+  return authenticatedRequest<CashArqueoPreview>('/caja/cierre/resumen', accessToken)
+}
+
+export function closeCashSession(accessToken: string, input: CashCloseInput) {
+  return authenticatedRequest<{ data: CashClosure; duplicate: boolean }>('/caja/cierre', accessToken, { method: 'POST', body: JSON.stringify(input) }, true)
+}
+
+export async function downloadCashClosePdf(accessToken: string, sesionCajaId: string, format: 'carta' | '80mm') {
+  let response: Response
+  try {
+    response = await fetch(`${apiBaseUrl}/caja/sesiones/${encodeURIComponent(sesionCajaId)}/comprobante/pdf?formato=${format}`, { headers: { Authorization: `Bearer ${accessToken}` } })
+  } catch {
+    throw new ApiError('No fue posible conectar con el taller. Intenta de nuevo más tarde.', 0)
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as { error?: { message?: string } } | null
+    throw new ApiError(payload?.error?.message ?? 'No se pudo descargar el comprobante.', response.status)
+  }
+  const blob = await response.blob()
+  const objectUrl = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = objectUrl
+  anchor.download = `cierre-${sesionCajaId}-${format}.pdf`
+  anchor.click()
+  URL.revokeObjectURL(objectUrl)
+}
+
+export function getCashArqueoPreview(accessToken: string, sesionCajaId: string) {
+  return authenticatedRequest<CashArqueoPreview>(`/caja/arqueos/previa?sesionCajaId=${encodeURIComponent(sesionCajaId)}`, accessToken)
+}
+
+export function registerCashArqueo(accessToken: string, input: CashArqueoInput) {
+  return authenticatedRequest<{ data: CashArqueo; duplicate: boolean }>('/caja/arqueos', accessToken, { method: 'POST', body: JSON.stringify(input) })
+}
+
+export function getCashArqueos(accessToken: string, page = 1, pageSize = 10) {
+  const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+  return authenticatedRequest<{ data: CashArqueo[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } }>(`/caja/arqueos?${query}`, accessToken, undefined, true)
+}
+
+export function registerCashExpense(accessToken: string, input: CashExpenseInput) {
+  return authenticatedRequest<{ data: { id: string; monto: string; concepto: CashExpenseInput['concepto']; sesionCajaId: string }; duplicate: boolean }>('/caja/egresos', accessToken, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export function getCashDenominations(accessToken: string) {
+  return authenticatedRequest<CashDenomination[]>('/caja/denominaciones', accessToken, undefined, true)
+}
+
+export function openCashSession(accessToken: string, input: CashOpeningInput) {
+  return authenticatedRequest<{ data: CashSession; duplicate: boolean }>('/caja/apertura', accessToken, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export function getCashStatus(accessToken: string) {
+  return authenticatedRequest<CashStatus>('/caja/estado', accessToken)
+}
+
+export function getCashSession(accessToken: string) {
+  return authenticatedRequest<CashSession | null>('/caja/sesion-activa', accessToken)
+}
+
+export function getCashSessions(accessToken: string, page = 1, pageSize = 25) {
+  const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+  return authenticatedRequest<{ data: CashSession[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } }>(`/caja/sesiones?${query}`, accessToken, undefined, true)
+}
+
+export type CashHistoryFilters = {
+  desde?: string; hasta?: string; numeroSesion?: string; usuarioId?: string; estado?: 'ABIERTA' | 'CERRADA'
+  tipoMovimiento?: 'INGRESO' | 'EGRESO'; concepto?: CashExpenseInput['concepto'] | 'COBRO_VENTA' | 'COBRO_ABONO'
+  resultado?: 'FALTANTE' | 'SOBRANTE'; referencia?: string; orden?: 'reciente' | 'antiguo'
+}
+export type CashPage<T> = { data: T[]; pagination: { page: number; pageSize: number; total: number; totalPages: number }; truncado?: boolean }
+export type CashMovement = {
+  id: string; sesionCajaId: string; sesion: { id: string; numeroSesion: string; estado: 'ABIERTA' | 'CERRADA' }
+  tipoMovimiento: 'INGRESO' | 'EGRESO'; concepto: string; monto: string; moneda: string; fechaRegistro: string
+  referencia: string | null; observaciones: string | null; saldoAnterior: string | null; saldoPosterior: string | null
+  venta: { id: string; numeroVenta: string } | null; operacionCobro: { id: string; numeroCobro: string } | null
+  usuarioRegistro: { userId: string; displayName: string | null }
+}
+export type CashSessionDetail = CashSession & {
+  observacionesApertura: string | null; observacionesCierre: string | null; usuarioAutorizacionCierre: { userId: string; displayName: string | null } | null
+  conteosEfectivo: { tipoConteo: string; tipoDenominacion: 'BILLETE' | 'MONEDA'; denominacion: string; cantidad: number; subtotal: string; fechaRegistro: string }[]
+  movimientos: CashMovement[]; arqueos: CashArqueo[]
+}
+export type CashDifference = { tipo: 'CIERRE' | 'ARQUEO'; fecha: string; sesion: string; sesionCajaId: string; responsable: string | null; usuarioRegistro: string | null; autorizadoPor: string | null; saldoEsperado: string; efectivoContado: string; diferencia: string; resultado: 'FALTANTE' | 'SOBRANTE'; observaciones: string | null }
+export type CashIntegrity = { fechaInicioControlEfectivo: string; limiteSesionesRevisadas: number; inconsistencias: { tipo: string; id?: string; referencia?: string; fecha?: string; monto?: string; cantidad?: number; detalle?: string; guardado?: string | null; reconstruido?: string }[] }
+
+function cashHistoryQuery(page: number, pageSize: number, filters: CashHistoryFilters) {
+  const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value)
+  return query.toString()
+}
+export function getCashSessionHistory(accessToken: string, page: number, pageSize: number, filters: CashHistoryFilters = {}) {
+  return authenticatedRequest<CashPage<CashSession>>(`/caja/sesiones?${cashHistoryQuery(page, pageSize, filters)}`, accessToken, undefined, true)
+}
+export function getCashSessionDetail(accessToken: string, sessionId: string) {
+  return authenticatedRequest<CashSessionDetail>(`/caja/sesiones/${encodeURIComponent(sessionId)}`, accessToken)
+}
+export function getCashMovementHistory(accessToken: string, page: number, pageSize: number, filters: CashHistoryFilters = {}) {
+  return authenticatedRequest<CashPage<CashMovement>>(`/caja/movimientos?${cashHistoryQuery(page, pageSize, filters)}`, accessToken, undefined, true)
+}
+export function getCashArqueoHistory(accessToken: string, page: number, pageSize: number, filters: CashHistoryFilters = {}) {
+  return authenticatedRequest<CashPage<CashArqueo>>(`/caja/arqueos?${cashHistoryQuery(page, pageSize, filters)}`, accessToken, undefined, true)
+}
+export function getCashDifferenceHistory(accessToken: string, page: number, pageSize: number, filters: CashHistoryFilters = {}) {
+  return authenticatedRequest<CashPage<CashDifference>>(`/caja/diferencias?${cashHistoryQuery(page, pageSize, filters)}`, accessToken, undefined, true)
+}
+export function getCashIntegrity(accessToken: string) {
+  return authenticatedRequest<CashIntegrity>('/caja/integridad', accessToken)
+}
+
+async function downloadCashFile(path: string, accessToken: string, filename: string) {
+  let response: Response
+  try { response = await fetch(`${apiBaseUrl}${path}`, { headers: { Authorization: `Bearer ${accessToken}` } }) }
+  catch { throw new ApiError('No fue posible conectar con el taller. Intenta de nuevo más tarde.', 0) }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as { error?: { message?: string } } | null
+    throw new ApiError(payload?.error?.message ?? 'No se pudo generar la exportación.', response.status)
+  }
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url; anchor.download = filename; anchor.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function downloadCashHistoryExport(accessToken: string, type: 'sesiones' | 'movimientos' | 'arqueos' | 'diferencias', format: 'xlsx' | 'pdf', filters: CashHistoryFilters = {}) {
+  const query = new URLSearchParams({ tipo: type, formato: format })
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value)
+  return downloadCashFile(`/caja/exportar?${query}`, accessToken, `caja-${type}.${format}`)
+}
+
+export type CashReport = {
+  periodo: { desde: string; hasta: string; zonaHoraria: string; alcance: string; sesionCajaId: string | null }
+  ventas: { totalVendido: string; cantidad: number }
+  cobros: { totalCobrado: string; efectivo: string; tarjetaDebito: string; tarjetaCredito: string; transferencia: string }
+  cuentasPorCobrar: { saldoPendiente: string; saldoVencido: string; cantidadVentasCreditoRevisadas: number; truncado: boolean }
+  caja: { ingresos: string; egresos: string; flujoNeto: string; saldoEsperadoActivo: string; fondoInicialActivo: string; responsableSesionActiva: string | null; retiros: string; depositos: string; egresosOperativosSimples: string; conceptos: Record<string, { cantidad: number; monto: string }> }
+  sesiones: { abiertas: number; cerradas: number; cuadradas: number; faltantes: number; sobrantes: number; totalFaltantes: string; totalSobrantes: string; diferenciaNeta: string; truncado: boolean }
+  margenEstimadoRepuestos: { monto: string; lineasConCostoHistorico: number; limite: string } | null
+  gananciaNeta: null; advertencia: string
+  flujoDiario: { fecha: string; ingresos: string; egresos: string; flujoNeto: string }[]
+  responsables: { usuarioId: string; usuario: string | null; sesionesAbiertas: number; sesionesCerradas: number; ingresosEfectivoRegistrados: string; egresosAutorizados: string; movimientosRegistrados: number; arqueosRealizados: number; diferenciaAtribuida: null }[]
+}
+export type CashComparison = {
+  periodoActual: { desde: string; hasta: string }
+  periodoAnterior: { desde: string; hasta: string }
+  ingresos: { actual: string; anterior: string; diferencia: string; variacionPorcentual: number | null }
+  egresos: { actual: string; anterior: string; diferencia: string; variacionPorcentual: number | null }
+  flujoNeto: { actual: string; anterior: string; diferencia: string; variacionPorcentual: number | null }
+  totalCobrado: { actual: string; anterior: string }
+}
+export function getCashReport(accessToken: string, filters: { desde?: string; hasta?: string; sesionCajaId?: string } = {}) {
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value) as [string, string][])
+  return authenticatedRequest<CashReport>(`/reportes/caja/resumen${query.size ? `?${query}` : ''}`, accessToken)
+}
+export function getCashComparison(accessToken: string, filters: { desde: string; hasta: string }) {
+  const query = new URLSearchParams(filters)
+  return authenticatedRequest<CashComparison>(`/reportes/caja/comparacion?${query}`, accessToken)
+}
+export function downloadCashReport(accessToken: string, format: 'xlsx' | 'pdf', filters: { desde?: string; hasta?: string; sesionCajaId?: string } = {}) {
+  const query = new URLSearchParams({ formato: format, ...filters })
+  return downloadCashFile(`/reportes/caja/exportar?${query}`, accessToken, `reporte-caja.${format}`)
+}
+
 export function getAdminAppointments(accessToken: string) {
   return authenticatedRequest<AdminAppointment[]>('/admin/citas', accessToken)
 }
@@ -1556,3 +1785,10 @@ export function setAppointmentStatus(
     Pick<AdminAppointment, 'id' | 'status' | 'requestedAt' | 'createdAt'>
   >(`/admin/citas/${id}/estado`, accessToken, { method: 'PATCH', body: JSON.stringify({ status }) })
 }
+
+export type Availability = { fecha:string; duracion:number; zonaHoraria:string; citasEnLineaActivas:boolean; mensaje:string|null; horarios:{inicio:string;disponible:boolean;motivo:string|null}[] }
+export function getAvailability(fecha:string,serviceId:string,token?:string) {
+ const query=new URLSearchParams({fecha,serviceId})
+ return token ? authenticatedRequest<Availability>('/configuracion/disponibilidad?'+query,token) : request<Availability>('/citas/disponibilidad?'+query)
+}
+export function adminSettingsRequest<T>(path:string,token:string,method='GET',body?:unknown) {return authenticatedRequest<T>(path,token,{method,...(body===undefined?{}:{body:JSON.stringify(body)})})}

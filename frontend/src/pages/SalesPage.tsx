@@ -1,3 +1,4 @@
+import { Permission } from '../auth/PermissionGuard'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -300,12 +301,12 @@ export function SalesPage() {
                 >
                   Facturar órdenes de trabajo
                 </Link>
-                <Link
+                <Permission code="ventas.crear"><Link
                   to="/admin/ventas/nueva"
                   className="rounded-md bg-blue-700 px-4 py-2 font-semibold text-white"
                 >
                   Nueva venta directa
-                </Link>
+                </Link></Permission>
               </div>
               {(customerId || vehicleId) && <p className="mb-4 rounded-md bg-blue-50 p-3 text-sm">{customerId ? 'Historial de ventas del cliente seleccionado.' : 'Historial de ventas del vehículo seleccionado.'} <Link className="font-semibold underline" to="/admin/ventas">Ver todas las ventas</Link></p>}
               {exportError && <p role="alert" className="mb-3 rounded border border-red-300 bg-red-50 p-3 text-red-900">{exportError}</p>}
@@ -430,7 +431,7 @@ export function SalesPage() {
                             </td>
                             <td className="p-3">{sale.estado}</td>
                             <td className="p-3">{formatMoney(sale.total)}</td>
-                            <td className="p-3">{sale.estadoPago}{sale.estadoPago !== 'PAGADO' && sale.estado === 'CONFIRMADA' && <Link className="ml-2 whitespace-nowrap font-semibold text-blue-700 underline" to={`/admin/ventas/${sale.id}/cobrar`}>Registrar cobro</Link>}</td>
+                            <td className="p-3">{sale.estadoPago}{sale.estadoPago !== 'PAGADO' && sale.estado === 'CONFIRMADA' && <Permission code="pagos.registrar"><Link className="ml-2 whitespace-nowrap font-semibold text-blue-700 underline" to={`/admin/ventas/${sale.id}/cobrar`}>Registrar cobro</Link></Permission>}</td>
                             <td className="p-3">
                               {sale.tipoVenta === 'VENTA_DIRECTA' ? (
                                 <Link
@@ -588,7 +589,7 @@ export function SalesPage() {
                         <h3 className="font-bold">Estado de pago: {selected.estadoPago}</h3>
                         <p>Total pagado: {formatMoney(selected.totalPagado)} · Saldo pendiente: {formatMoney(selected.saldoPendiente)}</p>
                       </div>
-                      {selected.estado === 'CONFIRMADA' && <Link className="rounded bg-blue-700 px-4 py-2 font-semibold text-white" to={selected.estadoPago === 'PAGADO' ? '/admin/ventas/pagos' : `/admin/ventas/${selected.id}/cobrar`}>{selected.estadoPago === 'PAGADO' ? 'Ver pagos' : 'Registrar cobro'}</Link>}
+                      {selected.estado === 'CONFIRMADA' && <Permission code="pagos.registrar"><Link className="rounded bg-blue-700 px-4 py-2 font-semibold text-white" to={selected.estadoPago === 'PAGADO' ? '/admin/ventas/pagos' : `/admin/ventas/${selected.id}/cobrar`}>{selected.estadoPago === 'PAGADO' ? 'Ver pagos' : 'Registrar cobro'}</Link></Permission>}
                     </div>
                     <h4 className="mt-4 font-semibold">Historial de pagos</h4>
                     {selected.historialPagos.length === 0 ? <p className="mt-2 text-sm text-slate-600">Todavía no hay pagos registrados.</p> : <div className="mt-2 space-y-3">{selected.historialPagos.map((operation) => <article key={operation.id} className="rounded border bg-slate-50 p-3"><p className="font-semibold">{operation.numeroCobro} · {formatDate(operation.fechaRegistro)} · {operation.usuarioRegistro.displayName ?? 'Empleado'}</p>{operation.pagos.map((payment) => <p key={payment.id} className="mt-1 text-sm">{payment.metodoPago.replaceAll('_', ' ')} · {formatMoney(payment.monto)}{payment.referencia ? ` · Ref. ${payment.referencia}` : ''}{payment.entidadBancaria ? ` · ${payment.entidadBancaria}` : ''} · {payment.usuarioRegistro.displayName ?? 'Empleado'}</p>)}{operation.saldoAnterior !== undefined && <p className="mt-1 text-sm font-medium">Saldo anterior {formatMoney(operation.saldoAnterior)} · saldo posterior {formatMoney(operation.saldoPosterior ?? '0')}</p>}{Number(operation.efectivoRecibido) > 0 && <p className="text-sm">Efectivo recibido {formatMoney(operation.efectivoRecibido)} · cambio {formatMoney(operation.cambioEntregado)}</p>}{operation.observaciones && <p className="text-sm">{operation.observaciones}</p>}</article>)}</div>}

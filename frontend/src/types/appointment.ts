@@ -16,7 +16,7 @@ export type AppointmentErrors = Partial<Record<AppointmentField, string>>
 
 export type AppointmentSubmission = {
   id: string
-  status: 'PENDIENTE'
+  status: 'PENDIENTE' | 'CONFIRMADA'
   requestedAt: string
   createdAt: string
   service: { id: string; name: string }

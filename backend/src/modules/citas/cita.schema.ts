@@ -3,6 +3,7 @@ import { z } from 'zod'
 const currentYear = new Date().getFullYear()
 
 export const crearCitaSchema = z.object({
+  reservationKey: z.uuid().optional(),
   name: z.string().trim().min(2).max(150),
   phone: z
     .string()

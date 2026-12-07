@@ -1,0 +1,2 @@
+CREATE TABLE "ConfiguracionPermisos"("rol" VARCHAR(30) PRIMARY KEY CHECK("rol"='RECEPCIONISTA'),"revocados" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],"revision" INTEGER NOT NULL DEFAULT 1 CHECK("revision">0),"usuarioActualizacionId" UUID NOT NULL REFERENCES "StaffProfile"("userId") ON DELETE RESTRICT,"fechaActualizacion" TIMESTAMPTZ(3) NOT NULL);
+ALTER TABLE "ConfiguracionPermisos" ENABLE ROW LEVEL SECURITY;

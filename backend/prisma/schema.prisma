@@ -14,6 +14,15 @@ enum StaffRole {
 }
 
 model StaffProfile {
+  firstName String? @db.VarChar(80)
+  lastName String? @db.VarChar(80)
+  email String? @unique @db.VarChar(254)
+  phone String? @db.VarChar(30)
+  active Boolean @default(true)
+  invitationStatus String @default("EXISTENTE") @db.VarChar(30)
+  configuraciones ConfiguracionTaller[]
+  provisionesResponsable ProvisionCuenta[]
+  permisosActualizados ConfiguracionPermisos[]
   userId                 String                    @id @db.Uuid
   role                   StaffRole
   displayName            String?                   @db.VarChar(150)
@@ -38,6 +47,32 @@ model StaffProfile {
   auditoriasCredito VentaCreditoAudit[]
   documentosComerciales DocumentoComercial[]
   configuracionesComerciales ConfiguracionComercial[]
+  sesionesCajaApertura SesionCaja[] @relation("SesionCajaApertura")
+  sesionesCajaCierre SesionCaja[] @relation("SesionCajaCierre")
+  sesionesCajaAutorizacion SesionCaja[] @relation("SesionCajaAutorizacion")
+  movimientosCaja MovimientoCaja[]
+  arqueosCaja ArqueoCaja[]
+}
+
+model ProvisionCuenta {
+ id String @id @db.Uuid
+ email String @unique @db.VarChar(254)
+ datos Json @db.JsonB
+ estado String @db.VarChar(30)
+ authUserId String? @db.Uuid
+ responsableId String @db.Uuid
+ responsable StaffProfile @relation(fields:[responsableId], references:[userId], onDelete:Restrict)
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model ConfiguracionPermisos {
+ rol String @id @db.VarChar(30)
+ usuarioActualizacion StaffProfile @relation(fields:[usuarioActualizacionId], references:[userId], onDelete:Restrict)
+ revocados String[]
+ revision Int @default(1)
+ usuarioActualizacionId String @db.Uuid
+ fechaActualizacion DateTime @updatedAt @db.Timestamptz(3)
 }
 
 enum UnidadMedidaRepuesto {
@@ -227,6 +262,9 @@ model Vehicle {
 }
 
 model Appointment {
+  durationMinutes Int @default(60)
+  reservationKey String? @unique @db.Uuid
+  reservationHash String? @db.Char(64)
   id              String            @id @default(uuid()) @db.Uuid
   customerId      String            @db.Uuid
   vehicleId       String            @db.Uuid
@@ -245,6 +283,16 @@ model Appointment {
   @@index([vehicleId])
   @@index([serviceId])
   @@index([status, requestedAt])
+}
+
+model ConfiguracionTaller {
+  id String @id @default("principal") @db.VarChar(20)
+  datos Json @db.JsonB
+  revision Int @default(1)
+  usuarioActualizacionId String @db.Uuid
+  fechaCreacion DateTime @default(now()) @db.Timestamptz(3)
+  fechaActualizacion DateTime @updatedAt @db.Timestamptz(3)
+  usuarioActualizacion StaffProfile @relation(fields: [usuarioActualizacionId], references: [userId], onDelete: Restrict)
 }
 
 model WorkOrder {
@@ -332,6 +380,44 @@ enum MetodoPago {
   TARJETA_DEBITO
   TARJETA_CREDITO
   TRANSFERENCIA_BANCARIA
+}
+
+enum EstadoSesionCaja {
+  ABIERTA
+  CERRADA
+}
+
+enum TipoMovimientoCaja {
+  INGRESO
+  EGRESO
+}
+
+enum ConceptoMovimientoCaja {
+  COBRO_VENTA
+  COBRO_ABONO
+  INGRESO_EXTRAORDINARIO
+  RETIRO_EFECTIVO
+  DEPOSITO_BANCARIO
+  EGRESO_OPERATIVO
+  AJUSTE_POSITIVO
+  AJUSTE_NEGATIVO
+}
+
+enum TipoConteoEfectivo {
+  APERTURA
+  ARQUEO
+  CIERRE
+}
+
+enum TipoDenominacionEfectivo {
+  BILLETE
+  MONEDA
+}
+
+enum ResultadoArqueoCaja {
+  CUADRADO
+  FALTANTE
+  SOBRANTE
 }
 
 enum TipoDetalleVenta {
@@ -481,6 +567,7 @@ model Venta {
   creditoAutorizadoPor StaffProfile? @relation("CreditoAutorizadoPor", fields: [creditoAutorizadoPorId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   auditoriasCredito VentaCreditoAudit[]
   documentosComerciales DocumentoComercial[]
+  movimientosCaja MovimientoCaja[]
 
   @@index([estado, fechaCreacion(sort: Desc)])
   @@index([tipoVenta, fechaCreacion(sort: Desc)])
@@ -538,6 +625,7 @@ model OperacionCobro {
   usuarioRegistro     StaffProfile @relation(fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   pagos                Pago[]
   documentosComerciales DocumentoComercial[]
+  movimientosCaja      MovimientoCaja[]
 
   @@index([ventaId, fechaRegistro(sort: Desc)])
   @@index([usuarioRegistroId, fechaRegistro(sort: Desc)])
@@ -590,11 +678,137 @@ model Pago {
   venta                Venta           @relation(fields: [ventaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   operacionCobro       OperacionCobro  @relation(fields: [operacionCobroId, ventaId, usuarioRegistroId], references: [id, ventaId, usuarioRegistroId], onDelete: Restrict, onUpdate: Cascade)
   usuarioRegistro     StaffProfile    @relation(fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  movimientoCaja      MovimientoCaja?
 
   @@unique([operacionCobroId, numeroPago])
   @@index([ventaId, fechaRegistro(sort: Desc)])
   @@index([metodoPago, fechaRegistro(sort: Desc)])
   @@index([usuarioRegistroId, fechaRegistro(sort: Desc)])
+}
+
+model Caja {
+  id                 String       @id @default(uuid()) @db.Uuid
+  codigo             String       @unique @db.VarChar(30)
+  nombre             String       @db.VarChar(120)
+  descripcion        String?      @db.VarChar(500)
+  activo             Boolean      @default(true)
+  fechaCreacion      DateTime     @default(now()) @db.Timestamptz(3)
+  fechaActualizacion DateTime     @updatedAt @db.Timestamptz(3)
+  sesiones           SesionCaja[]
+
+  @@index([activo, nombre])
+}
+
+model SesionCaja {
+  id                           String          @id @default(uuid()) @db.Uuid
+  cajaId                       String          @db.Uuid
+  numeroSesion                 String          @unique @db.VarChar(20)
+  usuarioAperturaId            String          @db.Uuid
+  usuarioCierreId              String?         @db.Uuid
+  usuarioAutorizacionCierreId  String?         @db.Uuid
+  fondoInicial                 Decimal         @db.Decimal(14, 2)
+  estado                       EstadoSesionCaja @default(ABIERTA)
+  fechaApertura                DateTime        @default(now()) @db.Timestamptz(3)
+  fechaCierre                  DateTime?       @db.Timestamptz(3)
+  saldoEsperadoCierre          Decimal?        @db.Decimal(14, 2)
+  efectivoContadoCierre        Decimal?        @db.Decimal(14, 2)
+  diferenciaCierre             Decimal?        @db.Decimal(14, 2)
+  observacionesApertura        String?         @db.VarChar(1000)
+  observacionesCierre          String?         @db.VarChar(2000)
+  claveIdempotencia            String          @unique @db.Uuid
+  huellaSolicitud              String          @db.Char(64)
+  claveIdempotenciaCierre      String?         @unique @db.Uuid
+  huellaSolicitudCierre        String?         @db.Char(64)
+  fechaCreacion                DateTime        @default(now()) @db.Timestamptz(3)
+  fechaActualizacion           DateTime        @updatedAt @db.Timestamptz(3)
+  caja                         Caja            @relation(fields: [cajaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  usuarioApertura              StaffProfile    @relation("SesionCajaApertura", fields: [usuarioAperturaId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  usuarioCierre                StaffProfile?   @relation("SesionCajaCierre", fields: [usuarioCierreId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  usuarioAutorizacionCierre    StaffProfile?   @relation("SesionCajaAutorizacion", fields: [usuarioAutorizacionCierreId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  movimientos                  MovimientoCaja[]
+  conteosEfectivo              ConteoEfectivo[]
+  arqueos                      ArqueoCaja[]
+
+  @@index([cajaId, fechaApertura(sort: Desc)])
+  @@index([usuarioAperturaId, fechaApertura(sort: Desc)])
+  @@index([estado, fechaApertura(sort: Desc)])
+}
+
+model MovimientoCaja {
+  id                  String                  @id @default(uuid()) @db.Uuid
+  sesionCajaId        String                  @db.Uuid
+  tipoMovimiento      TipoMovimientoCaja
+  concepto            ConceptoMovimientoCaja
+  monto               Decimal                 @db.Decimal(14, 2)
+  moneda              String                  @default("HNL") @db.Char(3)
+  referencia          String?                 @db.VarChar(150)
+  observaciones       String?                 @db.VarChar(1000)
+  ventaId             String?                 @db.Uuid
+  operacionCobroId    String?                 @db.Uuid
+  pagoId              String?                 @unique @db.Uuid
+  usuarioRegistroId   String                  @db.Uuid
+  movimientoOrigenId  String?                 @db.Uuid
+  claveIdempotencia   String                  @unique @db.Uuid
+  huellaSolicitud     String                  @db.Char(64)
+  fechaRegistro       DateTime                @default(now()) @db.Timestamptz(3)
+  sesionCaja          SesionCaja              @relation(fields: [sesionCajaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  venta               Venta?                  @relation(fields: [ventaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  operacionCobro      OperacionCobro?          @relation(fields: [operacionCobroId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  pago                Pago?                    @relation(fields: [pagoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  usuarioRegistro     StaffProfile             @relation(fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  movimientoOrigen    MovimientoCaja?          @relation("CorreccionMovimientoCaja", fields: [movimientoOrigenId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  correcciones        MovimientoCaja[]          @relation("CorreccionMovimientoCaja")
+
+  @@index([sesionCajaId, fechaRegistro(sort: Desc), id(sort: Desc)])
+  @@index([tipoMovimiento, fechaRegistro(sort: Desc)])
+  @@index([concepto, fechaRegistro(sort: Desc)])
+  @@index([usuarioRegistroId, fechaRegistro(sort: Desc)])
+  @@index([ventaId, fechaRegistro(sort: Desc)])
+  @@index([operacionCobroId])
+}
+
+model ConteoEfectivo {
+  id                String                   @id @default(uuid()) @db.Uuid
+  sesionCajaId      String                   @db.Uuid
+  arqueoCajaId      String?                  @db.Uuid
+  tipoConteo        TipoConteoEfectivo
+  tipoDenominacion  TipoDenominacionEfectivo
+  denominacion      Decimal                  @db.Decimal(8, 2)
+  cantidad          Int
+  subtotal          Decimal                  @db.Decimal(14, 2)
+  fechaRegistro     DateTime                 @default(now()) @db.Timestamptz(3)
+  sesionCaja        SesionCaja               @relation(fields: [sesionCajaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  arqueoCaja        ArqueoCaja?              @relation(fields: [arqueoCajaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([sesionCajaId, tipoConteo, fechaRegistro(sort: Desc)])
+  @@index([arqueoCajaId])
+}
+
+model ArqueoCaja {
+  id                  String              @id @default(uuid()) @db.Uuid
+  sesionCajaId        String              @db.Uuid
+  numeroArqueo        String              @unique @db.VarChar(20)
+  usuarioRegistroId   String              @db.Uuid
+  fondoInicial        Decimal             @db.Decimal(14, 2)
+  totalIngresos       Decimal             @db.Decimal(14, 2)
+  totalEgresos        Decimal             @db.Decimal(14, 2)
+  saldoEsperado       Decimal             @db.Decimal(14, 2)
+  efectivoContado     Decimal             @db.Decimal(14, 2)
+  diferencia          Decimal             @db.Decimal(14, 2)
+  resultado           ResultadoArqueoCaja
+  observaciones       String?             @db.VarChar(2000)
+  versionMovimientos  String              @db.Char(64)
+  cantidadMovimientos Int
+  claveIdempotencia   String              @unique @db.Uuid
+  huellaSolicitud     String              @db.Char(64)
+  fechaRegistro       DateTime            @default(now()) @db.Timestamptz(3)
+  sesionCaja          SesionCaja          @relation(fields: [sesionCajaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  usuarioRegistro    StaffProfile        @relation(fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  conteosEfectivo     ConteoEfectivo[]
+
+  @@index([sesionCajaId, fechaRegistro(sort: Desc)])
+  @@index([usuarioRegistroId, fechaRegistro(sort: Desc)])
+  @@index([resultado, fechaRegistro(sort: Desc)])
 }
 
 model DetalleVenta {
