@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'claros-auto-static-v1'
-const PUBLIC_CACHE = 'claros-auto-public-v1'
+const STATIC_CACHE = 'claros-auto-static-v2'
+const PUBLIC_CACHE = 'claros-auto-public-v2'
 const OFFLINE_PAGE = '/offline.html'
 const SHELL_PATH = '/index.html'
 
@@ -43,7 +43,11 @@ async function precacheAppShell() {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(precacheAppShell().then(() => self.skipWaiting()))
+  event.waitUntil(precacheAppShell())
+})
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting()
 })
 
 self.addEventListener('activate', (event) => {
@@ -65,7 +69,7 @@ self.addEventListener('activate', (event) => {
 })
 
 function isPrivatePage(pathname) {
-  return /^\/(?:login|admin|citas)(?:\/|$)/.test(pathname)
+  return /^\/(?:login|admin|citas|acceso-personal)(?:\/|$)/.test(pathname)
 }
 
 async function fetchPublicServices(request) {
@@ -92,7 +96,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
 
-  if (url.pathname === '/api/servicios') {
+  if (url.pathname === '/api/servicios' && !request.headers.has('Authorization')) {
     event.respondWith(fetchPublicServices(request))
     return
   }
