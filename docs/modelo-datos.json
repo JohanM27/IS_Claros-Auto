@@ -281,6 +281,11 @@
           "field": "arqueosCaja",
           "target": "ArqueoCaja",
           "cardinality": "one-to-many"
+        },
+        {
+          "field": "configuraciones",
+          "target": "ConfiguracionTaller",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": []
@@ -874,6 +879,20 @@
           "type": "DateTime",
           "databaseType": "TIMESTAMPTZ(3)",
           "default": "now()"
+        },
+        {
+          "name": "durationMinutes",
+          "type": "Int"
+        },
+        {
+          "name": "reservationKey",
+          "type": "String",
+          "optional": true
+        },
+        {
+          "name": "reservationHash",
+          "type": "String",
+          "optional": true
         }
       ],
       "relations": [
@@ -2871,6 +2890,44 @@
           "field": "correcciones",
           "target": "MovimientoCaja",
           "cardinality": "one-to-many"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "ConfiguracionTaller",
+      "table": "ConfiguracionTaller",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "datos",
+          "type": "Json"
+        },
+        {
+          "name": "revision",
+          "type": "Int"
+        },
+        {
+          "name": "usuarioActualizacionId",
+          "type": "String"
+        },
+        {
+          "name": "fechaCreacion",
+          "type": "DateTime"
+        },
+        {
+          "name": "fechaActualizacion",
+          "type": "DateTime"
+        }
+      ],
+      "relations": [
+        {
+          "field": "usuarioActualizacion",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one"
         }
       ],
       "indexes": []

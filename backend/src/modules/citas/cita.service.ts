@@ -36,7 +36,7 @@ export async function registrarSolicitudCita(
     })
   }
 
-  const token = randomBytes(32).toString('hex')
+  const token = input.reservationKey ? hashToken(input.reservationKey) : randomBytes(32).toString('hex')
   const appointment = await crear(input, hashToken(token))
   if (!appointment) {
     throw new HttpError(400, 'INVALID_SERVICE', 'El servicio seleccionado no está disponible.', {
@@ -46,7 +46,7 @@ export async function registrarSolicitudCita(
 
   return {
     id: appointment.id,
-    status: 'PENDIENTE' as const,
+    status: appointment.status as 'PENDIENTE' | 'CONFIRMADA',
     requestedAt: appointment.requestedAt.toISOString(),
     createdAt: appointment.createdAt.toISOString(),
     service: appointment.service,

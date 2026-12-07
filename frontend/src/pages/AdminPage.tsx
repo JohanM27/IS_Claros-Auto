@@ -1,3 +1,4 @@
+import { AdminAvailability } from '../components/AdminAvailability'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -35,6 +36,7 @@ export function AdminPage() {
   const [loading, setLoading] = useState(true)
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [showAvailability,setShowAvailability]=useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'live' | 'offline'>(() =>
     supabase ? 'connecting' : 'offline',
@@ -166,7 +168,9 @@ export function AdminPage() {
         indexable={false}
       />
       <div className="mx-auto max-w-6xl">
-        <AdminNavigation
+        <button className="rounded border px-4 py-2" onClick={()=>setShowAvailability(x=>!x)}>Consultar disponibilidad y reprogramar</button>
+      {session && showAvailability && <AdminAvailability token={session.access_token} />}
+      <AdminNavigation
           title="Panel de citas"
           employee={employee}
           onSignOut={() => {

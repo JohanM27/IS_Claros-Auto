@@ -64,12 +64,14 @@ export type CreateAppointmentResponse = {
 
 export async function createAppointment(
   values: AppointmentFormValues,
+  reservationKey?: string,
 ): Promise<CreateAppointmentResponse> {
-  const requestedAt = new Date(`${values.preferredDate}T${values.preferredTime}:00`).toISOString()
+  const requestedAt = new Date(`${values.preferredDate}T${values.preferredTime}:00-06:00`).toISOString()
 
   return request<CreateAppointmentResponse>('/citas', {
     method: 'POST',
     body: JSON.stringify({
+      reservationKey,
       name: values.fullName,
       phone: values.phone,
       email: values.email,
@@ -1711,3 +1713,10 @@ export function setAppointmentStatus(
     Pick<AdminAppointment, 'id' | 'status' | 'requestedAt' | 'createdAt'>
   >(`/admin/citas/${id}/estado`, accessToken, { method: 'PATCH', body: JSON.stringify({ status }) })
 }
+
+export type Availability = { fecha:string; duracion:number; zonaHoraria:string; citasEnLineaActivas:boolean; mensaje:string|null; horarios:{inicio:string;disponible:boolean;motivo:string|null}[] }
+export function getAvailability(fecha:string,serviceId:string,token?:string) {
+ const query=new URLSearchParams({fecha,serviceId})
+ return token ? authenticatedRequest<Availability>('/configuracion/disponibilidad?'+query,token) : request<Availability>('/citas/disponibilidad?'+query)
+}
+export function adminSettingsRequest<T>(path:string,token:string,method='GET',body?:unknown) {return authenticatedRequest<T>(path,token,{method,...(body===undefined?{}:{body:JSON.stringify(body)})})}

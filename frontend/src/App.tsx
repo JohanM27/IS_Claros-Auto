@@ -1,3 +1,4 @@
+import { SettingsGeneralPage } from './pages/SettingsGeneralPage'
 import { Route, Routes } from 'react-router-dom'
 import { PublicLayout } from './layouts/PublicLayout'
 import { AppointmentsPage } from './pages/AppointmentsPage'
@@ -28,6 +29,7 @@ import { CashReportsPage } from './pages/CashReportsPage'
 export function App() {
   return (
     <Routes>
+      <Route path="/admin/configuracion/general" element={<SettingsGeneralPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/admin" element={<AdminPage />} />
       <Route path="/admin/ordenes" element={<WorkOrdersPage />} />
