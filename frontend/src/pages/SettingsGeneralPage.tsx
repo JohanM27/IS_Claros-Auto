@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
 import { adminSettingsRequest, ApiError, getServices } from '../services/api'
 import type { Service } from '../types/service'
-import type { Agenda } from '../../../backend/src/modules/configuracion/agenda'
+import type { Agenda } from '../types/agenda'
 
 type Row = { datos:Agenda; revision:number }
 const days=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado']
