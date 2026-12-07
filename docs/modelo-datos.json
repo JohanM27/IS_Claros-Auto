@@ -101,6 +101,24 @@
     "AccionCreditoVenta": [
       "CREDITO_AUTORIZADO",
       "VENCIMIENTO_ACTUALIZADO"
+    ],
+    "EstadoSesionCaja": [
+      "ABIERTA",
+      "CERRADA"
+    ],
+    "TipoMovimientoCaja": [
+      "INGRESO",
+      "EGRESO"
+    ],
+    "ConceptoMovimientoCaja": [
+      "COBRO_VENTA",
+      "COBRO_ABONO",
+      "INGRESO_EXTRAORDINARIO",
+      "RETIRO_EFECTIVO",
+      "DEPOSITO_BANCARIO",
+      "EGRESO_OPERATIVO",
+      "AJUSTE_POSITIVO",
+      "AJUSTE_NEGATIVO"
     ]
   },
   "models": [
@@ -223,6 +241,26 @@
         {
           "field": "auditoriasCredito",
           "target": "VentaCreditoAudit",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "sesionesCajaApertura",
+          "target": "SesionCaja",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "sesionesCajaCierre",
+          "target": "SesionCaja",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "sesionesCajaAutorizacion",
+          "target": "SesionCaja",
+          "cardinality": "one-to-many"
+        },
+        {
+          "field": "movimientosCaja",
+          "target": "MovimientoCaja",
           "cardinality": "one-to-many"
         }
       ],
@@ -1902,6 +1940,11 @@
           "field": "auditoriasCredito",
           "target": "VentaCreditoAudit",
           "cardinality": "one-to-many"
+        },
+        {
+          "field": "movimientosCaja",
+          "target": "MovimientoCaja",
+          "cardinality": "one-to-many"
         }
       ],
       "indexes": [
@@ -2146,6 +2189,11 @@
           "field": "pagos",
           "target": "Pago",
           "cardinality": "one-to-many"
+        },
+        {
+          "field": "movimientosCaja",
+          "target": "MovimientoCaja",
+          "cardinality": "one-to-many"
         }
       ]
     },
@@ -2216,6 +2264,11 @@
         {
           "field": "usuarioRegistro",
           "target": "StaffProfile",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "movimientoCaja",
+          "target": "MovimientoCaja",
           "cardinality": "many-to-one"
         }
       ]
@@ -2375,6 +2428,266 @@
           "fechaCambio"
         ]
       ]
+    },
+    {
+      "name": "Caja",
+      "table": "Caja",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "codigo",
+          "type": "String"
+        },
+        {
+          "name": "nombre",
+          "type": "String"
+        },
+        {
+          "name": "descripcion",
+          "type": "String"
+        },
+        {
+          "name": "activo",
+          "type": "Boolean"
+        },
+        {
+          "name": "fechaCreacion",
+          "type": "DateTime"
+        },
+        {
+          "name": "fechaActualizacion",
+          "type": "DateTime"
+        }
+      ],
+      "relations": [
+        {
+          "field": "sesiones",
+          "target": "SesionCaja",
+          "cardinality": "one-to-many"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "SesionCaja",
+      "table": "SesionCaja",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "cajaId",
+          "type": "String"
+        },
+        {
+          "name": "numeroSesion",
+          "type": "String"
+        },
+        {
+          "name": "usuarioAperturaId",
+          "type": "String"
+        },
+        {
+          "name": "usuarioCierreId",
+          "type": "String"
+        },
+        {
+          "name": "usuarioAutorizacionCierreId",
+          "type": "String"
+        },
+        {
+          "name": "fondoInicial",
+          "type": "Decimal"
+        },
+        {
+          "name": "estado",
+          "type": "EstadoSesionCaja"
+        },
+        {
+          "name": "fechaApertura",
+          "type": "DateTime"
+        },
+        {
+          "name": "fechaCierre",
+          "type": "DateTime"
+        },
+        {
+          "name": "saldoEsperadoCierre",
+          "type": "Decimal"
+        },
+        {
+          "name": "efectivoContadoCierre",
+          "type": "Decimal"
+        },
+        {
+          "name": "diferenciaCierre",
+          "type": "Decimal"
+        },
+        {
+          "name": "observacionesApertura",
+          "type": "String"
+        },
+        {
+          "name": "observacionesCierre",
+          "type": "String"
+        },
+        {
+          "name": "claveIdempotencia",
+          "type": "String"
+        },
+        {
+          "name": "huellaSolicitud",
+          "type": "String"
+        },
+        {
+          "name": "fechaCreacion",
+          "type": "DateTime"
+        },
+        {
+          "name": "fechaActualizacion",
+          "type": "DateTime"
+        }
+      ],
+      "relations": [
+        {
+          "field": "caja",
+          "target": "Caja",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "usuarioApertura",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "usuarioCierre",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "usuarioAutorizacionCierre",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "movimientos",
+          "target": "MovimientoCaja",
+          "cardinality": "one-to-many"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "MovimientoCaja",
+      "table": "MovimientoCaja",
+      "fields": [
+        {
+          "name": "id",
+          "type": "String"
+        },
+        {
+          "name": "sesionCajaId",
+          "type": "String"
+        },
+        {
+          "name": "tipoMovimiento",
+          "type": "TipoMovimientoCaja"
+        },
+        {
+          "name": "concepto",
+          "type": "ConceptoMovimientoCaja"
+        },
+        {
+          "name": "monto",
+          "type": "Decimal"
+        },
+        {
+          "name": "moneda",
+          "type": "String"
+        },
+        {
+          "name": "referencia",
+          "type": "String"
+        },
+        {
+          "name": "observaciones",
+          "type": "String"
+        },
+        {
+          "name": "ventaId",
+          "type": "String"
+        },
+        {
+          "name": "operacionCobroId",
+          "type": "String"
+        },
+        {
+          "name": "pagoId",
+          "type": "String"
+        },
+        {
+          "name": "usuarioRegistroId",
+          "type": "String"
+        },
+        {
+          "name": "movimientoOrigenId",
+          "type": "String"
+        },
+        {
+          "name": "claveIdempotencia",
+          "type": "String"
+        },
+        {
+          "name": "huellaSolicitud",
+          "type": "String"
+        },
+        {
+          "name": "fechaRegistro",
+          "type": "DateTime"
+        }
+      ],
+      "relations": [
+        {
+          "field": "sesionCaja",
+          "target": "SesionCaja",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "venta",
+          "target": "Venta",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "operacionCobro",
+          "target": "OperacionCobro",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "pago",
+          "target": "Pago",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "usuarioRegistro",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "movimientoOrigen",
+          "target": "MovimientoCaja",
+          "cardinality": "many-to-one"
+        },
+        {
+          "field": "correcciones",
+          "target": "MovimientoCaja",
+          "cardinality": "one-to-many"
+        }
+      ],
+      "indexes": []
     }
   ]
 }

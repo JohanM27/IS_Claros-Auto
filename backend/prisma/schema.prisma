@@ -36,6 +36,10 @@ model StaffProfile {
   ventasClienteAuditoria VentaClienteAudit[]
   creditosAutorizados Venta[] @relation("CreditoAutorizadoPor")
   auditoriasCredito VentaCreditoAudit[]
+  sesionesCajaApertura SesionCaja[] @relation("SesionCajaApertura")
+  sesionesCajaCierre SesionCaja[] @relation("SesionCajaCierre")
+  sesionesCajaAutorizacion SesionCaja[] @relation("SesionCajaAutorizacion")
+  movimientosCaja MovimientoCaja[]
 }
 
 enum UnidadMedidaRepuesto {
@@ -332,6 +336,27 @@ enum MetodoPago {
   TRANSFERENCIA_BANCARIA
 }
 
+enum EstadoSesionCaja {
+  ABIERTA
+  CERRADA
+}
+
+enum TipoMovimientoCaja {
+  INGRESO
+  EGRESO
+}
+
+enum ConceptoMovimientoCaja {
+  COBRO_VENTA
+  COBRO_ABONO
+  INGRESO_EXTRAORDINARIO
+  RETIRO_EFECTIVO
+  DEPOSITO_BANCARIO
+  EGRESO_OPERATIVO
+  AJUSTE_POSITIVO
+  AJUSTE_NEGATIVO
+}
+
 enum TipoDetalleVenta {
   REPUESTO
   SERVICIO
@@ -472,6 +497,7 @@ model Venta {
   fechaVencimiento DateTime? @db.Date
   creditoAutorizadoPor StaffProfile? @relation("CreditoAutorizadoPor", fields: [creditoAutorizadoPorId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   auditoriasCredito VentaCreditoAudit[]
+  movimientosCaja MovimientoCaja[]
 
   @@index([estado, fechaCreacion(sort: Desc)])
   @@index([tipoVenta, fechaCreacion(sort: Desc)])
@@ -528,6 +554,7 @@ model OperacionCobro {
   venta                Venta        @relation(fields: [ventaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   usuarioRegistro     StaffProfile @relation(fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
   pagos                Pago[]
+  movimientosCaja      MovimientoCaja[]
 
   @@index([ventaId, fechaRegistro(sort: Desc)])
   @@index([usuarioRegistroId, fechaRegistro(sort: Desc)])
@@ -550,11 +577,89 @@ model Pago {
   venta                Venta           @relation(fields: [ventaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   operacionCobro       OperacionCobro  @relation(fields: [operacionCobroId, ventaId, usuarioRegistroId], references: [id, ventaId, usuarioRegistroId], onDelete: Restrict, onUpdate: Cascade)
   usuarioRegistro     StaffProfile    @relation(fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  movimientoCaja      MovimientoCaja?
 
   @@unique([operacionCobroId, numeroPago])
   @@index([ventaId, fechaRegistro(sort: Desc)])
   @@index([metodoPago, fechaRegistro(sort: Desc)])
   @@index([usuarioRegistroId, fechaRegistro(sort: Desc)])
+}
+
+model Caja {
+  id                 String       @id @default(uuid()) @db.Uuid
+  codigo             String       @unique @db.VarChar(30)
+  nombre             String       @db.VarChar(120)
+  descripcion        String?      @db.VarChar(500)
+  activo             Boolean      @default(true)
+  fechaCreacion      DateTime     @default(now()) @db.Timestamptz(3)
+  fechaActualizacion DateTime     @updatedAt @db.Timestamptz(3)
+  sesiones           SesionCaja[]
+
+  @@index([activo, nombre])
+}
+
+model SesionCaja {
+  id                           String          @id @default(uuid()) @db.Uuid
+  cajaId                       String          @db.Uuid
+  numeroSesion                 String          @unique @db.VarChar(20)
+  usuarioAperturaId            String          @db.Uuid
+  usuarioCierreId              String?         @db.Uuid
+  usuarioAutorizacionCierreId  String?         @db.Uuid
+  fondoInicial                 Decimal         @db.Decimal(14, 2)
+  estado                       EstadoSesionCaja @default(ABIERTA)
+  fechaApertura                DateTime        @default(now()) @db.Timestamptz(3)
+  fechaCierre                  DateTime?       @db.Timestamptz(3)
+  saldoEsperadoCierre          Decimal?        @db.Decimal(14, 2)
+  efectivoContadoCierre        Decimal?        @db.Decimal(14, 2)
+  diferenciaCierre             Decimal?        @db.Decimal(14, 2)
+  observacionesApertura        String?         @db.VarChar(1000)
+  observacionesCierre          String?         @db.VarChar(2000)
+  claveIdempotencia            String          @unique @db.Uuid
+  huellaSolicitud              String          @db.Char(64)
+  fechaCreacion                DateTime        @default(now()) @db.Timestamptz(3)
+  fechaActualizacion           DateTime        @updatedAt @db.Timestamptz(3)
+  caja                         Caja            @relation(fields: [cajaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  usuarioApertura              StaffProfile    @relation("SesionCajaApertura", fields: [usuarioAperturaId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  usuarioCierre                StaffProfile?   @relation("SesionCajaCierre", fields: [usuarioCierreId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  usuarioAutorizacionCierre    StaffProfile?   @relation("SesionCajaAutorizacion", fields: [usuarioAutorizacionCierreId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  movimientos                  MovimientoCaja[]
+
+  @@index([cajaId, fechaApertura(sort: Desc)])
+  @@index([usuarioAperturaId, fechaApertura(sort: Desc)])
+  @@index([estado, fechaApertura(sort: Desc)])
+}
+
+model MovimientoCaja {
+  id                  String                  @id @default(uuid()) @db.Uuid
+  sesionCajaId        String                  @db.Uuid
+  tipoMovimiento      TipoMovimientoCaja
+  concepto            ConceptoMovimientoCaja
+  monto               Decimal                 @db.Decimal(14, 2)
+  moneda              String                  @default("HNL") @db.Char(3)
+  referencia          String?                 @db.VarChar(150)
+  observaciones       String?                 @db.VarChar(1000)
+  ventaId             String?                 @db.Uuid
+  operacionCobroId    String?                 @db.Uuid
+  pagoId              String?                 @unique @db.Uuid
+  usuarioRegistroId   String                  @db.Uuid
+  movimientoOrigenId  String?                 @db.Uuid
+  claveIdempotencia   String                  @unique @db.Uuid
+  huellaSolicitud     String                  @db.Char(64)
+  fechaRegistro       DateTime                @default(now()) @db.Timestamptz(3)
+  sesionCaja          SesionCaja              @relation(fields: [sesionCajaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  venta               Venta?                  @relation(fields: [ventaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  operacionCobro      OperacionCobro?          @relation(fields: [operacionCobroId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  pago                Pago?                    @relation(fields: [pagoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  usuarioRegistro     StaffProfile             @relation(fields: [usuarioRegistroId], references: [userId], onDelete: Restrict, onUpdate: Cascade)
+  movimientoOrigen    MovimientoCaja?          @relation("CorreccionMovimientoCaja", fields: [movimientoOrigenId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  correcciones        MovimientoCaja[]          @relation("CorreccionMovimientoCaja")
+
+  @@index([sesionCajaId, fechaRegistro(sort: Desc), id(sort: Desc)])
+  @@index([tipoMovimiento, fechaRegistro(sort: Desc)])
+  @@index([concepto, fechaRegistro(sort: Desc)])
+  @@index([usuarioRegistroId, fechaRegistro(sort: Desc)])
+  @@index([ventaId, fechaRegistro(sort: Desc)])
+  @@index([operacionCobroId])
 }
 
 model DetalleVenta {

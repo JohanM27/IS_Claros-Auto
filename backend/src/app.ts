@@ -17,6 +17,7 @@ import { crearRutasInventario } from './modules/inventario/inventario.routes.js'
 import { crearRutasRepuestosOrdenTrabajo } from './modules/ordenesTrabajo/ordenTrabajo.repuestos.routes.js'
 import { crearRutasVentas } from './modules/ventas/ventas.routes.js'
 import { crearRutasCuentasPorCobrar } from './modules/cuentasPorCobrar/cuentas.routes.js'
+import { crearRutasCaja } from './modules/caja/caja.routes.js'
 import type { CorsOptions } from 'cors'
 
 export type ApiDependencies = {
@@ -30,6 +31,7 @@ export type ApiDependencies = {
   repuestosOrdenTrabajo?: Parameters<typeof crearRutasRepuestosOrdenTrabajo>[1]
   inventario?: Parameters<typeof crearRutasInventario>[1]
   ventas?: Parameters<typeof crearRutasVentas>[1]
+  caja?: Parameters<typeof crearRutasCaja>[1]
 }
 
 export type AppOptions = {
@@ -72,6 +74,7 @@ export function createApp(dependencies: ApiDependencies = {}, options: AppOption
     ),
   )
   app.use('/api/cuentas-por-cobrar', crearRutasCuentasPorCobrar(dependencies.authenticateEmployee ?? authenticateEmployee))
+  app.use('/api/caja', crearRutasCaja(dependencies.authenticateEmployee ?? authenticateEmployee, dependencies.caja))
   app.use(
     '/api/admin',
     createAdminRouter(

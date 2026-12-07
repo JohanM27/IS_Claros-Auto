@@ -1235,6 +1235,42 @@ export function getEmployeeIdentity(accessToken: string) {
   return authenticatedRequest<EmployeeIdentity>('/auth/me', accessToken)
 }
 
+export type CashSession = {
+  id: string
+  numeroSesion: string
+  estado: 'ABIERTA' | 'CERRADA'
+  caja: { id: string; codigo: string; nombre: string; activo: boolean }
+  usuarioApertura: { userId: string; displayName: string | null }
+  usuarioCierre: { userId: string; displayName: string | null } | null
+  fechaApertura: string
+  fechaCierre: string | null
+  fondoInicial: string
+  ingresos: string
+  egresos: string
+  saldoEsperado: string
+  saldoEsperadoCierre: string
+  efectivoContadoCierre: string
+  diferenciaCierre: string
+}
+export type CashStatus = {
+  caja: { id: string; codigo: string; nombre: string; activa: boolean }
+  estado: 'ABIERTA' | 'CERRADA'
+  sesionActiva: CashSession | null
+}
+
+export function getCashStatus(accessToken: string) {
+  return authenticatedRequest<CashStatus>('/caja/estado', accessToken)
+}
+
+export function getCashSession(accessToken: string) {
+  return authenticatedRequest<CashSession | null>('/caja/sesion-activa', accessToken)
+}
+
+export function getCashSessions(accessToken: string, page = 1, pageSize = 25) {
+  const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+  return authenticatedRequest<{ data: CashSession[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } }>(`/caja/sesiones?${query}`, accessToken, undefined, true)
+}
+
 export function getAdminAppointments(accessToken: string) {
   return authenticatedRequest<AdminAppointment[]>('/admin/citas', accessToken)
 }

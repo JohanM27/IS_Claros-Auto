@@ -1,0 +1,54 @@
+import request from 'supertest'
+import { describe, expect, it, vi } from 'vitest'
+import { createApp } from '../../app.js'
+import { createAuthenticateEmployee } from '../auth/auth.middleware.js'
+
+const userId = 'a1c2c356-8d86-4dad-a9b1-31a0b6834c12'
+const state = { caja: { id: 'cashbox', codigo: 'CAJA-PRINCIPAL', nombre: 'Caja principal', activa: true }, estado: 'CERRADA', sesionActiva: null }
+
+function makeApp(role: 'ADMINISTRADOR' | 'RECEPCIONISTA' | 'MECANICO') {
+  const sessions = vi.fn().mockResolvedValue({ data: [], pagination: { page: 1, pageSize: 25, total: 0, totalPages: 1 } })
+  const app = createApp({
+    authenticateEmployee: createAuthenticateEmployee({
+      verifyAccessToken: vi.fn().mockResolvedValue({ id: userId, email: 'cash@example.test' }),
+      findProfile: vi.fn().mockResolvedValue({ role, displayName: 'Empleado de prueba' }),
+    }),
+    caja: {
+      consultarEstadoCaja: vi.fn().mockResolvedValue(state),
+      consultarResumenCaja: vi.fn().mockResolvedValue({ ...state, resumen: null }),
+      consultarSesionActiva: vi.fn().mockResolvedValue(null),
+      listarSesionesCaja: sessions,
+      consultarSesionCaja: vi.fn().mockResolvedValue(null),
+    },
+  })
+  return { app, sessions }
+}
+
+describe('API inicial de caja', () => {
+  it('permite a administración y recepción consultar estado y sesiones', async () => {
+    const receptionist = makeApp('RECEPCIONISTA')
+    const response = await request(receptionist.app).get('/api/caja/estado').set('Authorization', 'Bearer token')
+    expect(response.status).toBe(200)
+    expect(response.body.data).toEqual(state)
+    const history = await request(receptionist.app).get('/api/caja/sesiones?page=1&pageSize=25').set('Authorization', 'Bearer token')
+    expect(history.status).toBe(200)
+    expect(receptionist.sessions).toHaveBeenCalledWith(expect.objectContaining({ userId, role: 'RECEPCIONISTA' }), 1, 25)
+
+    const administrator = makeApp('ADMINISTRADOR')
+    const summary = await request(administrator.app).get('/api/caja/resumen').set('Authorization', 'Bearer token')
+    expect(summary.status).toBe(200)
+    expect(summary.body.data.caja.codigo).toBe('CAJA-PRINCIPAL')
+  })
+
+  it('rechaza mecánicos, solicitudes anónimas y paginación inválida', async () => {
+    const mechanic = makeApp('MECANICO')
+    const denied = await request(mechanic.app).get('/api/caja').set('Authorization', 'Bearer token')
+    expect(denied.status).toBe(403)
+
+    const receptionist = makeApp('RECEPCIONISTA')
+    const anonymous = await request(receptionist.app).get('/api/caja')
+    expect(anonymous.status).toBe(401)
+    const invalid = await request(receptionist.app).get('/api/caja/sesiones?page=0').set('Authorization', 'Bearer token')
+    expect(invalid.status).toBe(400)
+  })
+})
