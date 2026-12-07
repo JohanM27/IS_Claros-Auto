@@ -1412,7 +1412,7 @@ export function registerCashExpense(accessToken: string, input: CashExpenseInput
 }
 
 export function getCashDenominations(accessToken: string) {
-  return authenticatedRequest<CashDenomination[]>('/caja/denominaciones', accessToken, undefined, true)
+  return authenticatedRequest<CashDenomination[]>('/caja/denominaciones', accessToken)
 }
 
 export function openCashSession(accessToken: string, input: CashOpeningInput) {
