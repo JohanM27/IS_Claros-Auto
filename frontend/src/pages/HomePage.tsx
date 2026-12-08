@@ -39,7 +39,9 @@ export function HomePage() {
       <section className="home-hero" aria-labelledby="home-title">
         <div className="home-hero__inner mx-auto max-w-7xl px-5 sm:px-8">
           <div className="home-hero__copy">
-            <h1 id="home-title">Atención automotriz en Puerto Cortés.</h1>
+            <h1 id="home-title">
+              Atención automotriz <span>en Puerto Cortés.</span>
+            </h1>
             <p>
               Mecánica, electricidad, refrigeración, pintura y repuestos para el cuidado y la
               reparación de tu vehículo.
@@ -63,7 +65,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="bg-white py-20 sm:py-24" aria-labelledby="services-title">
+      <section className="home-services py-20 sm:py-24" aria-labelledby="services-title">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="section-intro">
             <h2 id="services-title" className="section-title">

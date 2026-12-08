@@ -52,13 +52,16 @@ button:disabled {
   font-weight: 600;
 }
 .home-hero {
-  background: #f5f5f7;
-  color: var(--ink);
+  margin: 20px 24px 0;
+  border-radius: 24px;
+  background: #24272c;
+  color: #f5f5f7;
+  overflow: hidden;
 }
 .home-hero__inner {
   display: block;
   min-height: 0;
-  padding-block: 96px 0;
+  padding-block: 80px 0;
 }
 .home-hero__copy {
   max-width: 950px;
@@ -68,17 +71,21 @@ button:disabled {
 .home-hero h1 {
   max-width: 950px;
   margin: 0 auto;
-  color: var(--ink);
-  font-size: clamp(42px, 5.5vw, 76px);
+  color: #f5f5f7;
+  font-size: clamp(42px, 5.2vw, 70px);
   line-height: 1.06;
   font-weight: 650;
   letter-spacing: -0.04em;
   text-wrap: balance;
 }
+.home-hero h1 span {
+  display: block;
+  color: #bec3cc;
+}
 .home-hero__inner .home-hero__copy > p {
   max-width: 650px;
   margin: 26px auto 0;
-  color: var(--muted);
+  color: #c2c7d0;
   font-size: 21px;
   line-height: 1.6;
 }
@@ -88,16 +95,31 @@ button:disabled {
   margin-top: 32px;
 }
 .home-hero__text-link {
-  color: #9e2330;
+  color: #f5f5f7;
   font-weight: 600;
+  text-decoration-color: #727984;
+  text-underline-offset: 6px;
+}
+.home-hero__text-link:hover {
+  color: #fff;
+  text-decoration-color: #ef7581;
+}
+.home-hero .button--primary {
+  background: #d52b38;
+}
+.home-hero .button--primary:hover {
+  background: #ba2532;
+}
+.home-hero :focus-visible {
+  outline-color: #faabb3;
 }
 .home-visit {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 24px;
-  margin-top: 80px;
-  border-top: 1px solid #dcdce1;
+  margin-top: 64px;
+  border-top: 1px solid #484d55;
   padding: 25px 0;
   font-size: 14px;
 }
@@ -106,13 +128,16 @@ button:disabled {
 }
 .home-hero__inner .home-visit > p {
   margin: 0;
-  color: var(--muted);
+  color: #bfc5cf;
   font-size: 14px;
 }
 .home-visit a {
-  color: #9e2330;
+  color: #f5f5f7;
   font-weight: 600;
   text-underline-offset: 4px;
+}
+.home-services {
+  background: #f5f5f7;
 }
 .section-intro {
   display: block;
@@ -161,7 +186,7 @@ button:disabled {
   font-size: 15px;
 }
 .location-section {
-  background: #f5f5f7;
+  background: #e8ecef;
   color: var(--ink);
 }
 .location-title {
@@ -479,6 +504,10 @@ body:has(.admin-header) [class~='border-blue-700'] {
   }
 }
 @media (max-width: 767px) {
+  .home-hero {
+    margin: 12px 12px 0;
+    border-radius: 18px;
+  }
   .home-hero__inner {
     padding-top: 56px;
   }
