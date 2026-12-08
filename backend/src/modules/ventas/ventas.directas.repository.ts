@@ -6,6 +6,7 @@ import { permiteFracciones } from '../inventario/existencias.js'
 import { registrarMovimiento } from '../inventario/movimientos.repository.js'
 import { calcularSubtotalDetalleVenta, sumarImportesVenta } from './ventas.monetario.js'
 import { generarNumeroVenta } from './ventas.number.js'
+import { consultarVenta } from './ventas.repository.js'
 import type {
   CreateDirectSaleInput,
   DirectSaleLineInput,
@@ -524,67 +525,8 @@ export async function descartarBorradorVentaDirecta(
 }
 
 export async function consultarVentaDirecta(id: string, includeCosts: boolean) {
-  const sale = await prisma.venta.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      numeroVenta: true,
-      tipoVenta: true,
-      estado: true,
-      moneda: true,
-      subtotal: true,
-      descuentoTotal: true,
-      impuestoTotal: true,
-      total: true,
-      observaciones: true,
-      fechaCreacion: true,
-      fechaActualizacion: true,
-      fechaConfirmacion: true,
-      cliente: { select: { id: true, name: true, phone: true, email: true } },
-      usuarioRegistro: { select: { userId: true, displayName: true } },
-      detalles: {
-        orderBy: [{ fechaCreacion: 'asc' }, { id: 'asc' }],
-        select: {
-          id: true,
-          tipoDetalle: true,
-          repuestoId: true,
-          skuHistorico: true,
-          descripcionHistorica: true,
-          unidadMedidaHistorica: true,
-          cantidad: true,
-          precioUnitario: true,
-          ...(includeCosts ? { costoUnitarioReferencia: true } : {}),
-          descuento: true,
-          impuesto: true,
-          subtotal: true,
-        },
-      },
-    },
-  })
-  if (!sale || sale.tipoVenta !== 'VENTA_DIRECTA') return null
-  return {
-    ...sale,
-    moneda: sale.moneda.trim(),
-    subtotal: sale.subtotal.toFixed(2),
-    descuentoTotal: sale.descuentoTotal.toFixed(2),
-    impuestoTotal: sale.impuestoTotal.toFixed(2),
-    total: sale.total.toFixed(2),
-    fechaCreacion: sale.fechaCreacion.toISOString(),
-    fechaActualizacion: sale.fechaActualizacion.toISOString(),
-    fechaConfirmacion: sale.fechaConfirmacion?.toISOString() ?? null,
-    estadoPago: null,
-    detalles: sale.detalles.map((detail) => ({
-      ...detail,
-      cantidad: detail.cantidad.toFixed(3),
-      precioUnitario: detail.precioUnitario.toFixed(2),
-      subtotal: detail.subtotal.toFixed(2),
-      descuento: detail.descuento.toFixed(2),
-      impuesto: detail.impuesto.toFixed(2),
-      ...(includeCosts
-        ? { costoUnitarioReferencia: detail.costoUnitarioReferencia?.toFixed(2) ?? null }
-        : {}),
-    })),
-  }
+  const sale = await consultarVenta(id, includeCosts)
+  return sale?.tipoVenta === 'VENTA_DIRECTA' ? sale : null
 }
 
 export async function listarMovimientosVenta(id: string) {

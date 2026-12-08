@@ -308,7 +308,7 @@ export function SalesPage() {
                   Nueva venta directa
                 </Link></Permission>
               </div>
-              {(customerId || vehicleId) && <p className="mb-4 rounded-md bg-blue-50 p-3 text-sm">{customerId ? 'Historial de ventas del cliente seleccionado.' : 'Historial de ventas del vehículo seleccionado.'} <Link className="font-semibold underline" to="/admin/ventas">Ver todas las ventas</Link></p>}
+              {(customerId || vehicleId) && <p className="mb-4 rounded-md bg-blue-50 p-3 text-sm">{customerId ? 'Historial de ventas del cliente seleccionado.' : 'Historial de ventas del vehículo seleccionado.'} <Link className="font-semibold underline" to="/admin/caja/historial/ventas">Ver todas las ventas</Link></p>}
               {exportError && <p role="alert" className="mb-3 rounded border border-red-300 bg-red-50 p-3 text-red-900">{exportError}</p>}
               <section aria-label="Resumen de los filtros" className="mb-5 rounded-lg bg-slate-50 p-4">
                 <h3 className="font-bold">Resumen de resultados</h3>
@@ -420,11 +420,11 @@ export function SalesPage() {
                               {sale.ordenTrabajo && (
                                 <div className="text-slate-500">
                                   {sale.ordenTrabajo.numeroOrden}
-                                  {sale.ordenTrabajo.vehiculo?.id && <div><Link className="text-blue-700 underline" to={`/admin/ventas?vehiculoId=${encodeURIComponent(sale.ordenTrabajo.vehiculo.id)}`}>{sale.ordenTrabajo.vehiculo.plate ?? 'Historial del vehículo'}</Link></div>}
+                                  {sale.ordenTrabajo.vehiculo?.id && <div><Link className="text-blue-700 underline" to={`/admin/caja/historial/ventas?vehiculoId=${encodeURIComponent(sale.ordenTrabajo.vehiculo.id)}`}>{sale.ordenTrabajo.vehiculo.plate ?? 'Historial del vehículo'}</Link></div>}
                                 </div>
                               )}
                             </td>
-                            <td className="p-3">{sale.cliente?.id ? <Link className="text-blue-700 underline" to={`/admin/ventas?clienteId=${encodeURIComponent(sale.cliente.id)}`}>{sale.cliente.name}</Link> : sale.cliente?.name ?? 'Sin cliente asociado'}</td>
+                            <td className="p-3">{sale.cliente?.id ? <Link className="text-blue-700 underline" to={`/admin/caja/historial/ventas?clienteId=${encodeURIComponent(sale.cliente.id)}`}>{sale.cliente.name}</Link> : sale.cliente?.name ?? 'Sin cliente asociado'}</td>
                             <td className="p-3">{formatDate(sale.fechaCreacion)}</td>
                             <td className="p-3">
                               {sale.usuarioRegistro.displayName ?? 'Empleado'}
@@ -436,7 +436,7 @@ export function SalesPage() {
                               {sale.tipoVenta === 'VENTA_DIRECTA' ? (
                                 <Link
                                   className="font-semibold text-blue-700 underline"
-                                  to={`/admin/ventas/${sale.id}`}
+                                  to={`/admin/caja/ventas/${sale.id}`}
                                 >
                                   Ver
                                 </Link>
@@ -538,7 +538,7 @@ export function SalesPage() {
                         Consultar orden original
                       </Link>
                       {' · '}
-                      <Link className="font-semibold text-blue-700 underline" to={`/admin/ventas/${selected.id}`}>
+                      <Link className="font-semibold text-blue-700 underline" to={`/admin/caja/ventas/${selected.id}`}>
                         Abrir detalle completo
                       </Link>
                     </div>

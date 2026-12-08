@@ -25,8 +25,7 @@ describe('navegación administrativa móvil', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
 
     const nav = screen.getByRole('navigation', { name: 'Navegación administrativa' })
-    await user.click(within(nav).getByText('Ventas', { selector: 'summary' }))
-    await user.click(within(nav).getByRole('link', { name: 'Historial de ventas' }))
+    await user.click(within(nav).getByRole('link', { name: 'Caja' }))
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
   })
 })

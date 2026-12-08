@@ -548,7 +548,7 @@ function WorkOrderDetail({ accessToken, id }: { accessToken: string; id: string 
           .catch(() => active && setBillingAction({ kind: 'blocked' }))
       })
     return () => { active = false }
-  }, [accessToken, id])
+  }, [accessToken, id, order?.estado])
 
   useEffect(() => {
     let active = true
@@ -611,16 +611,13 @@ function WorkOrderDetail({ accessToken, id }: { accessToken: string; id: string 
   if (!order) return null
 
   return (
-    <section className="max-w-4xl space-y-5">
+    <section className="work-order-detail space-y-5">
       <Link to="/admin/ordenes" className="inline-block font-semibold text-blue-700 underline">
         ← Volver al listado
       </Link>
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-sm font-bold uppercase tracking-wide text-blue-700">
-              Orden de trabajo
-            </p>
             <h2 className="mt-1 text-2xl font-black">{order.numeroOrden}</h2>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -638,8 +635,55 @@ function WorkOrderDetail({ accessToken, id }: { accessToken: string; id: string 
           <DetailItem label="Fecha de creación" value={formatDate(order.fechaCreacion, true)} />
         </dl>
       </div>
+      <div className="grid gap-5 md:grid-cols-2">
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h3 className="mb-4 text-lg font-bold">Cliente</h3>
+          <dl className="space-y-3">
+            <DetailItem label="Nombre" value={order.cliente.name} />
+            <DetailItem label="Teléfono" value={order.cliente.phone || 'No disponible'} />
+            <DetailItem label="Correo" value={order.cliente.email ?? 'No disponible'} />
+          </dl>
+        </section>
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h3 className="mb-4 text-lg font-bold">Vehículo</h3>
+          <dl className="space-y-3">
+            <DetailItem label="Placa" value={order.vehiculo.plate ?? 'No registrada'} />
+            <DetailItem
+              label="Marca y modelo"
+              value={`${order.vehiculo.make} ${order.vehiculo.model}`}
+            />
+            <DetailItem label="Año" value={String(order.vehiculo.year)} />
+            <DetailItem
+              label="Kilometraje"
+              value={
+                order.kilometraje === null
+                  ? 'No registrado'
+                  : `${order.kilometraje.toLocaleString('es-HN')} km`
+              }
+            />
+          </dl>
+        </section>
+      </div>
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 className="mb-4 text-lg font-bold">Información del trabajo</h3>
+        <dl className="space-y-4">
+          <DetailItem label="Problema reportado" value={order.descripcionProblema} />
+          <DetailItem label="Observaciones" value={order.observaciones ?? 'Sin observaciones'} />
+          <DetailItem
+            label="Mecánico responsable"
+            value={order.mecanicoResponsable ?? 'Sin asignar'}
+          />
+        </dl>
+      </section>
+      <WorkOrderRecords accessToken={accessToken} order={order} />
+      <WorkOrderPartsSection
+        accessToken={accessToken}
+        orderId={order.id}
+        readOnly={order.estado === 'FINALIZADA' || order.estado === 'CANCELADA'}
+      />
+      <section className="order-status-panel rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <h3 className="mb-4 text-lg font-bold">Estado de la orden</h3>
+        {order.estado === 'EN_PROCESO' && <p className="mb-4 text-sm text-slate-600">Para finalizar, registra y guarda la mano de obra o confirma los repuestos utilizados. La orden debe tener un importe mayor que cero para pasar a caja.</p>}
         <p className="mb-4 flex items-center gap-2">
           <span className="font-semibold">Estado actual:</span>
           <StatusBadge status={order.estado} />
@@ -705,8 +749,8 @@ function WorkOrderDetail({ accessToken, id }: { accessToken: string; id: string 
           </p>
         )}
       </section>
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="mb-4 text-lg font-bold">Historial de la orden</h3>
+      <details className="order-history-panel rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <summary className="cursor-pointer font-semibold">Historial de la orden</summary>
         {historyError && (
           <p
             role="alert"
@@ -739,55 +783,9 @@ function WorkOrderDetail({ accessToken, id }: { accessToken: string; id: string 
             ))}
           </ol>
         )}
-      </section>
-      <div className="grid gap-5 md:grid-cols-2">
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h3 className="mb-4 text-lg font-bold">Cliente</h3>
-          <dl className="space-y-3">
-            <DetailItem label="Nombre" value={order.cliente.name} />
-            <DetailItem label="Teléfono" value={order.cliente.phone || 'No disponible'} />
-            <DetailItem label="Correo" value={order.cliente.email ?? 'No disponible'} />
-          </dl>
-        </section>
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h3 className="mb-4 text-lg font-bold">Vehículo</h3>
-          <dl className="space-y-3">
-            <DetailItem label="Placa" value={order.vehiculo.plate ?? 'No registrada'} />
-            <DetailItem
-              label="Marca y modelo"
-              value={`${order.vehiculo.make} ${order.vehiculo.model}`}
-            />
-            <DetailItem label="Año" value={String(order.vehiculo.year)} />
-            <DetailItem
-              label="Kilometraje"
-              value={
-                order.kilometraje === null
-                  ? 'No registrado'
-                  : `${order.kilometraje.toLocaleString('es-HN')} km`
-              }
-            />
-          </dl>
-        </section>
-      </div>
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="mb-4 text-lg font-bold">Información del trabajo</h3>
-        <dl className="space-y-4">
-          <DetailItem label="Problema reportado" value={order.descripcionProblema} />
-          <DetailItem label="Observaciones" value={order.observaciones ?? 'Sin observaciones'} />
-          <DetailItem
-            label="Mecánico responsable"
-            value={order.mecanicoResponsable ?? 'Sin asignar'}
-          />
-        </dl>
-      </section>
-      <WorkOrderRecords accessToken={accessToken} order={order} />
-      <WorkOrderPartsSection
-        accessToken={accessToken}
-        orderId={order.id}
-        readOnly={order.estado === 'FINALIZADA' || order.estado === 'CANCELADA'}
-      />
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="mb-3 text-lg font-bold">Cita relacionada</h3>
+      </details>
+      <details className="order-appointment-panel rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <summary className="cursor-pointer font-semibold">Cita relacionada</summary>
         {order.cita ? (
           <dl className="space-y-3">
             <DetailItem label="Servicio" value={order.cita.service.name} />
@@ -797,7 +795,7 @@ function WorkOrderDetail({ accessToken, id }: { accessToken: string; id: string 
         ) : (
           <p className="text-slate-600">Esta orden no está asociada a una cita.</p>
         )}
-      </section>
+      </details>
     </section>
   )
 }

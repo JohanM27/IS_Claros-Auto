@@ -167,7 +167,7 @@ function linesFor(order: BillingOrder): BillingLine[] {
     subtotal: calcularSubtotalDetalleVenta(work.cantidad, work.precioUnitario),
   }))
   const lines = [...parts, ...labor]
-  if (!lines.length)
+  if (!lines.length || !amount(lines.map((line) => line.subtotal)).greaterThan(0))
     fail(409, 'WORK_ORDER_NOT_BILLABLE', 'La orden no tiene repuestos utilizados ni mano de obra cobrable.')
   return lines
 }
@@ -253,6 +253,15 @@ function orderWhere(filters: FiltrosOrdenesPendientes): Prisma.WorkOrderWhereInp
     estado: 'FINALIZADA',
     venta: { is: null },
     repuestos: { none: { activo: true, estadoInventario: 'PENDIENTE' } },
+    OR: [
+      { trabajos: { some: { activo: true, cantidad: { gt: 0 }, precioUnitario: { gt: 0 } } } },
+      { repuestos: { some: {
+        activo: true,
+        estadoInventario: { in: ['DESCONTADO', 'DEVUELTO_PARCIALMENTE'] },
+        cantidad: { gt: 0 },
+        precioUnitario: { gt: 0 },
+      } } },
+    ],
   }
   const and: Prisma.WorkOrderWhereInput[] = []
   if (filters.numeroOrden) and.push({ numeroOrden: { contains: filters.numeroOrden, mode: 'insensitive' } })

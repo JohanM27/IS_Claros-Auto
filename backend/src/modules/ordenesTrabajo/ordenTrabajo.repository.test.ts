@@ -51,6 +51,9 @@ describe('actualización transaccional de estado', () => {
       updateCount?: number
       pendingParts?: number
       initialState?: string
+      laborPrice?: string
+      partPrice?: string
+      returned?: boolean
     } = {},
   ) {
     let persistedState = options.initialState ?? 'ABIERTA'
@@ -78,8 +81,21 @@ describe('actualización transaccional de estado', () => {
         findMany: vi.fn(async () =>
           options.pendingParts
             ? [{ estadoInventario: 'PENDIENTE', movimientosInventario: [] }]
-            : [],
+            : options.partPrice === undefined ? [] : [{
+              estadoInventario: options.returned ? 'DEVUELTO' : 'DESCONTADO',
+              cantidad: new Prisma.Decimal(1),
+              precioUnitario: new Prisma.Decimal(options.partPrice),
+              movimientosInventario: [
+                { motivo: 'CONSUMO_ORDEN_TRABAJO', cantidad: new Prisma.Decimal(1) },
+                ...(options.returned ? [{ motivo: 'DEVOLUCION_ORDEN_TRABAJO', cantidad: new Prisma.Decimal(1) }] : []),
+              ],
+            }],
         ),
+      },
+      trabajoRealizado: {
+        findMany: vi.fn(async () => options.laborPrice === undefined ? [] : [
+          { cantidad: new Prisma.Decimal(1), precioUnitario: new Prisma.Decimal(options.laborPrice) },
+        ]),
       },
     } as unknown as Prisma.TransactionClient
 
@@ -164,6 +180,45 @@ describe('actualización transaccional de estado', () => {
     expect(harness.readState()).toBe('EN_PROCESO')
     expect(harness.readHistory()).toEqual([])
   })
+
+  it.each([undefined, '0'])('impide finalizar una orden sin importe cobrable (%s)', async (laborPrice) => {
+    const harness = createHarness({ initialState: 'EN_PROCESO', laborPrice })
+    await expect(cambiarEstadoOrdenTrabajo(
+      { ...input, estadoActualEsperado: 'EN_PROCESO', estadoNuevo: 'FINALIZADA' },
+      harness.transactionRunner,
+    )).rejects.toMatchObject({ code: 'WORK_ORDER_NOT_BILLABLE' })
+    expect(harness.readState()).toBe('EN_PROCESO')
+    expect(harness.readHistory()).toEqual([])
+  })
+
+  it('permite finalizar una reparación que solo cobra mano de obra', async () => {
+    const harness = createHarness({ initialState: 'EN_PROCESO', laborPrice: '350' })
+    await cambiarEstadoOrdenTrabajo(
+      { ...input, estadoActualEsperado: 'EN_PROCESO', estadoNuevo: 'FINALIZADA' },
+      harness.transactionRunner,
+    )
+    expect(harness.readState()).toBe('FINALIZADA')
+  })
+
+  it('permite finalizar con repuestos consumidos y cobrables', async () => {
+    const harness = createHarness({ initialState: 'EN_PROCESO', partPrice: '120' })
+    await cambiarEstadoOrdenTrabajo(
+      { ...input, estadoActualEsperado: 'EN_PROCESO', estadoNuevo: 'FINALIZADA' },
+      harness.transactionRunner,
+    )
+    expect(harness.readState()).toBe('FINALIZADA')
+  })
+
+  it.each([{ partPrice: '0' }, { partPrice: '120', returned: true }])(
+    'rechaza repuestos sin importe neto cobrable (%j)', async (options) => {
+      const harness = createHarness({ initialState: 'EN_PROCESO', ...options })
+      await expect(cambiarEstadoOrdenTrabajo(
+        { ...input, estadoActualEsperado: 'EN_PROCESO', estadoNuevo: 'FINALIZADA' },
+        harness.transactionRunner,
+      )).rejects.toMatchObject({ code: 'WORK_ORDER_NOT_BILLABLE' })
+      expect(harness.readState()).toBe('EN_PROCESO')
+    },
+  )
 })
 
 describe('integridad de repuestos antes de finalizar', () => {

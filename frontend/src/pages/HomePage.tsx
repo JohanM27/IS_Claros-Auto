@@ -1,17 +1,32 @@
 import { Link } from 'react-router-dom'
 import { PageMetadata } from '../components/PageMetadata'
 
-const services = [
-  'Mecánica general',
-  'Refrigeración automotriz',
-  'Programación y TPMS',
-  'Electricidad automotriz',
-  'Pintura al horno',
-  'Tratamiento cerámico',
-  'Compra y venta de vehículos',
-  'Importación de vehículos',
-  'Aceites, lubricantes y baterías',
-  'Venta de repuestos',
+const serviceGroups = [
+  {
+    title: 'Mecánica y diagnóstico',
+    description: 'Mantenimiento, diagnóstico y reparación para tu vehículo.',
+    services: [
+      'Mecánica general',
+      'Refrigeración automotriz',
+      'Programación y TPMS',
+      'Electricidad automotriz',
+    ],
+  },
+  {
+    title: 'Cuidado y acabado',
+    description: 'Atención para la carrocería y el acabado exterior.',
+    services: ['Pintura al horno', 'Tratamiento cerámico'],
+  },
+  {
+    title: 'Repuestos y vehículos',
+    description: 'Productos y atención para las necesidades de tu auto.',
+    services: [
+      'Aceites, lubricantes y baterías',
+      'Venta de repuestos',
+      'Compra y venta de vehículos',
+      'Importación de vehículos',
+    ],
+  },
 ]
 
 export function HomePage() {
@@ -22,9 +37,11 @@ export function HomePage() {
         description="Mecánica, refrigeración, pintura al horno, TPMS, repuestos y más. Visita Claros Auto en Puerto Cortés o solicita tu cita."
       />
       <section className="home-hero" aria-labelledby="home-title">
-        <div className="home-hero__inner mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[1.2fr_.8fr] lg:gap-20 lg:py-24">
-          <div className="max-w-3xl">
-            <h1 id="home-title">Atención automotriz en Puerto Cortés.</h1>
+        <div className="home-hero__inner mx-auto max-w-7xl px-5 sm:px-8">
+          <div className="home-hero__copy">
+            <h1 id="home-title">
+              Atención automotriz <span>en Puerto Cortés.</span>
+            </h1>
             <p>
               Mecánica, electricidad, refrigeración, pintura y repuestos para el cuidado y la
               reparación de tu vehículo.
@@ -38,32 +55,17 @@ export function HomePage() {
               </Link>
             </div>
           </div>
-          <aside className="home-hero__details" aria-label="Información del taller">
-            <div>
-              <h2>Claros Auto</h2>
-              <p>Taller automotriz</p>
-            </div>
-            <dl>
-              <div>
-                <dt>Dirección</dt>
-                <dd>El Centro, Puerto Cortés, Honduras</dd>
-              </div>
-              <div>
-                <dt>Ubicación</dt>
-                <dd>1.ª y 2.ª avenida, 5.ª calle</dd>
-              </div>
-              <div>
-                <dt>Contacto</dt>
-                <dd>
-                  <a href="mailto:inversionesayg@clarosauto.com">Escríbenos por correo</a>
-                </dd>
-              </div>
-            </dl>
-          </aside>
+          <div className="home-visit" aria-label="Información del taller">
+            <span>Visítanos en El Centro</span>
+            <p>1.ª y 2.ª avenida, 5.ª calle · Puerto Cortés, Honduras</p>
+            <a href="#location-title">
+              Cómo encontrarnos <span aria-hidden="true">↗</span>
+            </a>
+          </div>
         </div>
       </section>
 
-      <section className="bg-white py-20 sm:py-24" aria-labelledby="services-title">
+      <section className="home-services py-20 sm:py-24" aria-labelledby="services-title">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="section-intro">
             <h2 id="services-title" className="section-title">
@@ -74,13 +76,19 @@ export function HomePage() {
               un solo lugar.
             </p>
           </div>
-          <ul className="service-pills mt-10">
-            {services.map((service) => (
-              <li className="service-pill" key={service}>
-                {service}
-              </li>
+          <div className="home-specialties">
+            {serviceGroups.map((group) => (
+              <section key={group.title} className="home-specialty">
+                <h3>{group.title}</h3>
+                <p>{group.description}</p>
+                <ul>
+                  {group.services.map((service) => (
+                    <li key={service}>{service}</li>
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
           <div className="mt-9">
             <Link to="/servicios" className="text-link">
               Ver catálogo y detalles
@@ -92,13 +100,10 @@ export function HomePage() {
       <section className="location-section" aria-labelledby="location-title">
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[1fr_.9fr] lg:items-center">
           <div>
-            <h2
-              id="location-title"
-              className="mt-4 max-w-xl text-4xl font-black tracking-tight text-white sm:text-5xl"
-            >
+            <h2 id="location-title" className="location-title">
               Encuentra el taller en Puerto Cortés.
             </h2>
-            <p className="mt-5 max-w-xl leading-7 text-slate-300">
+            <p className="location-description">
               Nuestro equipo está listo para ayudarte con el mantenimiento, reparación y cuidado de
               tu vehículo.
             </p>
@@ -116,9 +121,6 @@ export function HomePage() {
             <a className="location-card__email" href="mailto:inversionesayg@clarosauto.com">
               inversionesayg@clarosauto.com
             </a>
-            <div className="location-card__services">
-              Mecánica · Refrigeración · Pintura · Repuestos
-            </div>
           </div>
         </div>
       </section>
