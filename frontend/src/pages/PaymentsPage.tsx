@@ -44,14 +44,14 @@ export function PaymentsPage() {
   }, [isAdmin, token])
 
   if (loading) return <main className="p-10 text-center">Verificando sesión…</main>
-  if (!session) return <Navigate to="/login" replace state={{ from: { pathname: '/admin/ventas/pagos' } }} />
+  if (!session) return <Navigate to="/login" replace state={{ from: { pathname: '/admin/caja/cobros' } }} />
   if (employeeLoading) return <main className="p-10 text-center">Verificando permisos…</main>
   if (!allowed) return <main role="alert" className="p-10 text-center">Esta cuenta no tiene permiso para consultar cobros.</main>
 
   const resultPage = loadedKey === key ? result : null
   return <main className="min-h-screen bg-slate-50 px-5 py-8 text-slate-950 sm:px-8"><PageMetadata title="Historial de cobros" description="Consulta los cobros registrados en Claros Auto." indexable={false} /><div className="mx-auto max-w-6xl">
     <AdminNavigation title="Historial de cobros" employee={employee} onSignOut={() => void signOut()} />
-    <div className="mb-5"><Link to="/admin/ventas" className="font-semibold text-blue-700 underline">← Volver a ventas</Link></div>
+    <div className="mb-5"><Link to="/admin/caja" className="font-semibold text-blue-700 underline">← Volver a caja</Link></div>
     {isAdmin && <section aria-label="Resumen financiero de cobros" className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[['Total cobrado', summary?.totalCobrado], ['Cobros de hoy', summary?.cobrosHoy], ['Cobros del mes', summary?.cobrosMes], ['Saldo pendiente', summary?.saldoPendiente]].map(([label, value]) => <article key={label} className="rounded-xl border bg-white p-4 shadow-sm"><h2 className="font-semibold">{label}</h2><p className="mt-2 text-lg font-bold">{value ? money(value) : 'Cargando…'}</p></article>)}</section>}
     {!isAdmin && <p className="mb-4 rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">Se muestran los cobros registrados por tu cuenta. El resumen financiero general está reservado a administración.</p>}
     <section className="rounded-xl border bg-white p-5 shadow-sm"><h2 className="mb-4 text-xl font-bold">Operaciones registradas</h2>

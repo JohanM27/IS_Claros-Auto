@@ -315,7 +315,7 @@ export function AdminPage() {
                     : 'Sin cuentas que requieran atención'}
                 </span>
               </div>
-              <Link to="/admin/ventas/cuentas-por-cobrar">Abrir cartera</Link>
+              <Link to="/admin/caja/cuentas-por-cobrar">Abrir cartera en caja</Link>
             </div>
           )}
           {error && (

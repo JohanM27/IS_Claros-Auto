@@ -54,6 +54,14 @@ export function App() {
       <Route path="/admin/ventas/cuentas-por-cobrar" element={<ReceivablesPage />} />
       <Route path="/admin/ventas/cuentas-por-cobrar/clientes/:clienteId" element={<ReceivablesPage />} />
       <Route path="/admin/caja" element={<CashDeskPage />} />
+      <Route path="/admin/caja/venta-directa" element={<DirectSalePage />} />
+      <Route path="/admin/caja/ventas/:id" element={<DirectSalePage />} />
+      <Route path="/admin/caja/ventas/:ventaId/cobrar" element={<SalePaymentPage />} />
+      <Route path="/admin/caja/ordenes-finalizadas" element={<WorkOrderBillingPage />} />
+      <Route path="/admin/caja/facturar-orden/:ordenId" element={<WorkOrderBillingPage />} />
+      <Route path="/admin/caja/cobros" element={<PaymentsPage />} />
+      <Route path="/admin/caja/cuentas-por-cobrar" element={<ReceivablesPage />} />
+      <Route path="/admin/caja/cuentas-por-cobrar/clientes/:clienteId" element={<ReceivablesPage />} />
       <Route path="/admin/caja/apertura" element={<CashOpeningPage />} />
       <Route path="/admin/caja/egresos" element={<CashExpensePage />} />
       <Route path="/admin/caja/arqueo" element={<CashArqueoPage />} />

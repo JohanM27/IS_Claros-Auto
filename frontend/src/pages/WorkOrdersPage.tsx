@@ -626,7 +626,7 @@ function WorkOrderDetail({ accessToken, id }: { accessToken: string; id: string 
           <div className="flex flex-wrap items-center gap-3">
             <StatusBadge status={order.estado} />
             {order.estado === 'FINALIZADA' && billingAction.kind === 'eligible' && (
-              <Link to={`/admin/ventas/facturar-orden/${order.id}`} className="rounded-md bg-blue-700 px-4 py-2 font-semibold text-white">Generar venta</Link>
+              <Link to={`/admin/caja/facturar-orden/${order.id}`} className="rounded-md bg-blue-700 px-4 py-2 font-semibold text-white">Enviar a caja para cobro</Link>
             )}
             {order.estado === 'FINALIZADA' && billingAction.kind === 'billed' && (
               <Link to={`/admin/ventas/${billingAction.saleId}`} className="rounded-md border border-blue-700 px-4 py-2 font-semibold text-blue-700">Ver venta · {billingAction.numeroVenta}</Link>

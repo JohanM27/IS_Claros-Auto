@@ -106,21 +106,11 @@ export function AdminNavigation({ title, employee, onSignOut }: AdminNavigationP
             </Permission>
           </NavigationGroup>
         )}
-        {(can('ventas.ver') || can('pagos.ver') || can('cuentas.ver')) && (
+        {can('ventas.ver') && (
           <NavigationGroup title="Ventas" path="/admin/ventas">
             <Permission code="ventas.ver">
               <NavLink to="/admin/ventas" end className={linkClassName}>
-                Ventas y facturación
-              </NavLink>
-            </Permission>
-            <Permission code="pagos.ver">
-              <NavLink to="/admin/ventas/pagos" className={linkClassName}>
-                Cobros
-              </NavLink>
-            </Permission>
-            <Permission code="cuentas.ver">
-              <NavLink to="/admin/ventas/cuentas-por-cobrar" className={linkClassName}>
-                Cuentas por cobrar
+                Historial de ventas
               </NavLink>
             </Permission>
           </NavigationGroup>
@@ -130,12 +120,29 @@ export function AdminNavigation({ title, employee, onSignOut }: AdminNavigationP
           can('caja.arqueo') ||
           can('caja.cerrar') ||
           can('caja.registrar_egreso') ||
+          can('ventas.crear') ||
+          can('ventas.confirmar') ||
+          can('pagos.ver') ||
+          can('pagos.registrar') ||
+          can('cuentas.ver') ||
           can('reportes.ver_operativos')) && (
           <NavigationGroup title="Caja" path="/admin/caja">
             <Permission code="caja.ver">
               <NavLink to="/admin/caja" end className={linkClassName}>
                 Resumen de caja
               </NavLink>
+            </Permission>
+            <Permission code="ventas.crear">
+              <NavLink to="/admin/caja/venta-directa" className={linkClassName}>Venta de productos</NavLink>
+            </Permission>
+            <Permission code="ventas.confirmar">
+              <NavLink to="/admin/caja/ordenes-finalizadas" className={linkClassName}>Órdenes finalizadas</NavLink>
+            </Permission>
+            <Permission code="pagos.ver">
+              <NavLink to="/admin/caja/cobros" className={linkClassName}>Cobros registrados</NavLink>
+            </Permission>
+            <Permission code="cuentas.ver">
+              <NavLink to="/admin/caja/cuentas-por-cobrar" className={linkClassName}>Cuentas por cobrar</NavLink>
             </Permission>
             <Permission code="caja.abrir">
               <NavLink to="/admin/caja/apertura" className={linkClassName}>

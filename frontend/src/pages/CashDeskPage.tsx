@@ -62,6 +62,16 @@ export function CashDeskPage() {
     <PageMetadata title="Caja" description="Estado y sesiones de la caja principal de Claros Auto." indexable={false} />
     <div className="mx-auto max-w-6xl">
       <AdminNavigation title="Caja" employee={employee} onSignOut={() => void signOut()} />
+      <section className="mb-6 border-y border-slate-300 py-4" aria-label="Operaciones de caja">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div><h2 className="text-xl font-bold">Operaciones y cobros</h2><p className="mt-1 text-slate-600">Productos, órdenes terminadas y saldos pendientes se atienden desde caja.</p></div>
+          <div className="flex flex-wrap gap-2">
+            <Permission code="ventas.crear"><Link to="/admin/caja/venta-directa" className="inline-flex min-h-11 items-center rounded-md bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-700">Vender productos</Link></Permission>
+            <Permission code="ventas.confirmar"><Link to="/admin/caja/ordenes-finalizadas" className="inline-flex min-h-11 items-center rounded-md border border-slate-400 px-4 py-2 font-semibold hover:bg-white">Órdenes finalizadas por cobrar</Link></Permission>
+            <Permission code="cuentas.ver"><Link to="/admin/caja/cuentas-por-cobrar" className="inline-flex min-h-11 items-center rounded-md border border-slate-400 px-4 py-2 font-semibold hover:bg-white">Saldos pendientes</Link></Permission>
+          </div>
+        </div>
+      </section>
       <section className="mb-6 rounded-xl border bg-white p-5 shadow-sm" aria-label="Estado de caja">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><p className="text-sm font-bold uppercase tracking-wide text-blue-700">{status?.caja.nombre ?? 'Caja principal'}</p><h2 className="mt-1 text-2xl font-bold">{activeSession ? 'Sesión abierta' : 'Sin sesión abierta'}</h2></div>
