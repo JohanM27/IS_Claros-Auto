@@ -6,6 +6,7 @@ import { App } from './App'
 import { PwaUpdateNotice } from './components/PwaUpdateNotice'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import './styles.css'
+import './workspace.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

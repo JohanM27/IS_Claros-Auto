@@ -62,11 +62,11 @@ export function AdminPage() {
   const [receivableAlerts, setReceivableAlerts] = useState<Array<Receivable & { tipo: string }>>([])
   const [filter, setFilter] = useState<AppointmentFilter>('TODAS')
   const [search, setSearch] = useState('')
-  const visibleAppointments = employee
+  const visibleAppointments = useMemo(() => employee
     ? appointmentsEmployeeId === employee.id
       ? appointments
       : (cachedAppointments ?? [])
-    : []
+    : [], [employee, appointmentsEmployeeId, appointments, cachedAppointments])
   const isLoading =
     employeeLoading ||
     Boolean(employee && !cachedAppointments && (loading || loadedEmployeeId !== employee.id))
@@ -305,7 +305,7 @@ export function AdminPage() {
             </button>
           </div>
           {session && showAvailability && <AdminAvailability token={session.access_token} />}
-          {employee?.role === 'ADMINISTRADOR' && (
+          {employee?.role === 'ADMINISTRADOR' && receivableAlerts.length > 0 && (
             <div className="admin-receivables-notice">
               <div>
                 <strong>Seguimiento de cobros</strong>
