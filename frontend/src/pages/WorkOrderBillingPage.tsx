@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
 import { PageMetadata } from '../components/PageMetadata'
@@ -29,32 +29,34 @@ function newKey() {
 
 export function WorkOrderBillingPage() {
   const { ordenId } = useParams()
+  const inCashDesk = useLocation().pathname.startsWith('/admin/caja/')
+  const cashRoot = inCashDesk ? '/admin/caja' : '/admin/ventas'
   const navigate = useNavigate()
   const { session, employee, employeeLoading, loading, signOut } = useAuth()
   const accessToken = session?.access_token
   const canRead = employee?.role === 'ADMINISTRADOR' || employee?.role === 'RECEPCIONISTA'
   if (loading) return <main className="p-10 text-center">Verificando sesión…</main>
   if (!session)
-    return <Navigate to="/login" replace state={{ from: { pathname: '/admin/ventas/ordenes' } }} />
+    return <Navigate to="/login" replace state={{ from: { pathname: inCashDesk ? '/admin/caja/ordenes-finalizadas' : '/admin/ventas/ordenes' } }} />
   if (employeeLoading) return <main className="p-10 text-center">Verificando permisos…</main>
   if (!canRead) return <main role="alert" className="p-10 text-center">Esta cuenta no tiene permiso para facturar órdenes.</main>
 
   return (
     <main className="min-h-screen bg-slate-50 px-5 py-8 text-slate-950 sm:px-8">
-      <PageMetadata title={ordenId ? 'Facturar orden de trabajo' : 'Facturar órdenes de trabajo'} description="Ventas internas desde órdenes finalizadas." indexable={false} />
+      <PageMetadata title={ordenId ? 'Cobrar orden finalizada' : 'Órdenes finalizadas por cobrar'} description="Revisa las órdenes terminadas y continúa a caja para registrar el pago." indexable={false} />
       <div className="mx-auto max-w-6xl">
-        <AdminNavigation title="Facturar órdenes de trabajo" employee={employee} onSignOut={() => void signOut()} />
+        <AdminNavigation title="Órdenes finalizadas por cobrar" employee={employee} onSignOut={() => void signOut()} />
         {ordenId && accessToken ? (
-          <InvoicePreview accessToken={accessToken} orderId={ordenId} onConfirmed={(saleId) => navigate(`/admin/ventas/${saleId}`, { replace: true })} />
+          <InvoicePreview accessToken={accessToken} orderId={ordenId} cashRoot={cashRoot} onConfirmed={(saleId) => navigate(`/admin/caja/ventas/${saleId}/cobrar`, { replace: true })} />
         ) : accessToken ? (
-          <PendingOrders accessToken={accessToken} />
+          <PendingOrders accessToken={accessToken} cashRoot={cashRoot} />
         ) : null}
       </div>
     </main>
   )
 }
 
-function PendingOrders({ accessToken }: { accessToken: string }) {
+function PendingOrders({ accessToken, cashRoot }: { accessToken: string; cashRoot: string }) {
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [plate, setPlate] = useState('')
@@ -98,10 +100,10 @@ function PendingOrders({ accessToken }: { accessToken: string }) {
     <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold">Facturar órdenes de trabajo</h2>
-          <p className="mt-1 text-slate-600">Órdenes finalizadas, pendientes de venta interna.</p>
+          <h2 className="text-xl font-bold">Órdenes finalizadas por cobrar</h2>
+          <p className="mt-1 text-slate-600">Revisa el trabajo y registra su venta y pago desde caja.</p>
         </div>
-        <Link to="/admin/ventas" className="font-semibold text-blue-700 underline">Volver a ventas</Link>
+        <Link to={cashRoot} className="font-semibold text-blue-700 underline">Volver a {cashRoot === '/admin/caja' ? 'caja' : 'ventas'}</Link>
       </div>
       <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm font-semibold">Orden o cliente
@@ -131,7 +133,7 @@ function PendingOrders({ accessToken }: { accessToken: string }) {
                 <td className="p-2">{order.mecanicoResponsable ?? 'Sin asignar'}</td>
                 <td className="p-2">{money(order.totalRepuestos)}</td><td className="p-2">{money(order.totalManoObra)}</td>
                 <td className="p-2 font-semibold">{money(order.total)}</td><td className="p-2">Pendiente</td>
-                <td className="p-2"><Link className="whitespace-nowrap font-semibold text-blue-700 underline" to={`/admin/ventas/facturar-orden/${order.id}`}>Generar venta</Link></td>
+                <td className="p-2"><Link className="whitespace-nowrap font-semibold text-blue-700 underline" to={`${cashRoot}/${cashRoot === '/admin/caja' ? 'facturar-orden' : 'facturar-orden'}/${order.id}`}>Revisar y cobrar</Link></td>
               </tr>)}</tbody>
             </table>
           </div>
@@ -145,7 +147,7 @@ function PendingOrders({ accessToken }: { accessToken: string }) {
   )
 }
 
-function InvoicePreview({ accessToken, orderId, onConfirmed }: { accessToken: string; orderId: string; onConfirmed: (saleId: string) => void }) {
+function InvoicePreview({ accessToken, orderId, cashRoot, onConfirmed }: { accessToken: string; orderId: string; cashRoot: string; onConfirmed: (saleId: string) => void }) {
   const [loadState, setLoadState] = useState<{
     orderId: string
     preview?: WorkOrderInvoicePreview
@@ -190,11 +192,11 @@ function InvoicePreview({ accessToken, orderId, onConfirmed }: { accessToken: st
   }
 
   if (loading) return <p role="status">Recuperando datos históricos de la orden…</p>
-  if (!preview) return <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><p role="alert" className="mb-4 rounded border border-red-300 bg-red-50 p-3 text-red-900">{error || 'No se pudo cargar la vista previa.'}</p><div className="flex gap-4"><button className="font-semibold text-blue-700 underline" onClick={() => void reload()}>Actualizar vista previa</button><Link className="font-semibold text-blue-700 underline" to="/admin/ventas/ordenes">Volver a órdenes pendientes</Link></div></section>
+  if (!preview) return <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><p role="alert" className="mb-4 rounded border border-red-300 bg-red-50 p-3 text-red-900">{error || 'No se pudo cargar la vista previa.'}</p><div className="flex gap-4"><button className="font-semibold text-blue-700 underline" onClick={() => void reload()}>Actualizar vista previa</button><Link className="font-semibold text-blue-700 underline" to={`${cashRoot}/${cashRoot === '/admin/caja' ? 'ordenes-finalizadas' : 'ordenes'}`}>Volver a órdenes pendientes</Link></div></section>
 
   return (
     <section className="space-y-5">
-      <Link to="/admin/ventas/ordenes" className="font-semibold text-blue-700 underline">← Órdenes pendientes</Link>
+      <Link to={`${cashRoot}/${cashRoot === '/admin/caja' ? 'ordenes-finalizadas' : 'ordenes'}`} className="font-semibold text-blue-700 underline">← Órdenes pendientes</Link>
       {error && <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-red-900">{error}</p>}
       <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-2xl font-black">Vista previa · {preview.orden.numeroOrden}</h2><p className="mt-1 text-slate-600">Orden finalizada · venta interna · todavía sin confirmar</p></div><span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-900">Pendiente de facturación</span></div>
@@ -210,8 +212,8 @@ function InvoicePreview({ accessToken, orderId, onConfirmed }: { accessToken: st
         <table className="w-full min-w-[700px] text-left text-sm"><thead><tr className="border-b text-slate-600"><th className="p-2">Tipo</th><th className="p-2">Descripción / SKU</th><th className="p-2">Cantidad</th><th className="p-2">Precio histórico</th><th className="p-2">Subtotal</th></tr></thead><tbody>{preview.detalles.map((line, index) => <tr className="border-b last:border-0" key={`${line.ordenTrabajoRepuestoId ?? line.trabajoRealizadoId}-${index}`}><td className="p-2">{line.tipoDetalle === 'REPUESTO' ? 'Repuesto' : 'Mano de obra'}</td><td className="p-2">{line.descripcionHistorica}{line.skuHistorico && <span className="block text-slate-500">{line.skuHistorico}</span>}</td><td className="p-2">{line.cantidad} {line.unidadMedidaHistorica}</td><td className="p-2">{money(line.precioUnitario)}</td><td className="p-2">{money(line.subtotal)}</td></tr>)}</tbody></table>
         <dl className="ml-auto mt-5 max-w-sm space-y-2 text-right"><div className="flex justify-between"><dt>Servicios</dt><dd>{money(preview.totalServicios)}</dd></div><div className="flex justify-between"><dt>Mano de obra</dt><dd>{money(preview.totalManoObra)}</dd></div><div className="flex justify-between"><dt>Repuestos (netos)</dt><dd>{money(preview.totalRepuestos)}</dd></div><div className="flex justify-between border-t pt-2 text-lg font-black"><dt>Total general</dt><dd>{money(preview.total)}</dd></div></dl>
       </article>
-      <p className="rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-950">Al confirmar, se registrará una operación comercial interna. No es una factura fiscal; no se registrarán pagos ni se volverá a descontar inventario.</p>
-      <div className="flex flex-wrap gap-3"><button onClick={() => void reload()} disabled={saving} className="rounded-md border border-slate-300 bg-white px-4 py-2 font-semibold">Actualizar vista previa</button><button onClick={() => void confirm()} disabled={saving} className="rounded-md bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-60">{saving ? 'Confirmando…' : 'Confirmar venta'}</button></div>
+      <p className="rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-950">Primero se registra la venta interna; después pasarás al cobro. Este documento no es una factura fiscal y no vuelve a descontar repuestos.</p>
+      <div className="flex flex-wrap gap-3"><button onClick={() => void reload()} disabled={saving} className="rounded-md border border-slate-300 bg-white px-4 py-2 font-semibold">Actualizar vista previa</button><button onClick={() => void confirm()} disabled={saving} className="rounded-md bg-slate-900 px-4 py-2 font-semibold text-white disabled:opacity-60">{saving ? 'Continuando…' : 'Continuar a cobro'}</button></div>
     </section>
   )
 }

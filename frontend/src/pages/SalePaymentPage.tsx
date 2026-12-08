@@ -22,6 +22,7 @@ const cents = (value: string) => {
 
 export function SalePaymentPage() {
   const { ventaId } = useParams()
+  const cashRoot = '/admin/caja'
   const { session, employee, employeeLoading, loading, signOut } = useAuth()
   const token = session?.access_token
   const canPay = employee?.role === 'ADMINISTRADOR' || employee?.role === 'RECEPCIONISTA'
@@ -140,7 +141,7 @@ export function SalePaymentPage() {
   }
 
   if (loading) return <main className="p-10 text-center">Verificando sesión…</main>
-  if (!session) return <Navigate to="/login" replace state={{ from: { pathname: `/admin/ventas/${ventaId ?? ''}/cobrar` } }} />
+  if (!session) return <Navigate to="/login" replace state={{ from: { pathname: `${cashRoot}/ventas/${ventaId ?? ''}/cobrar` } }} />
   if (employeeLoading) return <main className="p-10 text-center">Verificando permisos…</main>
   if (!canPay) return <main role="alert" className="p-10 text-center">Esta cuenta no tiene permiso para registrar cobros.</main>
 
@@ -148,7 +149,7 @@ export function SalePaymentPage() {
     <PageMetadata title="Registrar cobro" description="Registra el pago interno de una venta de Claros Auto." indexable={false} />
     <div className="mx-auto max-w-5xl">
       <AdminNavigation title="Registrar cobro" employee={employee} onSignOut={() => void signOut()} />
-      <div className="mb-5 flex flex-wrap justify-between gap-3"><Link className="font-semibold text-blue-700 underline" to={ventaId ? `/admin/ventas/${ventaId}` : '/admin/ventas'}>← Volver a la venta</Link><Link className="font-semibold text-blue-700 underline" to="/admin/ventas/pagos">Historial general de cobros</Link></div>
+      <div className="mb-5 flex flex-wrap justify-between gap-3"><Link className="font-semibold text-blue-700 underline" to={ventaId ? `${cashRoot}/ventas/${ventaId}` : cashRoot}>← Volver a la venta</Link><Link className="font-semibold text-blue-700 underline" to={`${cashRoot}/cobros`}>Historial general de cobros</Link></div>
       {error && <p role="alert" className="mb-4 rounded border border-red-300 bg-red-50 p-3 text-red-900">{error}</p>}
       {!cashStatus?.sesionActiva && <p role="status" className="mb-4 rounded border border-amber-300 bg-amber-50 p-3 text-amber-950">{cashStatusError ? 'No se pudo verificar la caja. ' : 'No hay una sesión de caja abierta. '}Los cobros exclusivamente con tarjeta o transferencia pueden continuar. Para recibir efectivo, <Link className="font-semibold underline" to="/admin/caja/apertura">abre la caja</Link>.</p>}
       {loadingSale ? <p role="status">Cargando saldo desde el servidor…</p> : !summary ? null : <>
@@ -156,9 +157,9 @@ export function SalePaymentPage() {
           <div><h2 className="text-xl font-bold">{summary.numeroVenta}</h2><p>{summary.cliente?.name ?? 'Sin cliente asociado'}</p><p className="text-slate-600">{summary.tipoVenta === 'ORDEN_TRABAJO' ? `Orden ${summary.ordenTrabajo?.numeroOrden ?? ''}` : 'Venta directa'}</p>{summary.ordenTrabajo?.vehiculo && <p className="text-sm text-slate-600">{summary.ordenTrabajo.vehiculo.make} {summary.ordenTrabajo.vehiculo.model} · {summary.ordenTrabajo.vehiculo.plate ?? 'Sin placa'}</p>}</div>
           <div><dl className="grid grid-cols-2 gap-2 text-right"><dt>Total de venta</dt><dd className="font-semibold">{money(summary.total)}</dd><dt>Total pagado</dt><dd>{money(summary.totalPagado)}</dd><dt className="font-bold">Saldo pendiente</dt><dd className="font-bold text-blue-800">{money(summary.saldoPendiente)}</dd><dt>Porcentaje pagado</dt><dd>{summary.porcentajePagado}%</dd><dt>Estado de pago</dt><dd>{summary.estadoPago}</dd></dl><div className="mt-3 h-2 overflow-hidden rounded bg-slate-200"><div className="h-full bg-blue-700" style={{ width: `${Math.min(100, Number(summary.porcentajePagado))}%` }} /></div></div>
         </section>
-        {success ? <section role="status" className="rounded-xl border border-green-300 bg-green-50 p-6"><h2 className="text-xl font-bold text-green-900">Cobro registrado · {success.numeroCobro}</h2><p className="mt-2">Abono recibido: {money(success.monto)} · Saldo restante: {money(success.saldo)} · Cambio: {money(success.cambio)}</p><div className="mt-4 flex flex-wrap gap-3"><Link className="rounded bg-blue-700 px-4 py-2 font-semibold text-white" to={`/admin/ventas/${ventaId}`}>Ver venta e historial</Link><Link className="rounded border px-4 py-2 font-semibold" to="/admin/ventas/pagos">Abrir historial de cobros</Link></div></section>
+        {success ? <section role="status" className="rounded-xl border border-green-300 bg-green-50 p-6"><h2 className="text-xl font-bold text-green-900">Cobro registrado · {success.numeroCobro}</h2><p className="mt-2">Abono recibido: {money(success.monto)} · Saldo restante: {money(success.saldo)} · Cambio: {money(success.cambio)}</p><div className="mt-4 flex flex-wrap gap-3"><Link className="rounded bg-blue-700 px-4 py-2 font-semibold text-white" to={`/admin/caja/ventas/${ventaId}`}>Ver venta e historial</Link><Link className="rounded border px-4 py-2 font-semibold" to="/admin/caja/cobros">Abrir historial de cobros</Link></div></section>
           : summary.estado !== 'CONFIRMADA' ? <p role="alert" className="rounded border border-red-300 bg-red-50 p-4 text-red-900">No se registran pagos en ventas borrador o anuladas.</p>
-          : summary.estadoPago === 'PAGADO' ? <p className="rounded border border-green-300 bg-green-50 p-4 text-green-900">Esta venta ya está pagada. <Link className="font-semibold underline" to={`/admin/ventas/${ventaId}`}>Ver pagos</Link></p>
+          : summary.estadoPago === 'PAGADO' ? <p className="rounded border border-green-300 bg-green-50 p-4 text-green-900">Esta venta ya está pagada. <Link className="font-semibold underline" to={`/admin/caja/ventas/${ventaId}`}>Ver pagos</Link></p>
           : <section className="space-y-5 rounded-xl border bg-white p-5 shadow-sm">
             <div className="space-y-3"><div><h2 className="text-xl font-bold">Modalidad del cobro</h2><p className="text-sm text-slate-600">Cada confirmación genera una nueva operación y conserva las anteriores.</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={() => { setMode('COMPLETO'); setPayments((current) => current.map((item, index) => index === 0 ? { ...item, monto: summary.saldoPendiente } : item)) }} className={`rounded border px-4 py-2 font-semibold ${mode === 'COMPLETO' ? 'border-blue-700 bg-blue-50 text-blue-800' : ''}`}>Pagar saldo completo</button><button type="button" onClick={() => setMode('ABONO')} className={`rounded border px-4 py-2 font-semibold ${mode === 'ABONO' ? 'border-blue-700 bg-blue-50 text-blue-800' : ''}`}>Registrar abono</button></div></div>
             <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Métodos de pago</h2><p className="text-sm text-slate-600">Distribuye este {mode === 'ABONO' ? 'abono' : 'pago'} entre uno o varios métodos.</p></div><button type="button" onClick={addMethod} disabled={payments.length >= 4} className="rounded border border-blue-700 px-3 py-2 font-semibold text-blue-700 disabled:opacity-50">＋ Agregar método</button></div>

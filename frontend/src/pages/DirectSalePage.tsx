@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
 import { PageMetadata } from '../components/PageMetadata'
@@ -53,6 +53,9 @@ function createUuid() {
 
 export function DirectSalePage() {
   const { id } = useParams()
+  const inCashDesk = useLocation().pathname.startsWith('/admin/caja/')
+  const salesRoot = inCashDesk ? '/admin/caja' : '/admin/ventas'
+  const saleRoute = (saleId: string) => inCashDesk ? `${salesRoot}/ventas/${saleId}` : `${salesRoot}/${saleId}`
   const navigate = useNavigate()
   const { session, employee, employeeLoading, loading, signOut } = useAuth()
   const token = session?.access_token
@@ -276,7 +279,7 @@ export function DirectSalePage() {
           : await createDirectSaleDraft(token, saleInput, (createKey.current ??= createUuid()))
       setSale(saved)
       setNotice('Borrador guardado en el servidor.')
-      if (!id) navigate(`/admin/ventas/${saved.id}`, { replace: true })
+      if (!id) navigate(saleRoute(saved.id), { replace: true })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar el borrador.')
     } finally {
@@ -300,7 +303,7 @@ export function DirectSalePage() {
       if (!draft) {
         draft = await createDirectSaleDraft(token, saleInput, (createKey.current ??= createUuid()))
         setSale(draft)
-        navigate(`/admin/ventas/${draft.id}`, { replace: true })
+        navigate(saleRoute(draft.id), { replace: true })
         if (cartPricesChanged(draft) || Number(draft.total) !== Number(total.toFixed(2))) {
           setError('El precio vigente cambió. Revisa el importe actualizado y vuelve a confirmar.')
           return
@@ -351,7 +354,7 @@ export function DirectSalePage() {
     setError('')
     try {
       await discardDirectSaleDraft(token, sale.id, sale.fechaActualizacion)
-      navigate('/admin/ventas', { replace: true })
+      navigate(inCashDesk ? '/admin/caja' : '/admin/ventas', { replace: true })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo descartar el borrador.')
     } finally {
@@ -365,7 +368,7 @@ export function DirectSalePage() {
       <Navigate
         to="/login"
         replace
-        state={{ from: { pathname: id ? `/admin/ventas/${id}` : '/admin/ventas/nueva' } }}
+        state={{ from: { pathname: id ? saleRoute(id) : `${salesRoot}/${inCashDesk ? 'venta-directa' : 'nueva'}` } }}
       />
     )
   if (employeeLoading) return <main className="p-10 text-center">Verificando permisos…</main>
@@ -389,8 +392,8 @@ export function DirectSalePage() {
           <p className="text-slate-600">
             {sale ? `Estado: ${sale.estado}` : 'Punto de venta · HNL'}
           </p>
-          <Link to="/admin/ventas" className="font-semibold text-blue-700 underline">
-            Volver al historial
+          <Link to={inCashDesk ? '/admin/caja' : '/admin/ventas'} className="font-semibold text-blue-700 underline">
+            {inCashDesk ? 'Volver a caja' : 'Volver al historial'}
           </Link>
         </div>
         {error && (
@@ -423,7 +426,7 @@ export function DirectSalePage() {
               </p>
               <p>Responsable: {sale?.usuarioRegistro.displayName ?? 'Empleado'}</p>
             </header>
-            {sale?.estado === 'CONFIRMADA' && <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4"><div><p className="font-bold">Estado de pago: {sale.estadoPago}</p><p>Total pagado: {money(sale.totalPagado)} · Saldo pendiente: {money(sale.saldoPendiente)}</p></div><Link className="rounded bg-blue-700 px-4 py-2 font-semibold text-white" to={sale.estadoPago === 'PAGADO' ? '/admin/ventas/pagos' : `/admin/ventas/${sale.id}/cobrar`}>{sale.estadoPago === 'PAGADO' ? 'Ver pagos' : 'Registrar cobro'}</Link></section>}
+            {sale?.estado === 'CONFIRMADA' && <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4"><div><p className="font-bold">Estado de pago: {sale.estadoPago}</p><p>Total pagado: {money(sale.totalPagado)} · Saldo pendiente: {money(sale.saldoPendiente)}</p></div><Link className="rounded bg-blue-700 px-4 py-2 font-semibold text-white" to={sale.estadoPago === 'PAGADO' ? '/admin/caja/cobros' : `/admin/caja/ventas/${sale.id}/cobrar`}>{sale.estadoPago === 'PAGADO' ? 'Ver pagos' : 'Registrar cobro en caja'}</Link></section>}
             {sale?.tipoVenta === 'ORDEN_TRABAJO' && sale.snapshotFacturacion && (
               <section className="grid gap-4 rounded-lg bg-slate-50 p-4 sm:grid-cols-2">
                 <div>
