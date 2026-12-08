@@ -1305,6 +1305,54 @@ async function authenticatedRequest<T>(
   return pendingRequest
 }
 
+export type DemandHistoryRow = {
+  mes: string
+  sku: string
+  producto: string
+  categoria: string
+  cantidad_consumida: number
+}
+export type DemandPrediction = {
+  sku: string
+  producto: string
+  categoria: string
+  ultimo_mes: string
+  consumo_ultimo_mes: number
+  mes_prediccion: string
+  demanda_estimada: number
+  variacion_porcentual: number | null
+  modelo: string
+}
+export type DemandSummary = {
+  unidadesHistoricas: number
+  demandaProximoMes: number
+  productosAnalizados: number
+  productoMayorDemanda: { sku: string; producto: string; demandaEstimada: number }
+  modeloSeleccionado: string
+  mesPrediccion: string
+}
+export type DemandCategory = { categoria: string; productos: number; demanda_estimada: number }
+export type DemandModelMetric = {
+  modelo: string
+  mae: number
+  rmse: number
+  mape_porcentaje: number | null
+  casos_mape_excluidos: number
+  casos_evaluados: number
+  casos_mape_incluidos: number
+}
+const demandForecastPath = '/admin/inteligencia-inventario'
+export const getDemandForecastSummary = (token: string) =>
+  authenticatedRequest<DemandSummary>(demandForecastPath, token)
+export const getDemandForecastHistory = (token: string) =>
+  authenticatedRequest<DemandHistoryRow[]>(`${demandForecastPath}/historial`, token)
+export const getDemandForecastPredictions = (token: string) =>
+  authenticatedRequest<DemandPrediction[]>(`${demandForecastPath}/predicciones`, token)
+export const getDemandForecastCategories = (token: string) =>
+  authenticatedRequest<DemandCategory[]>(`${demandForecastPath}/categorias`, token)
+export const getDemandForecastMetrics = (token: string) =>
+  authenticatedRequest<DemandModelMetric[]>(`${demandForecastPath}/metricas`, token)
+
 export function getEmployeeIdentity(accessToken: string) {
   return authenticatedRequest<EmployeeIdentity>('/auth/me', accessToken)
 }

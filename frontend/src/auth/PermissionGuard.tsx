@@ -16,6 +16,7 @@ export function pagePermission(path: string): string | null {
   if (path.startsWith('/admin/configuracion/usuarios')) return 'usuarios.ver'
   if (path.startsWith('/admin/configuracion/permisos')) return 'permisos.ver'
   if (path.startsWith('/admin/configuracion')) return 'configuracion.ver'
+  if (path.startsWith('/admin/inteligencia-inventario')) return 'permisos.editar'
   if (path.startsWith('/admin/caja/reportes')) return 'reportes.ver_operativos'
   if (path.startsWith('/admin/caja/venta-directa')) return 'ventas.crear'
   if (path.startsWith('/admin/caja/ordenes-finalizadas') || path.startsWith('/admin/caja/facturar-orden/')) return 'ventas.confirmar'

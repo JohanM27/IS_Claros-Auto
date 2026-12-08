@@ -86,6 +86,11 @@ export function AdminNavigation({ title, employee, onSignOut }: AdminNavigationP
             Órdenes
           </NavLink>
         </Permission>
+        <Permission code="permisos.editar">
+          <NavLink to="/admin/inteligencia-inventario" className={linkClassName}>
+            Inteligencia de inventario
+          </NavLink>
+        </Permission>
         {(can('inventario.ver') || can('inventario.editar')) && (
           <NavigationGroup title="Inventario" path="/admin/inventario">
             <Permission code="inventario.ver">

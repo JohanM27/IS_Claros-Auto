@@ -31,6 +31,7 @@ const CashArqueoPage = lazy(() => import('./pages/CashArqueoPage').then(({ CashA
 const CashClosePage = lazy(() => import('./pages/CashClosePage').then(({ CashClosePage }) => ({ default: CashClosePage })))
 const CashHistoryPage = lazy(() => import('./pages/CashHistoryPage').then(({ CashHistoryPage }) => ({ default: CashHistoryPage })))
 const CashReportsPage = lazy(() => import('./pages/CashReportsPage').then(({ CashReportsPage }) => ({ default: CashReportsPage })))
+const DemandForecastPage = lazy(() => import('./pages/DemandForecastPage').then(({ DemandForecastPage }) => ({ default: DemandForecastPage })))
 
 export function App() {
   return (
@@ -46,6 +47,7 @@ export function App() {
       <Route path="/admin/ordenes/nueva" element={<WorkOrdersPage />} />
       <Route path="/admin/ordenes/:id" element={<WorkOrdersPage />} />
       <Route path="/admin/inventario" element={<InventoryPage />} />
+      <Route path="/admin/inteligencia-inventario" element={<DemandForecastPage />} />
       <Route path="/admin/inventario/repuestos" element={<InventoryPartsPage />} />
       <Route path="/admin/inventario/movimientos" element={<InventoryMovementsPage />} />
       <Route path="/admin/inventario/categorias" element={<InventoryCategoriesPage />} />
