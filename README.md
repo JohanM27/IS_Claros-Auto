@@ -6,6 +6,10 @@ Claros Auto es una aplicación web para apoyar la administración de un taller a
 
 El módulo de caja, sus permisos, flujos, limitaciones y rutas se describen en [docs/caja.md](docs/caja.md). El personal puede consultar [el manual de caja](docs/manual-caja.md); los resultados de verificación y pendientes están en [la matriz de pruebas](docs/pruebas-caja.md).
 
+## Inteligencia experimental de inventario
+
+El módulo académico de pronóstico por SKU se ejecuta localmente desde Python y está aislado de la base de datos y de las operaciones del taller. Incluye pasos para regenerar métricas y CSV de Power BI, habilitar la vista administrativa solo en desarrollo y consultar sus limitaciones en [data-science/README.md](data-science/README.md) y [la entrega de Ciencia de Datos II](data-science/docs/entrega-ciencia-datos-ii.md).
+
 ## Tecnologías
 
 - **Frontend:** React, TypeScript, Vite, Tailwind CSS y React Router.
