@@ -152,7 +152,7 @@ export function SalesDocumentsPanel({ accessToken, sale, isAdmin }: Props) {
           </button>
         )}
       </div>
-      {sale.historialPagos.length > 0 && (
+      {(sale.historialPagos?.length ?? 0) > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {sale.historialPagos.map((operation: PaymentOperation) => (
             <button
