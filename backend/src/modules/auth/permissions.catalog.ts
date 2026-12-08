@@ -153,6 +153,7 @@ export function requiredPermissions(
           ? ([path.includes('/movimientos/') ? 'inventario.ajustar' : 'inventario.editar'] as const)
           : []),
     ]
+  if (path.startsWith('/api/admin/inteligencia-inventario')) return ['permisos.editar']
   if (path.startsWith('/api/cuentas-por-cobrar'))
     return [read ? 'cuentas.ver' : 'credito.autorizar']
   if (path.startsWith('/api/ventas')) {

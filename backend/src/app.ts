@@ -24,6 +24,7 @@ import { crearRutasCuentasPorCobrar } from './modules/cuentasPorCobrar/cuentas.r
 import { crearRutasCaja } from './modules/caja/caja.routes.js'
 import { crearRutasReportesCaja } from './modules/caja/caja.reportes.js'
 import type { CorsOptions } from 'cors'
+import { createDemandForecastRouter } from './modules/inteligenciaInventario/inteligenciaInventario.routes.js'
 
 export type ApiDependencies = {
   listarServicios?: Parameters<typeof crearRutasServicios>[0]
@@ -37,6 +38,7 @@ export type ApiDependencies = {
   inventario?: Parameters<typeof crearRutasInventario>[1]
   ventas?: Parameters<typeof crearRutasVentas>[1]
   caja?: Parameters<typeof crearRutasCaja>[1]
+  dataScience?: Parameters<typeof createDemandForecastRouter>[1]
 }
 
 export type AppOptions = {
@@ -125,6 +127,10 @@ export function createApp(dependencies: ApiDependencies = {}, options: AppOption
       dependencies.authenticateEmployee ?? authenticateEmployee,
       dependencies.inventario,
     ),
+  )
+  app.use(
+    '/api/admin/inteligencia-inventario',
+    createDemandForecastRouter(dependencies.authenticateEmployee ?? authenticateEmployee, dependencies.dataScience),
   )
   app.use(
     '/api/admin/ordenes',
