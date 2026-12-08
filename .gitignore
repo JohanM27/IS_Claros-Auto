@@ -12,6 +12,12 @@ coverage/
 *.tsbuildinfo
 backend/src/generated/
 
+# Local academic data science environment and Python cache files
+data-science/.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+
 # Local tooling and editor files
 .vscode/
 .idea/

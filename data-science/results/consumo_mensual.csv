@@ -1,0 +1,97 @@
+﻿mes,sku,producto,categoria,cantidad_consumida
+2025-11-01,REP-001,Filtro de aceite,Filtros,86
+2025-12-01,REP-001,Filtro de aceite,Filtros,114
+2026-01-01,REP-001,Filtro de aceite,Filtros,96
+2026-02-01,REP-001,Filtro de aceite,Filtros,85
+2026-03-01,REP-001,Filtro de aceite,Filtros,136
+2026-04-01,REP-001,Filtro de aceite,Filtros,92
+2026-05-01,REP-001,Filtro de aceite,Filtros,126
+2026-06-01,REP-001,Filtro de aceite,Filtros,113
+2026-07-01,REP-001,Filtro de aceite,Filtros,114
+2026-08-01,REP-001,Filtro de aceite,Filtros,87
+2026-09-01,REP-001,Filtro de aceite,Filtros,86
+2026-10-01,REP-001,Filtro de aceite,Filtros,81
+2025-11-01,REP-002,Pastillas de freno,Frenos,66
+2025-12-01,REP-002,Pastillas de freno,Frenos,85
+2026-01-01,REP-002,Pastillas de freno,Frenos,71
+2026-02-01,REP-002,Pastillas de freno,Frenos,51
+2026-03-01,REP-002,Pastillas de freno,Frenos,92
+2026-04-01,REP-002,Pastillas de freno,Frenos,90
+2026-05-01,REP-002,Pastillas de freno,Frenos,91
+2026-06-01,REP-002,Pastillas de freno,Frenos,71
+2026-07-01,REP-002,Pastillas de freno,Frenos,67
+2026-08-01,REP-002,Pastillas de freno,Frenos,54
+2026-09-01,REP-002,Pastillas de freno,Frenos,62
+2026-10-01,REP-002,Pastillas de freno,Frenos,89
+2025-11-01,REP-003,Bujía,Motor,45
+2025-12-01,REP-003,Bujía,Motor,55
+2026-01-01,REP-003,Bujía,Motor,68
+2026-02-01,REP-003,Bujía,Motor,71
+2026-03-01,REP-003,Bujía,Motor,86
+2026-04-01,REP-003,Bujía,Motor,80
+2026-05-01,REP-003,Bujía,Motor,61
+2026-06-01,REP-003,Bujía,Motor,61
+2026-07-01,REP-003,Bujía,Motor,43
+2026-08-01,REP-003,Bujía,Motor,78
+2026-09-01,REP-003,Bujía,Motor,49
+2026-10-01,REP-003,Bujía,Motor,55
+2025-11-01,REP-004,Filtro de aire,Filtros,46
+2025-12-01,REP-004,Filtro de aire,Filtros,52
+2026-01-01,REP-004,Filtro de aire,Filtros,36
+2026-02-01,REP-004,Filtro de aire,Filtros,36
+2026-03-01,REP-004,Filtro de aire,Filtros,68
+2026-04-01,REP-004,Filtro de aire,Filtros,67
+2026-05-01,REP-004,Filtro de aire,Filtros,46
+2026-06-01,REP-004,Filtro de aire,Filtros,61
+2026-07-01,REP-004,Filtro de aire,Filtros,49
+2026-08-01,REP-004,Filtro de aire,Filtros,37
+2026-09-01,REP-004,Filtro de aire,Filtros,41
+2026-10-01,REP-004,Filtro de aire,Filtros,44
+2025-11-01,REP-005,Filtro de cabina,Filtros,43
+2025-12-01,REP-005,Filtro de cabina,Filtros,30
+2026-01-01,REP-005,Filtro de cabina,Filtros,34
+2026-02-01,REP-005,Filtro de cabina,Filtros,44
+2026-03-01,REP-005,Filtro de cabina,Filtros,40
+2026-04-01,REP-005,Filtro de cabina,Filtros,64
+2026-05-01,REP-005,Filtro de cabina,Filtros,44
+2026-06-01,REP-005,Filtro de cabina,Filtros,59
+2026-07-01,REP-005,Filtro de cabina,Filtros,37
+2026-08-01,REP-005,Filtro de cabina,Filtros,34
+2026-09-01,REP-005,Filtro de cabina,Filtros,17
+2026-10-01,REP-005,Filtro de cabina,Filtros,42
+2025-11-01,REP-006,Correa de accesorios,Motor,27
+2025-12-01,REP-006,Correa de accesorios,Motor,36
+2026-01-01,REP-006,Correa de accesorios,Motor,40
+2026-02-01,REP-006,Correa de accesorios,Motor,41
+2026-03-01,REP-006,Correa de accesorios,Motor,32
+2026-04-01,REP-006,Correa de accesorios,Motor,39
+2026-05-01,REP-006,Correa de accesorios,Motor,41
+2026-06-01,REP-006,Correa de accesorios,Motor,32
+2026-07-01,REP-006,Correa de accesorios,Motor,34
+2026-08-01,REP-006,Correa de accesorios,Motor,15
+2026-09-01,REP-006,Correa de accesorios,Motor,35
+2026-10-01,REP-006,Correa de accesorios,Motor,30
+2025-11-01,REP-007,Disco de freno,Frenos,33
+2025-12-01,REP-007,Disco de freno,Frenos,42
+2026-01-01,REP-007,Disco de freno,Frenos,27
+2026-02-01,REP-007,Disco de freno,Frenos,42
+2026-03-01,REP-007,Disco de freno,Frenos,19
+2026-04-01,REP-007,Disco de freno,Frenos,24
+2026-05-01,REP-007,Disco de freno,Frenos,38
+2026-06-01,REP-007,Disco de freno,Frenos,23
+2026-07-01,REP-007,Disco de freno,Frenos,36
+2026-08-01,REP-007,Disco de freno,Frenos,16
+2026-09-01,REP-007,Disco de freno,Frenos,21
+2026-10-01,REP-007,Disco de freno,Frenos,32
+2025-11-01,REP-008,Amortiguador,Suspensión,30
+2025-12-01,REP-008,Amortiguador,Suspensión,16
+2026-01-01,REP-008,Amortiguador,Suspensión,26
+2026-02-01,REP-008,Amortiguador,Suspensión,21
+2026-03-01,REP-008,Amortiguador,Suspensión,20
+2026-04-01,REP-008,Amortiguador,Suspensión,35
+2026-05-01,REP-008,Amortiguador,Suspensión,31
+2026-06-01,REP-008,Amortiguador,Suspensión,20
+2026-07-01,REP-008,Amortiguador,Suspensión,28
+2026-08-01,REP-008,Amortiguador,Suspensión,7
+2026-09-01,REP-008,Amortiguador,Suspensión,9
+2026-10-01,REP-008,Amortiguador,Suspensión,25

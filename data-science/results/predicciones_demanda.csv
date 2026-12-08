@@ -1,0 +1,9 @@
+﻿sku,producto,categoria,ultimo_mes,consumo_ultimo_mes,mes_prediccion,demanda_estimada,modelo,variacion_porcentual
+REP-001,Filtro de aceite,Filtros,2026-10-01,81,2026-11-01,93.46,Suavizado exponencial simple,15.382716049382708
+REP-002,Pastillas de freno,Frenos,2026-10-01,89,2026-11-01,73.63,Suavizado exponencial simple,-17.26966292134832
+REP-003,Bujía,Motor,2026-10-01,55,2026-11-01,58.71,Suavizado exponencial simple,6.745454545454548
+REP-004,Filtro de aire,Filtros,2026-10-01,44,2026-11-01,45.49,Suavizado exponencial simple,3.3863636363636407
+REP-005,Filtro de cabina,Filtros,2026-10-01,42,2026-11-01,36.91,Suavizado exponencial simple,-12.119047619047626
+REP-006,Correa de accesorios,Motor,2026-10-01,30,2026-11-01,30.79,Suavizado exponencial simple,2.6333333333333306
+REP-007,Disco de freno,Frenos,2026-10-01,32,2026-11-01,27.08,Suavizado exponencial simple,-15.375000000000005
+REP-008,Amortiguador,Suspensión,2026-10-01,25,2026-11-01,19.4,Suavizado exponencial simple,-22.400000000000006
