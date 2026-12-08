@@ -211,6 +211,30 @@ export async function cambiarEstadoOrdenTrabajo(
           'No se puede finalizar: confirma o retira los repuestos pendientes y revisa los movimientos asociados.',
         )
       }
+      const labor = await transaction.trabajoRealizado.findMany({
+        where: { ordenTrabajoId: input.ordenTrabajoId, activo: true },
+        select: { cantidad: true, precioUnitario: true },
+      })
+      const billableLabor = labor.some((line) => line.cantidad.mul(line.precioUnitario).greaterThan(0))
+      const billableParts = parts.some((part) => {
+        if (part.estadoInventario === 'RETIRADO' || part.estadoInventario === 'DEVUELTO') return false
+        const net = part.movimientosInventario.reduce(
+          (sum, movement) => movement.motivo === 'CONSUMO_ORDEN_TRABAJO'
+            ? sum.plus(movement.cantidad)
+            : movement.motivo === 'DEVOLUCION_ORDEN_TRABAJO'
+              ? sum.minus(movement.cantidad)
+              : sum,
+          new Prisma.Decimal(0),
+        )
+        return net.mul(part.precioUnitario).greaterThan(0)
+      })
+      if (!billableLabor && !billableParts) {
+        throw new HttpError(
+          409,
+          'WORK_ORDER_NOT_BILLABLE',
+          'Antes de finalizar, registra mano de obra con precio o confirma repuestos con importe mayor que cero. Después podrás cobrar la orden en caja.',
+        )
+      }
     }
 
     if (input.estadoNuevo === 'CANCELADA') {
