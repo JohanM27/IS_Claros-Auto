@@ -6,7 +6,7 @@ import { prisma } from '../../config/database.js'
 import { requireRoles } from '../auth/auth.middleware.js'
 import { HttpError } from '../../utils/httpError.js'
 import { assertAccountChange, personSchema, staffRole, userSchema } from './usuarios.validation.js'
-import { checkAuthError, staffAuthProvider } from './usuarios.provider.js'
+import { canRetryStaffInvitation, checkAuthError, staffAuthProvider } from './usuarios.provider.js'
 
 const selection={userId:true,firstName:true,lastName:true,displayName:true,email:true,phone:true,role:true,active:true,invitationStatus:true,createdAt:true,updatedAt:true} as const
 const accountLock=async(tx:Prisma.TransactionClient)=>{await tx.$queryRaw`WITH account_lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(81910083)) SELECT 1 FROM account_lock`}
@@ -70,7 +70,7 @@ export function usuariosRouter(auth:RequestHandler){
    if(!data.user)throw new HttpError(502,'AUTH_ACCOUNT_MISSING','No se obtuvo la cuenta de Supabase.')
    await prisma.provisionCuenta.update({where:{id:job.id},data:{authUserId:data.user.id,estado:'AUTH_CREADA'}})
    res.status(201).json({data:await completeProvision(job.id,data.user.id),message:'Supabase aceptó el envío de la invitación; no confirma su recepción.'})
-  }catch(e){await prisma.provisionCuenta.updateMany({where:{id:job.id,estado:'ENVIANDO'},data:{estado:'REVISAR'}});throw e}
+  }catch(e){await prisma.provisionCuenta.updateMany({where:{id:job.id,estado:'ENVIANDO'},data:{estado:canRetryStaffInvitation(e)?'SOLICITADA':'REVISAR'}});throw e}
  }catch(e){next(e)}})
  r.post('/provisiones/:id/reconciliar',async(req,res,next)=>{try{
   const id=z.uuid().parse(req.params.id),body=z.object({authUserId:z.uuid()}).strict().parse(req.body),job=await prisma.provisionCuenta.findUniqueOrThrow({where:{id}}),provider=staffAuthProvider()
