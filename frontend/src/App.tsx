@@ -66,6 +66,7 @@ export function App() {
       <Route path="/admin/caja/egresos" element={<CashExpensePage />} />
       <Route path="/admin/caja/arqueo" element={<CashArqueoPage />} />
       <Route path="/admin/caja/cierre" element={<CashClosePage />} />
+      <Route path="/admin/caja/historial/ventas" element={<SalesPage />} />
       <Route path="/admin/caja/historial" element={<CashHistoryPage />} />
       <Route path="/admin/caja/reportes" element={<CashReportsPage />} />
       <Route path="/admin/ventas/:ventaId/cobrar" element={<SalePaymentPage />} />

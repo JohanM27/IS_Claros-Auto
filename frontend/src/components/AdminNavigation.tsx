@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { Permission, usePermissions } from '../auth/PermissionGuard'
 import { Link, NavLink, useLocation } from 'react-router-dom'
+import { CashWorkspaceNavigation } from './CashWorkspaceNavigation'
+import { cashSections, isCashWorkspace } from './cashNavigation'
 import type { EmployeeIdentity } from '../services/api'
 
 type AdminNavigationProps = {
@@ -41,6 +43,9 @@ function NavigationGroup({
 export function AdminNavigation({ title, employee, onSignOut }: AdminNavigationProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const { can } = usePermissions()
+  const { pathname } = useLocation()
+  const inCashWorkspace = isCashWorkspace(pathname)
+  const cashLanding = cashSections(can)[0]?.to
 
   return (
     <>
@@ -110,80 +115,14 @@ export function AdminNavigation({ title, employee, onSignOut }: AdminNavigationP
               </Permission>
             </NavigationGroup>
           )}
-          {(can('caja.ver') ||
-            can('ventas.ver') ||
-            can('caja.abrir') ||
-            can('caja.arqueo') ||
-            can('caja.cerrar') ||
-            can('caja.registrar_egreso') ||
-            can('ventas.crear') ||
-            can('ventas.confirmar') ||
-            can('pagos.ver') ||
-            can('pagos.registrar') ||
-            can('cuentas.ver') ||
-            can('reportes.ver_operativos')) && (
-            <NavigationGroup title="Caja" path="/admin/caja" relatedPath="/admin/ventas">
-              <Permission code="ventas.ver">
-                <NavLink to="/admin/ventas" end className={linkClassName}>
-                  Historial de ventas
-                </NavLink>
-              </Permission>
-              <Permission code="caja.ver">
-                <NavLink to="/admin/caja" end className={linkClassName}>
-                  Resumen de caja
-                </NavLink>
-              </Permission>
-              <Permission code="ventas.crear">
-                <NavLink to="/admin/caja/venta-directa" className={linkClassName}>
-                  Venta de productos
-                </NavLink>
-              </Permission>
-              <Permission code="ventas.confirmar">
-                <NavLink to="/admin/caja/ordenes-finalizadas" className={linkClassName}>
-                  Órdenes finalizadas
-                </NavLink>
-              </Permission>
-              <Permission code="pagos.ver">
-                <NavLink to="/admin/caja/cobros" className={linkClassName}>
-                  Cobros registrados
-                </NavLink>
-              </Permission>
-              <Permission code="cuentas.ver">
-                <NavLink to="/admin/caja/cuentas-por-cobrar" className={linkClassName}>
-                  Cuentas por cobrar
-                </NavLink>
-              </Permission>
-              <Permission code="caja.abrir">
-                <NavLink to="/admin/caja/apertura" className={linkClassName}>
-                  Apertura
-                </NavLink>
-              </Permission>
-              <Permission code="caja.registrar_egreso">
-                <NavLink to="/admin/caja/egresos" className={linkClassName}>
-                  Egresos
-                </NavLink>
-              </Permission>
-              <Permission code="caja.arqueo">
-                <NavLink to="/admin/caja/arqueo" className={linkClassName}>
-                  Arqueo
-                </NavLink>
-              </Permission>
-              <Permission code="caja.cerrar">
-                <NavLink to="/admin/caja/cierre" className={linkClassName}>
-                  Cierre
-                </NavLink>
-              </Permission>
-              <Permission code="caja.ver">
-                <NavLink to="/admin/caja/historial" className={linkClassName}>
-                  Historial
-                </NavLink>
-              </Permission>
-              <Permission code="reportes.ver_operativos">
-                <NavLink to="/admin/caja/reportes" className={linkClassName}>
-                  Reportes
-                </NavLink>
-              </Permission>
-            </NavigationGroup>
+          {cashLanding && (
+            <NavLink
+              to={cashLanding}
+              className={() => linkClassName({ isActive: inCashWorkspace })}
+              aria-current={inCashWorkspace ? 'page' : undefined}
+            >
+              Caja
+            </NavLink>
           )}
           <NavLink to="/admin/perfil" className={linkClassName}>
             Mi perfil
@@ -217,11 +156,15 @@ export function AdminNavigation({ title, employee, onSignOut }: AdminNavigationP
         </nav>
       </header>
       <div className="admin-page-heading">
-        <h1>{title}</h1>
+        <div>
+          <h1>{inCashWorkspace ? 'Caja' : title}</h1>
+          {inCashWorkspace && title !== 'Caja' && <p className="cash-workspace-context">{title}</p>}
+        </div>
         <Link to="/admin/perfil" className="admin-page-heading__account">
           {employee?.displayName ?? 'Mi cuenta'}
         </Link>
       </div>
+      {inCashWorkspace && <CashWorkspaceNavigation />}
     </>
   )
 }

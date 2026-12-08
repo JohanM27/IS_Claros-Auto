@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Permission, PermissionGuard } from './PermissionGuard'
+import { pagePermission, Permission, PermissionGuard } from './PermissionGuard'
 const { auth } = vi.hoisted(() => ({
   auth: {
     session: { access_token: 'token' },
@@ -14,6 +14,12 @@ const { auth } = vi.hoisted(() => ({
 vi.mock('./AuthContext', () => ({ useAuth: () => auth }))
 afterEach(cleanup)
 describe('guardia de permisos de interfaz', () => {
+  it('mantiene los permisos de consulta de ventas dentro de caja', () => {
+    expect(pagePermission('/admin/caja/historial/ventas')).toBe('ventas.ver')
+    expect(pagePermission('/admin/caja/historial')).toBe('caja.ver')
+    expect(pagePermission('/admin/caja/cobros')).toBe('pagos.ver')
+    expect(pagePermission('/admin/caja/ventas/venta/cobrar')).toBe('pagos.registrar')
+  })
   it('muestra acceso denegado en una URL directa restringida', () => {
     render(
       <MemoryRouter initialEntries={['/admin/configuracion/usuarios']}>
