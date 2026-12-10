@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'claros-auto-static-v2'
-const PUBLIC_CACHE = 'claros-auto-public-v2'
+const STATIC_CACHE = 'claros-auto-static-v3'
+const PUBLIC_CACHE = 'claros-auto-public-v3'
 const OFFLINE_PAGE = '/offline.html'
 const SHELL_PATH = '/index.html'
 
@@ -7,15 +7,9 @@ async function precacheAppShell() {
   const cache = await caches.open(STATIC_CACHE)
   const response = await fetch(SHELL_PATH, { cache: 'reload' })
   if (!response.ok) throw new Error('No se pudo guardar la aplicación para uso sin conexión.')
-  const html = await response.text()
-  await cache.put(
-    SHELL_PATH,
-    new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }),
-  )
-  await cache.put(
-    '/',
-    new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }),
-  )
+  const html = await response.clone().text()
+  await cache.put(SHELL_PATH, response.clone())
+  await cache.put('/', response)
 
   const assetPaths = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
     .map((match) => match[1])
@@ -76,7 +70,9 @@ async function fetchPublicServices(request) {
   const cache = await caches.open(PUBLIC_CACHE)
   try {
     const response = await fetch(request)
-    if (response.ok && response.status === 200) await cache.put(request, response.clone())
+    const policy = response.headers.get('Cache-Control') ?? ''
+    if (response.status === 200 && !/\b(?:no-store|private)\b/i.test(policy))
+      await cache.put(request, response.clone())
     return response
   } catch {
     return (
@@ -96,7 +92,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
 
-  if (url.pathname === '/api/servicios' && !request.headers.has('Authorization')) {
+  if (url.pathname === '/api/servicios' && !url.search && !request.headers.has('Authorization')) {
     event.respondWith(fetchPublicServices(request))
     return
   }

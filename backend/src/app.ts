@@ -3,7 +3,7 @@ import { usuariosRouter } from './modules/configuracion/usuarios.routes.js'
 import { configuracionRouter } from './modules/configuracion/configuracion.routes.js'
 import cors from 'cors'
 import express from 'express'
-import { rateLimit } from 'express-rate-limit'
+import { createPublicLimiter } from './middleware/publicLimiter.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { requestTelemetry } from './middleware/requestTelemetry.js'
 import { crearRutasCitas } from './modules/citas/cita.routes.js'
@@ -48,6 +48,20 @@ export function createApp(dependencies: ApiDependencies = {}, options: AppOption
   const app = express()
   const allowedOrigins = options.allowedOrigins ?? apiConfig.allowedOrigins
 
+  app.disable('x-powered-by')
+  app.use((_request, response, next) => {
+    response.set({
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    })
+    if (process.env.NODE_ENV === 'production') {
+      response.set('Strict-Transport-Security', 'max-age=31536000')
+    }
+    next()
+  })
   app.use(requestTelemetry)
 
   app.use(
@@ -72,7 +86,7 @@ export function createApp(dependencies: ApiDependencies = {}, options: AppOption
       maxAge: 600,
     } satisfies CorsOptions),
   )
-  app.use(express.json({ limit: '16kb' }))
+  app.use(express.json({ limit: '16kb', inflate: false }))
   const healthRouter = createHealthRouter(options.readyCheck)
   app.use(healthRouter)
   app.use('/api', healthRouter)
@@ -146,18 +160,8 @@ export function createApp(dependencies: ApiDependencies = {}, options: AppOption
     crearRutasCitas(
       dependencies.registrarCita,
       dependencies.consultarCita,
-      rateLimit({
-        windowMs: 15 * 60 * 1000,
-        limit: 10,
-        standardHeaders: 'draft-8',
-        legacyHeaders: false,
-        message: {
-          error: {
-            code: 'RATE_LIMITED',
-            message: 'Se alcanzó el límite de solicitudes. Intenta más tarde.',
-          },
-        },
-      }),
+      createPublicLimiter(10, 15 * 60_000),
+      createPublicLimiter(120, 60_000),
     ),
   )
   app.use((_request, response) => {

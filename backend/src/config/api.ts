@@ -22,11 +22,14 @@ export function parseCorsOrigins(
     try {
       parsedOrigin = new URL(origin)
     } catch {
-      throw new Error(`CORS_ORIGIN contains an invalid origin: ${origin}`)
+      throw new Error('CORS_ORIGIN contains an invalid origin.')
     }
 
     if (!['http:', 'https:'].includes(parsedOrigin.protocol) || parsedOrigin.origin !== origin) {
-      throw new Error(`CORS_ORIGIN must contain only HTTP(S) origins without paths: ${origin}`)
+      throw new Error('CORS_ORIGIN must contain only HTTP(S) origins without paths or credentials.')
+    }
+    if (nodeEnv === 'production' && parsedOrigin.protocol !== 'https:') {
+      throw new Error('CORS_ORIGIN requires HTTPS in production.')
     }
 
     return parsedOrigin.origin

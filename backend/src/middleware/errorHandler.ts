@@ -38,6 +38,10 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
   if (typeof error === 'object' && error !== null && 'status' in error) {
     const status = Number((error as { status?: unknown }).status)
     const type = 'type' in error ? (error as { type?: unknown }).type : undefined
+    if (status === 415 && (type === 'encoding.unsupported' || type === 'charset.unsupported')) {
+      response.status(415).json({ error: { code: 'UNSUPPORTED_ENCODING', message: 'Envía JSON en UTF-8 sin compresión.' } })
+      return
+    }
     if (status === 400 && type === 'entity.parse.failed') {
       response.status(400).json({
         error: { code: 'INVALID_JSON', message: 'El cuerpo de la solicitud no es JSON válido.' },
