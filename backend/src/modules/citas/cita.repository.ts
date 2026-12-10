@@ -34,7 +34,7 @@ export async function crearRegistroCita(input: CrearCitaInput, lookupTokenHash: 
       if(reason) throw new HttpError(409,'SLOT_UNAVAILABLE',reason)
 
       const customer = existingCustomer
-        ? input.email && input.email !== existingCustomer.email
+        ? !publicBooking && input.email && input.email !== existingCustomer.email
           ? await transaction.customer.update({
               where: { id: existingCustomer.id },
               data: { email: input.email },
