@@ -259,6 +259,16 @@
           "cardinality": "one-to-many"
         },
         {
+          "field": "configuracionPermisosPerfil",
+          "target": "ConfiguracionPermisosPerfil",
+          "cardinality": "one-to-one"
+        },
+        {
+          "field": "permisosPerfilesActualizados",
+          "target": "ConfiguracionPermisosPerfil",
+          "cardinality": "one-to-many"
+        },
+        {
           "field": "configuracionesComerciales",
           "target": "ConfiguracionComercial",
           "cardinality": "one-to-many"
@@ -2866,6 +2876,49 @@
         }
       ],
       "relations": [
+        {
+          "field": "usuarioActualizacion",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "ConfiguracionPermisosPerfil",
+      "table": "ConfiguracionPermisosPerfil",
+      "fields": [
+        {
+          "name": "userId",
+          "type": "String"
+        },
+        {
+          "name": "permisos",
+          "type": "String"
+        },
+        {
+          "name": "heredaPredeterminados",
+          "type": "Boolean"
+        },
+        {
+          "name": "revision",
+          "type": "Int"
+        },
+        {
+          "name": "usuarioActualizacionId",
+          "type": "String"
+        },
+        {
+          "name": "fechaActualizacion",
+          "type": "DateTime"
+        }
+      ],
+      "relations": [
+        {
+          "field": "perfil",
+          "target": "StaffProfile",
+          "cardinality": "many-to-one"
+        },
         {
           "field": "usuarioActualizacion",
           "target": "StaffProfile",

@@ -70,7 +70,7 @@ async function findEmployeeProfile(userId: string) {
     where: { userId },
     select: { role: true, displayName: true, active: true },
   })
-  return profile ? {...profile,permissions:profile.active?await loadPermissions(profile.role):[]} : null
+  return profile ? {...profile,permissions:profile.active?await loadPermissions(profile.role,userId):[]} : null
 }
 
 export function createAuthenticateEmployee(

@@ -23,6 +23,8 @@ model StaffProfile {
   configuraciones ConfiguracionTaller[]
   provisionesResponsable ProvisionCuenta[]
   permisosActualizados ConfiguracionPermisos[]
+  configuracionPermisosPerfil ConfiguracionPermisosPerfil? @relation("PerfilConPermisos")
+  permisosPerfilesActualizados ConfiguracionPermisosPerfil[] @relation("PermisosPerfilActualizados")
   userId                 String                    @id @db.Uuid
   role                   StaffRole
   displayName            String?                   @db.VarChar(150)
@@ -73,6 +75,17 @@ model ConfiguracionPermisos {
  revision Int @default(1)
  usuarioActualizacionId String @db.Uuid
  fechaActualizacion DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model ConfiguracionPermisosPerfil {
+  userId String @id @db.Uuid
+  perfil StaffProfile @relation("PerfilConPermisos", fields: [userId], references: [userId], onDelete: Cascade)
+  permisos String[]
+  heredaPredeterminados Boolean @default(false)
+  revision Int @default(1)
+  usuarioActualizacionId String @db.Uuid
+  usuarioActualizacion StaffProfile @relation("PermisosPerfilActualizados", fields: [usuarioActualizacionId], references: [userId], onDelete: Restrict)
+  fechaActualizacion DateTime @updatedAt @db.Timestamptz(3)
 }
 
 enum UnidadMedidaRepuesto {
