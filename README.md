@@ -69,7 +69,7 @@ Copy-Item backend/.env.example backend/.env
 Define `DATABASE_URL` en `backend/.env`, por ejemplo para PostgreSQL local:
 
 ```dotenv
-DATABASE_URL="postgresql://USUARIO:CONTRASENA@localhost:5432/claros_auto?schema=public"
+DATABASE_URL="<URL_DE_CONEXION_POSTGRESQL_LOCAL>"
 PORT=3000
 CORS_ORIGIN=http://localhost:5173
 SUPABASE_URL=https://TU_PROYECTO.supabase.co
@@ -201,6 +201,8 @@ El endpoint público de creación tiene un límite de 10 solicitudes cada 15 min
 ## Autenticación y permisos
 
 La página `/login` inicia sesión con correo y contraseña de Supabase Auth; el sistema no ofrece registro de empleados. Supabase guarda la sesión en `sessionStorage` (se elimina al cerrar la pestaña). Cada ruta privada envía el access token al API. Express valida identidad en Supabase y busca el rol en `StaffProfile`; nunca acepta roles desde el navegador ni desde metadatos editables.
+
+El frontend se publica como una SPA estática: una petición directa a `/admin` puede recibir el HTML público de arranque antes de que React evalúe la sesión. Ese shell no contiene datos privados; las operaciones administrativas pasan por rutas del backend que exigen un token válido y responden `401` sin sesión. Para comprobar este control desde un cliente HTTP, consulta [la guía de verificación del portal privado](docs/verificacion-portal-privado.md).
 
 | Rol             | Permisos actuales                                         |
 | --------------- | --------------------------------------------------------- |
