@@ -23,9 +23,9 @@ Configura secretos y variables en el panel del proveedor. No subas `.env` ni sec
 1. Usa Node.js 22 y npm 10 o posterior.
 2. Instala dependencias con `npm ci`, `npm ci --prefix frontend` y `npm ci --prefix backend`.
 3. Configura las tres variables Vite en el entorno de build.
-4. Ejecuta `npm --prefix frontend run build`; publica `frontend/dist` en el hosting estático.
-5. Configura fallback de rutas SPA hacia `/index.html` para rutas públicas de React Router. No configures una regla de caché que guarde páginas privadas como respuestas autenticadas.
-6. Activa HTTPS/TLS en el proveedor y configura redirección HTTP a HTTPS.
+4. Para exigir sesión antes de servir `/admin`, usa el Web Service descrito en `render.yaml`. Define las dos variables públicas de Supabase que el Blueprint solicita durante el build. El build instala dependencias de desarrollo para compilar Vite y arranca con `npm --prefix frontend run start:secure`. Añade el origen del nuevo Web Service a `CORS_ORIGIN` en el backend antes de probar el login.
+5. Dirige el dominio público del frontend al Web Service después de comprobar allí el login y las rutas privadas. El sitio estático anterior seguirá devolviendo `200` en `/admin` mientras reciba tráfico; no basta con fusionar el código para modificar su comportamiento.
+6. Activa HTTPS/TLS en el proveedor y configura redirección HTTP a HTTPS. En producción, el servidor usa una cookie de sesión `Secure` y `HttpOnly`.
 
 ## Backend y Supabase
 

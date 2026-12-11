@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: claros-auto-secure
+    runtime: node
+    buildCommand: npm ci --include=dev && npm --prefix frontend ci --include=dev && npm --prefix frontend run build
+    startCommand: npm --prefix frontend run start:secure
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: BACKEND_ORIGIN
+        value: https://is-claros-auto.onrender.com
+      - key: VITE_API_URL
+        value: https://is-claros-auto.onrender.com/api
+      - key: VITE_SERVER_GATED_ADMIN
+        value: 'true'
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false

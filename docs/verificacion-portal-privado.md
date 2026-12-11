@@ -22,6 +22,8 @@ curl.exe -i https://is-claros-auto.onrender.com/api/admin/citas
 
 La respuesta esperada incluye `HTTP/2 401` y el código `AUTHENTICATION_REQUIRED`.
 
-## Límite del alojamiento estático
+## Proteger también la ruta visual
 
-La ruta visual `/admin` no puede devolver `401` antes de servir el HTML mientras Render la aloje como sitio estático. Para proteger también esa respuesta inicial, el frontend tendría que pasar a un servidor o proxy que valide la sesión antes de entregar la aplicación. Las reglas de rewrite de un sitio estático no realizan esa validación.
+El frontend incluye `frontend/server.mjs` para ejecutarlo como Render Web Service. En ese modo, el login entrega al servidor un token de Supabase, que se guarda en una cookie `HttpOnly`, `Secure` y `SameSite=Lax`. Antes de servir `/admin` o una ruta hija, el servidor comprueba el token con `/api/auth/me`. Sin sesión válida responde `401` y muestra un enlace a `/login`; si el backend no está disponible responde `503`. No envía el HTML de la aplicación en esos casos.
+
+Este control se activa solo cuando el sitio público se sirve desde el Web Service. El Render Static Site actual seguirá respondiendo con el shell público hasta que su tráfico se migre. Consulta [despliegue](despliegue.md) para la configuración necesaria.
