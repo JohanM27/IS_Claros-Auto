@@ -36,6 +36,10 @@ jobs:
           npm ci --prefix frontend
           npm ci --prefix backend
 
+      - name: Generate coverage report
+        if: ${{ vars.SONAR_ORGANIZATION != '' && vars.SONAR_PROJECT_KEY != '' && env.SONAR_TOKEN != '' }}
+        run: npm run test:coverage
+
       - name: Analyze with SonarQube Cloud
         if: ${{ vars.SONAR_ORGANIZATION != '' && vars.SONAR_PROJECT_KEY != '' && env.SONAR_TOKEN != '' }}
         uses: SonarSource/sonarqube-scan-action@v8.3.0
@@ -49,6 +53,7 @@ jobs:
             -Dsonar.tests=frontend/src,backend/src
             -Dsonar.test.inclusions=**/*.test.ts,**/*.test.tsx
             -Dsonar.exclusions=backend/src/generated/**
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
 
       - name: Explain skipped analysis
         if: ${{ vars.SONAR_ORGANIZATION == '' || vars.SONAR_PROJECT_KEY == '' || env.SONAR_TOKEN == '' }}
