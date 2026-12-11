@@ -66,25 +66,11 @@ En PowerShell:
 Copy-Item backend/.env.example backend/.env
 ```
 
-Define `DATABASE_URL` en `backend/.env`, por ejemplo para PostgreSQL local:
-
-```dotenv
-DATABASE_URL="<URL_DE_CONEXION_POSTGRESQL_LOCAL>"
-PORT=3000
-CORS_ORIGIN=http://localhost:5173
-SUPABASE_URL=https://TU_PROYECTO.supabase.co
-SUPABASE_ANON_KEY=TU_CLAVE_PUBLICA_ANON_O_PUBLISHABLE
-```
+Define en `backend/.env` la conexión PostgreSQL, el puerto, el origen web permitido y las variables de Supabase indicadas en `backend/.env.example`. Sustituye los marcadores de la plantilla por tus propios valores locales.
 
 Usa credenciales propias fuera del control de versiones. Para proveedores administrados, usa el URL de conexión PostgreSQL que proporciona el proveedor y sus parámetros TLS/pooling. `DATABASE_URL` solo se usa en el backend. El cliente web usa `VITE_API_URL=/api` y el proxy de Vite reenvía esas rutas a `http://localhost:3000` durante el desarrollo.
 
-Configura también `frontend/.env` (copia `frontend/.env.example`) con:
-
-```dotenv
-VITE_API_URL=/api
-VITE_SUPABASE_URL=https://TU_PROYECTO.supabase.co
-VITE_SUPABASE_ANON_KEY=TU_CLAVE_PUBLICA_ANON_O_PUBLISHABLE
-```
+Configura también `frontend/.env` a partir de `frontend/.env.example` y sustituye los marcadores de la plantilla. El frontend usa `/api` como ruta de desarrollo y el proxy de Vite la reenvía al backend.
 
 La clave anon/publishable es pública y puede estar en el bundle del navegador; nunca uses `service_role` en el frontend. `SUPABASE_ANON_KEY` en el backend es la misma clave pública para llamar a Auth. No compartas `DATABASE_URL` ni contraseñas.
 
