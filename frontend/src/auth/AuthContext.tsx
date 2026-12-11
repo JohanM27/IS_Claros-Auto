@@ -23,6 +23,23 @@ type AuthContextValue = {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
+const serverGatedAdmin = import.meta.env.VITE_SERVER_GATED_ADMIN === 'true'
+
+async function syncPortalSession(accessToken: string) {
+  if (!serverGatedAdmin) return
+  const response = await fetch('/internal/session', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}` },
+    credentials: 'same-origin',
+  })
+  if (response.status !== 204) throw new Error('No se pudo abrir la sesión del portal. Intenta de nuevo.')
+}
+
+async function clearPortalSession() {
+  if (!serverGatedAdmin) return
+  const response = await fetch('/internal/session', { method: 'DELETE', credentials: 'same-origin' })
+  if (response.status !== 204) throw new Error('No se pudo cerrar la sesión del portal. Intenta de nuevo.')
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
@@ -97,6 +114,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const userId = session?.user.id
   const accessToken = session?.access_token
   useEffect(() => {
+    if (!accessToken) return
+    void syncPortalSession(accessToken).catch(() => {
+      // El servidor seguirá denegando /admin si el intercambio falla.
+    })
+  }, [accessToken])
+  useEffect(() => {
     if (!userId || !accessToken || identityCacheState.has(userId)) return
     let active = true
     void loadEmployeeIdentity(userId, accessToken)
@@ -169,6 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (identity.role !== 'ADMINISTRADOR' && identity.role !== 'RECEPCIONISTA') {
         throw new ApiError('Rol sin acceso al sistema.', 403)
       }
+      await syncPortalSession(accessToken)
       setEmployeeState({ userId: data.user.id, identity, loading: false })
     } catch (cause) {
       await supabase.auth.signOut()
@@ -183,6 +207,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     if (!supabase) return
+    await clearPortalSession()
     const { error } = await supabase.auth.signOut()
     if (error) throw new Error('No se pudo cerrar la sesión. Intenta de nuevo.')
     identityCache.current.clear()
