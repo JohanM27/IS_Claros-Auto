@@ -1,0 +1,2796 @@
+{
+  "generado_at": "2026-12-11T21:50:30.834Z",
+  "motor": "postgres",
+  "tablas": [
+    {
+      "nombre": "Appointment",
+      "filas": 7,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "customerId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "vehicleId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "serviceId",
+          "tipo": "text",
+          "nulo": false
+        },
+        {
+          "nombre": "requestedAt",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "notes",
+          "tipo": "character varying(1000)",
+          "nulo": true
+        },
+        {
+          "nombre": "status",
+          "tipo": "\"AppointmentStatus\"",
+          "nulo": false
+        },
+        {
+          "nombre": "lookupTokenHash",
+          "tipo": "character(64)",
+          "nulo": false
+        },
+        {
+          "nombre": "createdAt",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "durationMinutes",
+          "tipo": "integer",
+          "nulo": false
+        },
+        {
+          "nombre": "reservationKey",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "reservationHash",
+          "tipo": "character(64)",
+          "nulo": true
+        }
+      ],
+      "indices": [
+        "Appointment_customerId_idx",
+        "Appointment_pkey",
+        "Appointment_reservationKey_key",
+        "Appointment_serviceId_idx",
+        "Appointment_status_requestedAt_idx",
+        "Appointment_vehicleId_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "customerId",
+          "referencia": "Customer.id"
+        },
+        {
+          "columna": "serviceId",
+          "referencia": "Service.id"
+        },
+        {
+          "columna": "vehicleId",
+          "referencia": "Vehicle.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "ArqueoCaja",
+      "filas": 0,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "sesionCajaId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "numeroArqueo",
+          "tipo": "character varying(20)",
+          "nulo": false
+        },
+        {
+          "nombre": "usuarioRegistroId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "fondoInicial",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "totalIngresos",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "totalEgresos",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "saldoEsperado",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "efectivoContado",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "diferencia",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "resultado",
+          "tipo": "\"ResultadoArqueoCaja\"",
+          "nulo": false
+        },
+        {
+          "nombre": "observaciones",
+          "tipo": "character varying(2000)",
+          "nulo": true
+        },
+        {
+          "nombre": "versionMovimientos",
+          "tipo": "character(64)",
+          "nulo": false
+        },
+        {
+          "nombre": "cantidadMovimientos",
+          "tipo": "integer",
+          "nulo": false
+        },
+        {
+          "nombre": "claveIdempotencia",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "huellaSolicitud",
+          "tipo": "character(64)",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaRegistro",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "ArqueoCaja_claveIdempotencia_key",
+        "ArqueoCaja_numeroArqueo_key",
+        "ArqueoCaja_pkey",
+        "ArqueoCaja_resultado_fechaRegistro_idx",
+        "ArqueoCaja_sesionCajaId_fechaRegistro_idx",
+        "ArqueoCaja_usuarioRegistroId_fechaRegistro_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "sesionCajaId",
+          "referencia": "SesionCaja.id"
+        },
+        {
+          "columna": "usuarioRegistroId",
+          "referencia": "StaffProfile.userId"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "Caja",
+      "filas": 1,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "codigo",
+          "tipo": "character varying(30)",
+          "nulo": false
+        },
+        {
+          "nombre": "nombre",
+          "tipo": "character varying(120)",
+          "nulo": false
+        },
+        {
+          "nombre": "descripcion",
+          "tipo": "character varying(500)",
+          "nulo": true
+        },
+        {
+          "nombre": "activo",
+          "tipo": "boolean",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCreacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaActualizacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "Caja_activo_nombre_idx",
+        "Caja_codigo_key",
+        "Caja_pkey"
+      ],
+      "relaciones": [],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "CategoriaRepuesto",
+      "filas": 1,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "nombre",
+          "tipo": "character varying(150)",
+          "nulo": false
+        },
+        {
+          "nombre": "nombreNormalizado",
+          "tipo": "character varying(150)",
+          "nulo": false
+        },
+        {
+          "nombre": "descripcion",
+          "tipo": "character varying(1000)",
+          "nulo": true
+        },
+        {
+          "nombre": "activo",
+          "tipo": "boolean",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCreacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaActualizacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "CategoriaRepuesto_activo_nombre_idx",
+        "CategoriaRepuesto_nombreNormalizado_key",
+        "CategoriaRepuesto_pkey"
+      ],
+      "relaciones": [],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "ConfiguracionComercial",
+      "filas": 0,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "character varying(20)",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "nombre",
+          "tipo": "character varying(150)",
+          "nulo": false
+        },
+        {
+          "nombre": "rtn",
+          "tipo": "character varying(30)",
+          "nulo": true
+        },
+        {
+          "nombre": "direccion",
+          "tipo": "character varying(500)",
+          "nulo": true
+        },
+        {
+          "nombre": "telefono",
+          "tipo": "character varying(50)",
+          "nulo": true
+        },
+        {
+          "nombre": "correo",
+          "tipo": "character varying(254)",
+          "nulo": true
+        },
+        {
+          "nombre": "mensajePie",
+          "tipo": "character varying(500)",
+          "nulo": true
+        },
+        {
+          "nombre": "actualizadoPor",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "actualizadoEn",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "ConfiguracionComercial_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "actualizadoPor",
+          "referencia": "StaffProfile.userId"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "ConfiguracionPermisos",
+      "filas": 0,
+      "columnas": [
+        {
+          "nombre": "rol",
+          "tipo": "character varying(30)",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "revocados",
+          "tipo": "text[]",
+          "nulo": false
+        },
+        {
+          "nombre": "revision",
+          "tipo": "integer",
+          "nulo": false
+        },
+        {
+          "nombre": "usuarioActualizacionId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaActualizacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "ConfiguracionPermisos_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "usuarioActualizacionId",
+          "referencia": "StaffProfile.userId"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "ConfiguracionPermisosPerfil",
+      "filas": 0,
+      "columnas": [
+        {
+          "nombre": "userId",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "permisos",
+          "tipo": "text[]",
+          "nulo": false
+        },
+        {
+          "nombre": "heredaPredeterminados",
+          "tipo": "boolean",
+          "nulo": false
+        },
+        {
+          "nombre": "revision",
+          "tipo": "integer",
+          "nulo": false
+        },
+        {
+          "nombre": "usuarioActualizacionId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaActualizacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "ConfiguracionPermisosPerfil_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "userId",
+          "referencia": "StaffProfile.userId"
+        },
+        {
+          "columna": "usuarioActualizacionId",
+          "referencia": "StaffProfile.userId"
+        }
+      ],
+      "politicas_rls": [
+        "permission_profile_select_own"
+      ]
+    },
+    {
+      "nombre": "ConfiguracionTaller",
+      "filas": 1,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "character varying(20)",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "datos",
+          "tipo": "jsonb",
+          "nulo": false
+        },
+        {
+          "nombre": "revision",
+          "tipo": "integer",
+          "nulo": false
+        },
+        {
+          "nombre": "usuarioActualizacionId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCreacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaActualizacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "ConfiguracionTaller_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "usuarioActualizacionId",
+          "referencia": "StaffProfile.userId"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "ConteoEfectivo",
+      "filas": 0,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "sesionCajaId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "arqueoCajaId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "tipoConteo",
+          "tipo": "\"TipoConteoEfectivo\"",
+          "nulo": false
+        },
+        {
+          "nombre": "tipoDenominacion",
+          "tipo": "\"TipoDenominacionEfectivo\"",
+          "nulo": false
+        },
+        {
+          "nombre": "denominacion",
+          "tipo": "numeric(8,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "cantidad",
+          "tipo": "integer",
+          "nulo": false
+        },
+        {
+          "nombre": "subtotal",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaRegistro",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "ConteoEfectivo_apertura_denominacion_key",
+        "ConteoEfectivo_arqueoCajaId_idx",
+        "ConteoEfectivo_arqueo_denominacion_key",
+        "ConteoEfectivo_pkey",
+        "ConteoEfectivo_sesionCajaId_tipoConteo_fechaRegistro_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "arqueoCajaId",
+          "referencia": "ArqueoCaja.id"
+        },
+        {
+          "columna": "sesionCajaId",
+          "referencia": "SesionCaja.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "Customer",
+      "filas": 7,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "name",
+          "tipo": "character varying(150)",
+          "nulo": false
+        },
+        {
+          "nombre": "phone",
+          "tipo": "character varying(30)",
+          "nulo": false
+        },
+        {
+          "nombre": "email",
+          "tipo": "character varying(254)",
+          "nulo": true
+        },
+        {
+          "nombre": "createdAt",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "Customer_phone_idx",
+        "Customer_pkey"
+      ],
+      "relaciones": [],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "DetalleVenta",
+      "filas": 4,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "ventaId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "tipoDetalle",
+          "tipo": "\"TipoDetalleVenta\"",
+          "nulo": false
+        },
+        {
+          "nombre": "repuestoId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "ordenTrabajoRepuestoId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "trabajoRealizadoId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "skuHistorico",
+          "tipo": "character varying(20)",
+          "nulo": true
+        },
+        {
+          "nombre": "descripcionHistorica",
+          "tipo": "character varying(300)",
+          "nulo": false
+        },
+        {
+          "nombre": "unidadMedidaHistorica",
+          "tipo": "character varying(30)",
+          "nulo": true
+        },
+        {
+          "nombre": "cantidad",
+          "tipo": "numeric(12,3)",
+          "nulo": false
+        },
+        {
+          "nombre": "precioUnitario",
+          "tipo": "numeric(12,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "costoUnitarioReferencia",
+          "tipo": "numeric(12,2)",
+          "nulo": true
+        },
+        {
+          "nombre": "descuento",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "impuesto",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "subtotal",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCreacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "DetalleVenta_ordenTrabajoRepuestoId_idx",
+        "DetalleVenta_pkey",
+        "DetalleVenta_repuestoId_idx",
+        "DetalleVenta_trabajoRealizadoId_idx",
+        "DetalleVenta_ventaId_fechaCreacion_id_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "ordenTrabajoRepuestoId",
+          "referencia": "OrdenTrabajoRepuesto.id"
+        },
+        {
+          "columna": "repuestoId",
+          "referencia": "Repuesto.id"
+        },
+        {
+          "columna": "trabajoRealizadoId",
+          "referencia": "TrabajoRealizado.id"
+        },
+        {
+          "columna": "ventaId",
+          "referencia": "Venta.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "DiagnosticoOrden",
+      "filas": 1,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "ordenTrabajoId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "diagnostico",
+          "tipo": "character varying(4000)",
+          "nulo": false
+        },
+        {
+          "nombre": "causaIdentificada",
+          "tipo": "character varying(2000)",
+          "nulo": true
+        },
+        {
+          "nombre": "recomendaciones",
+          "tipo": "character varying(2000)",
+          "nulo": true
+        },
+        {
+          "nombre": "observaciones",
+          "tipo": "character varying(2000)",
+          "nulo": true
+        },
+        {
+          "nombre": "usuarioRegistroId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "usuarioActualizacionId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaDiagnostico",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCreacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaActualizacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "DiagnosticoOrden_ordenTrabajoId_key",
+        "DiagnosticoOrden_pkey",
+        "DiagnosticoOrden_usuarioActualizacionId_idx",
+        "DiagnosticoOrden_usuarioRegistroId_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "ordenTrabajoId",
+          "referencia": "WorkOrder.id"
+        },
+        {
+          "columna": "usuarioActualizacionId",
+          "referencia": "StaffProfile.userId"
+        },
+        {
+          "columna": "usuarioRegistroId",
+          "referencia": "StaffProfile.userId"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "DiagnosticoOrdenHistory",
+      "filas": 0,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "diagnosticoOrdenId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "diagnostico",
+          "tipo": "character varying(4000)",
+          "nulo": false
+        },
+        {
+          "nombre": "causaIdentificada",
+          "tipo": "character varying(2000)",
+          "nulo": true
+        },
+        {
+          "nombre": "recomendaciones",
+          "tipo": "character varying(2000)",
+          "nulo": true
+        },
+        {
+          "nombre": "observaciones",
+          "tipo": "character varying(2000)",
+          "nulo": true
+        },
+        {
+          "nombre": "usuarioId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCambio",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "DiagnosticoOrdenHistory_diagnosticoOrdenId_fechaCambio_idx",
+        "DiagnosticoOrdenHistory_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "diagnosticoOrdenId",
+          "referencia": "DiagnosticoOrden.id"
+        },
+        {
+          "columna": "usuarioId",
+          "referencia": "StaffProfile.userId"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "DocumentoComercial",
+      "filas": 0,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "tipo",
+          "tipo": "\"TipoDocumentoComercial\"",
+          "nulo": false
+        },
+        {
+          "nombre": "ventaId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "operacionCobroId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "creadoPor",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "contenido",
+          "tipo": "jsonb",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCreacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "DocumentoComercial_operacionCobroId_fechaCreacion_idx",
+        "DocumentoComercial_payment_receipt_key",
+        "DocumentoComercial_pkey",
+        "DocumentoComercial_tipo_fechaCreacion_idx",
+        "DocumentoComercial_ventaId_fechaCreacion_idx",
+        "DocumentoComercial_venta_receipt_key"
+      ],
+      "relaciones": [
+        {
+          "columna": "creadoPor",
+          "referencia": "StaffProfile.userId"
+        },
+        {
+          "columna": "operacionCobroId",
+          "referencia": "OperacionCobro.id"
+        },
+        {
+          "columna": "ventaId",
+          "referencia": "Venta.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "MovimientoCaja",
+      "filas": 2,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "sesionCajaId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "tipoMovimiento",
+          "tipo": "\"TipoMovimientoCaja\"",
+          "nulo": false
+        },
+        {
+          "nombre": "concepto",
+          "tipo": "\"ConceptoMovimientoCaja\"",
+          "nulo": false
+        },
+        {
+          "nombre": "monto",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "moneda",
+          "tipo": "character(3)",
+          "nulo": false
+        },
+        {
+          "nombre": "referencia",
+          "tipo": "character varying(150)",
+          "nulo": true
+        },
+        {
+          "nombre": "observaciones",
+          "tipo": "character varying(1000)",
+          "nulo": true
+        },
+        {
+          "nombre": "ventaId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "operacionCobroId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "pagoId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "usuarioRegistroId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "movimientoOrigenId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "claveIdempotencia",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "huellaSolicitud",
+          "tipo": "character(64)",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaRegistro",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "MovimientoCaja_claveIdempotencia_key",
+        "MovimientoCaja_concepto_fechaRegistro_idx",
+        "MovimientoCaja_operacionCobroId_idx",
+        "MovimientoCaja_pagoId_key",
+        "MovimientoCaja_pkey",
+        "MovimientoCaja_sesionCajaId_fechaRegistro_id_idx",
+        "MovimientoCaja_tipoMovimiento_fechaRegistro_idx",
+        "MovimientoCaja_usuarioRegistroId_fechaRegistro_idx",
+        "MovimientoCaja_ventaId_fechaRegistro_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "movimientoOrigenId",
+          "referencia": "MovimientoCaja.id"
+        },
+        {
+          "columna": "operacionCobroId",
+          "referencia": "OperacionCobro.id"
+        },
+        {
+          "columna": "pagoId",
+          "referencia": "Pago.id"
+        },
+        {
+          "columna": "sesionCajaId",
+          "referencia": "SesionCaja.id"
+        },
+        {
+          "columna": "usuarioRegistroId",
+          "referencia": "StaffProfile.userId"
+        },
+        {
+          "columna": "ventaId",
+          "referencia": "Venta.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "MovimientoInventario",
+      "filas": 4,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "repuestoId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "tipoMovimiento",
+          "tipo": "\"TipoMovimientoInventario\"",
+          "nulo": false
+        },
+        {
+          "nombre": "motivo",
+          "tipo": "\"MotivoMovimientoInventario\"",
+          "nulo": false
+        },
+        {
+          "nombre": "cantidad",
+          "tipo": "numeric(12,3)",
+          "nulo": false
+        },
+        {
+          "nombre": "stockAnterior",
+          "tipo": "numeric(12,3)",
+          "nulo": false
+        },
+        {
+          "nombre": "stockPosterior",
+          "tipo": "numeric(12,3)",
+          "nulo": false
+        },
+        {
+          "nombre": "costoUnitario",
+          "tipo": "numeric(12,2)",
+          "nulo": true
+        },
+        {
+          "nombre": "costoTotal",
+          "tipo": "numeric(14,2)",
+          "nulo": true
+        },
+        {
+          "nombre": "costoEstimado",
+          "tipo": "boolean",
+          "nulo": false
+        },
+        {
+          "nombre": "referencia",
+          "tipo": "character varying(120)",
+          "nulo": true
+        },
+        {
+          "nombre": "observaciones",
+          "tipo": "character varying(1000)",
+          "nulo": true
+        },
+        {
+          "nombre": "usuarioId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "movimientoOrigenId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "claveIdempotencia",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "huellaSolicitud",
+          "tipo": "character(64)",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCreacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "repuestoOrdenId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "operacionId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "ventaId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "detalleVentaId",
+          "tipo": "uuid",
+          "nulo": true
+        }
+      ],
+      "indices": [
+        "MovimientoInventario_claveIdempotencia_key",
+        "MovimientoInventario_detalleVentaId_key",
+        "MovimientoInventario_historial_fecha_id_idx",
+        "MovimientoInventario_kardex_producto_fecha_id_idx",
+        "MovimientoInventario_motivo_fechaCreacion_idx",
+        "MovimientoInventario_operacion_idx",
+        "MovimientoInventario_pkey",
+        "MovimientoInventario_repuestoId_fechaCreacion_idx",
+        "MovimientoInventario_repuestoOrden_fecha_idx",
+        "MovimientoInventario_repuesto_inventario_inicial_key",
+        "MovimientoInventario_tipoMovimiento_fechaCreacion_idx",
+        "MovimientoInventario_usuarioId_fechaCreacion_idx",
+        "MovimientoInventario_ventaId_fechaCreacion_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "detalleVentaId",
+          "referencia": "DetalleVenta.id"
+        },
+        {
+          "columna": "movimientoOrigenId",
+          "referencia": "MovimientoInventario.id"
+        },
+        {
+          "columna": "operacionId",
+          "referencia": "OperacionInventarioOrden.id"
+        },
+        {
+          "columna": "repuestoId",
+          "referencia": "Repuesto.id"
+        },
+        {
+          "columna": "repuestoOrdenId",
+          "referencia": "OrdenTrabajoRepuesto.id"
+        },
+        {
+          "columna": "usuarioId",
+          "referencia": "StaffProfile.userId"
+        },
+        {
+          "columna": "ventaId",
+          "referencia": "Venta.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "OperacionCobro",
+      "filas": 3,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "numeroCobro",
+          "tipo": "character varying(20)",
+          "nulo": false
+        },
+        {
+          "nombre": "ventaId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "efectivoRecibido",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "cambioEntregado",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "observaciones",
+          "tipo": "character varying(1000)",
+          "nulo": true
+        },
+        {
+          "nombre": "usuarioRegistroId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "claveIdempotencia",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "huellaSolicitud",
+          "tipo": "character(64)",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaRegistro",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "OperacionCobro_claveIdempotencia_key",
+        "OperacionCobro_id_ventaId_usuarioRegistroId_key",
+        "OperacionCobro_numeroCobro_key",
+        "OperacionCobro_pkey",
+        "OperacionCobro_usuarioRegistroId_fechaRegistro_idx",
+        "OperacionCobro_ventaId_fechaRegistro_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "usuarioRegistroId",
+          "referencia": "StaffProfile.userId"
+        },
+        {
+          "columna": "ventaId",
+          "referencia": "Venta.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "OperacionInventarioOrden",
+      "filas": 1,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "ordenTrabajoId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "usuarioId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "tipo",
+          "tipo": "\"TipoOperacionInventarioOrden\"",
+          "nulo": false
+        },
+        {
+          "nombre": "idempotencyKey",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "requestHash",
+          "tipo": "character(64)",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCreacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "OperacionInventarioOrden_idempotencyKey_key",
+        "OperacionInventarioOrden_orden_fecha_idx",
+        "OperacionInventarioOrden_pkey",
+        "OperacionInventarioOrden_usuario_fecha_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "ordenTrabajoId",
+          "referencia": "WorkOrder.id"
+        },
+        {
+          "columna": "usuarioId",
+          "referencia": "StaffProfile.userId"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "OrdenTrabajoRepuesto",
+      "filas": 1,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "ordenTrabajoId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "repuestoId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "skuHistorico",
+          "tipo": "character varying(20)",
+          "nulo": false
+        },
+        {
+          "nombre": "nombreHistorico",
+          "tipo": "character varying(180)",
+          "nulo": false
+        },
+        {
+          "nombre": "numeroParteHistorico",
+          "tipo": "character varying(100)",
+          "nulo": true
+        },
+        {
+          "nombre": "unidadMedidaHistorica",
+          "tipo": "\"UnidadMedidaRepuesto\"",
+          "nulo": false
+        },
+        {
+          "nombre": "cantidad",
+          "tipo": "numeric(12,3)",
+          "nulo": false
+        },
+        {
+          "nombre": "precioUnitario",
+          "tipo": "numeric(12,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "costoUnitarioReferencia",
+          "tipo": "numeric(12,2)",
+          "nulo": true
+        },
+        {
+          "nombre": "observaciones",
+          "tipo": "character varying(1000)",
+          "nulo": true
+        },
+        {
+          "nombre": "usuarioRegistroId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "usuarioActualizacionId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "activo",
+          "tipo": "boolean",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaRetiro",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": true
+        },
+        {
+          "nombre": "fechaCreacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaActualizacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "estadoInventario",
+          "tipo": "\"EstadoInventarioOrdenRepuesto\"",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "OrdenTrabajoRepuesto_orden_activo_fecha_idx",
+        "OrdenTrabajoRepuesto_pkey",
+        "OrdenTrabajoRepuesto_repuesto_activo_idx",
+        "OrdenTrabajoRepuesto_unico_pendiente_idx",
+        "OrdenTrabajoRepuesto_usuarioActualizacion_idx",
+        "OrdenTrabajoRepuesto_usuarioRegistro_fecha_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "ordenTrabajoId",
+          "referencia": "WorkOrder.id"
+        },
+        {
+          "columna": "repuestoId",
+          "referencia": "Repuesto.id"
+        },
+        {
+          "columna": "usuarioActualizacionId",
+          "referencia": "StaffProfile.userId"
+        },
+        {
+          "columna": "usuarioRegistroId",
+          "referencia": "StaffProfile.userId"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "OrdenTrabajoRepuestoSolicitud",
+      "filas": 2,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "repuestoOrdenId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "idempotencyKey",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "requestHash",
+          "tipo": "character(64)",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCreacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "OrdenTrabajoRepuestoSolicitud_idempotencyKey_key",
+        "OrdenTrabajoRepuestoSolicitud_pkey",
+        "OrdenTrabajoRepuestoSolicitud_repuestoOrden_fecha_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "repuestoOrdenId",
+          "referencia": "OrdenTrabajoRepuesto.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "Pago",
+      "filas": 3,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "ventaId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "operacionCobroId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "numeroPago",
+          "tipo": "integer",
+          "nulo": false
+        },
+        {
+          "nombre": "metodoPago",
+          "tipo": "\"MetodoPago\"",
+          "nulo": false
+        },
+        {
+          "nombre": "monto",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "moneda",
+          "tipo": "character(3)",
+          "nulo": false
+        },
+        {
+          "nombre": "referencia",
+          "tipo": "character varying(150)",
+          "nulo": true
+        },
+        {
+          "nombre": "entidadBancaria",
+          "tipo": "character varying(120)",
+          "nulo": true
+        },
+        {
+          "nombre": "observaciones",
+          "tipo": "character varying(1000)",
+          "nulo": true
+        },
+        {
+          "nombre": "usuarioRegistroId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaRegistro",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "Pago_fechaRegistro_idx",
+        "Pago_metodoPago_fechaRegistro_idx",
+        "Pago_operacionCobroId_numeroPago_key",
+        "Pago_pkey",
+        "Pago_usuarioRegistroId_fechaRegistro_idx",
+        "Pago_ventaId_fechaRegistro_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "operacionCobroId",
+          "referencia": "OperacionCobro.id"
+        },
+        {
+          "columna": "usuarioRegistroId",
+          "referencia": "StaffProfile.userId"
+        },
+        {
+          "columna": "ventaId",
+          "referencia": "Venta.id"
+        },
+        {
+          "columna": "ventaId",
+          "referencia": "OperacionCobro.ventaId"
+        },
+        {
+          "columna": "usuarioRegistroId",
+          "referencia": "OperacionCobro.usuarioRegistroId"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "ProvisionCuenta",
+      "filas": 3,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "email",
+          "tipo": "character varying(254)",
+          "nulo": false
+        },
+        {
+          "nombre": "datos",
+          "tipo": "jsonb",
+          "nulo": false
+        },
+        {
+          "nombre": "estado",
+          "tipo": "character varying(30)",
+          "nulo": false
+        },
+        {
+          "nombre": "authUserId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "responsableId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "createdAt",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "updatedAt",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "ProvisionCuenta_email_key",
+        "ProvisionCuenta_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "responsableId",
+          "referencia": "StaffProfile.userId"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "Repuesto",
+      "filas": 1,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "sku",
+          "tipo": "character varying(20)",
+          "nulo": false
+        },
+        {
+          "nombre": "codigoBarras",
+          "tipo": "character varying(80)",
+          "nulo": true
+        },
+        {
+          "nombre": "nombre",
+          "tipo": "character varying(180)",
+          "nulo": false
+        },
+        {
+          "nombre": "descripcion",
+          "tipo": "character varying(2000)",
+          "nulo": true
+        },
+        {
+          "nombre": "categoriaId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "marca",
+          "tipo": "character varying(100)",
+          "nulo": true
+        },
+        {
+          "nombre": "numeroParte",
+          "tipo": "character varying(100)",
+          "nulo": true
+        },
+        {
+          "nombre": "unidadMedida",
+          "tipo": "\"UnidadMedidaRepuesto\"",
+          "nulo": false
+        },
+        {
+          "nombre": "precioCompra",
+          "tipo": "numeric(12,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "precioVenta",
+          "tipo": "numeric(12,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "stockActual",
+          "tipo": "numeric(12,3)",
+          "nulo": false
+        },
+        {
+          "nombre": "stockMinimo",
+          "tipo": "numeric(12,3)",
+          "nulo": false
+        },
+        {
+          "nombre": "activo",
+          "tipo": "boolean",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCreacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaActualizacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "claveIdempotencia",
+          "tipo": "uuid",
+          "nulo": true
+        }
+      ],
+      "indices": [
+        "Repuesto_activo_nombre_idx",
+        "Repuesto_categoriaId_activo_idx",
+        "Repuesto_claveIdempotencia_key",
+        "Repuesto_codigoBarras_key",
+        "Repuesto_pkey",
+        "Repuesto_sku_key"
+      ],
+      "relaciones": [
+        {
+          "columna": "categoriaId",
+          "referencia": "CategoriaRepuesto.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "Service",
+      "filas": 6,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "text",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "slug",
+          "tipo": "character varying(80)",
+          "nulo": false
+        },
+        {
+          "nombre": "name",
+          "tipo": "character varying(120)",
+          "nulo": false
+        },
+        {
+          "nombre": "description",
+          "tipo": "character varying(500)",
+          "nulo": false
+        },
+        {
+          "nombre": "isActive",
+          "tipo": "boolean",
+          "nulo": false
+        },
+        {
+          "nombre": "createdAt",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "Service_isActive_idx",
+        "Service_pkey",
+        "Service_slug_key"
+      ],
+      "relaciones": [],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "SesionCaja",
+      "filas": 2,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "cajaId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "numeroSesion",
+          "tipo": "character varying(20)",
+          "nulo": false
+        },
+        {
+          "nombre": "usuarioAperturaId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "usuarioCierreId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "usuarioAutorizacionCierreId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "fondoInicial",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "estado",
+          "tipo": "\"EstadoSesionCaja\"",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaApertura",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCierre",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": true
+        },
+        {
+          "nombre": "saldoEsperadoCierre",
+          "tipo": "numeric(14,2)",
+          "nulo": true
+        },
+        {
+          "nombre": "efectivoContadoCierre",
+          "tipo": "numeric(14,2)",
+          "nulo": true
+        },
+        {
+          "nombre": "diferenciaCierre",
+          "tipo": "numeric(14,2)",
+          "nulo": true
+        },
+        {
+          "nombre": "observacionesApertura",
+          "tipo": "character varying(1000)",
+          "nulo": true
+        },
+        {
+          "nombre": "observacionesCierre",
+          "tipo": "character varying(2000)",
+          "nulo": true
+        },
+        {
+          "nombre": "claveIdempotencia",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "huellaSolicitud",
+          "tipo": "character(64)",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCreacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaActualizacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "claveIdempotenciaCierre",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "huellaSolicitudCierre",
+          "tipo": "character(64)",
+          "nulo": true
+        }
+      ],
+      "indices": [
+        "SesionCaja_cajaId_fechaApertura_idx",
+        "SesionCaja_claveIdempotenciaCierre_key",
+        "SesionCaja_claveIdempotencia_key",
+        "SesionCaja_estado_fechaApertura_idx",
+        "SesionCaja_numeroSesion_key",
+        "SesionCaja_pkey",
+        "SesionCaja_una_abierta_por_caja",
+        "SesionCaja_usuarioAperturaId_fechaApertura_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "cajaId",
+          "referencia": "Caja.id"
+        },
+        {
+          "columna": "usuarioAperturaId",
+          "referencia": "StaffProfile.userId"
+        },
+        {
+          "columna": "usuarioAutorizacionCierreId",
+          "referencia": "StaffProfile.userId"
+        },
+        {
+          "columna": "usuarioCierreId",
+          "referencia": "StaffProfile.userId"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "StaffProfile",
+      "filas": 4,
+      "columnas": [
+        {
+          "nombre": "userId",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "role",
+          "tipo": "\"StaffRole\"",
+          "nulo": false
+        },
+        {
+          "nombre": "displayName",
+          "tipo": "character varying(150)",
+          "nulo": true
+        },
+        {
+          "nombre": "createdAt",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "updatedAt",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "firstName",
+          "tipo": "character varying(80)",
+          "nulo": true
+        },
+        {
+          "nombre": "lastName",
+          "tipo": "character varying(80)",
+          "nulo": true
+        },
+        {
+          "nombre": "email",
+          "tipo": "character varying(254)",
+          "nulo": true
+        },
+        {
+          "nombre": "phone",
+          "tipo": "character varying(30)",
+          "nulo": true
+        },
+        {
+          "nombre": "active",
+          "tipo": "boolean",
+          "nulo": false
+        },
+        {
+          "nombre": "invitationStatus",
+          "tipo": "character varying(30)",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "StaffProfile_email_key",
+        "StaffProfile_pkey"
+      ],
+      "relaciones": [
+        {
+          "columna": "userId",
+          "referencia": "users.id"
+        }
+      ],
+      "politicas_rls": [
+        "staffprofile_select_own"
+      ]
+    },
+    {
+      "nombre": "TrabajoRealizado",
+      "filas": 1,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "ordenTrabajoId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "nombre",
+          "tipo": "character varying(150)",
+          "nulo": false
+        },
+        {
+          "nombre": "descripcion",
+          "tipo": "character varying(2000)",
+          "nulo": true
+        },
+        {
+          "nombre": "cantidad",
+          "tipo": "numeric(10,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "precioUnitario",
+          "tipo": "numeric(12,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "mecanicoResponsable",
+          "tipo": "character varying(150)",
+          "nulo": true
+        },
+        {
+          "nombre": "usuarioRegistroId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "usuarioActualizacionId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "idempotencyKey",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "requestHash",
+          "tipo": "character(64)",
+          "nulo": false
+        },
+        {
+          "nombre": "activo",
+          "tipo": "boolean",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaRetiro",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": true
+        },
+        {
+          "nombre": "fechaCreacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaActualizacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "TrabajoRealizado_idempotencyKey_key",
+        "TrabajoRealizado_ordenTrabajoId_activo_fechaCreacion_idx",
+        "TrabajoRealizado_pkey",
+        "TrabajoRealizado_usuarioActualizacionId_idx",
+        "TrabajoRealizado_usuarioRegistroId_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "ordenTrabajoId",
+          "referencia": "WorkOrder.id"
+        },
+        {
+          "columna": "usuarioActualizacionId",
+          "referencia": "StaffProfile.userId"
+        },
+        {
+          "columna": "usuarioRegistroId",
+          "referencia": "StaffProfile.userId"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "Vehicle",
+      "filas": 7,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "customerId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "make",
+          "tipo": "character varying(80)",
+          "nulo": false
+        },
+        {
+          "nombre": "model",
+          "tipo": "character varying(100)",
+          "nulo": false
+        },
+        {
+          "nombre": "year",
+          "tipo": "smallint",
+          "nulo": false
+        },
+        {
+          "nombre": "plate",
+          "tipo": "character varying(20)",
+          "nulo": true
+        },
+        {
+          "nombre": "createdAt",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "Vehicle_customerId_idx",
+        "Vehicle_pkey",
+        "Vehicle_plate_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "customerId",
+          "referencia": "Customer.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "Venta",
+      "filas": 3,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "numeroVenta",
+          "tipo": "character varying(20)",
+          "nulo": false
+        },
+        {
+          "nombre": "tipoVenta",
+          "tipo": "\"TipoVenta\"",
+          "nulo": false
+        },
+        {
+          "nombre": "clienteId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "ordenTrabajoId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "usuarioRegistroId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "estado",
+          "tipo": "\"EstadoVenta\"",
+          "nulo": false
+        },
+        {
+          "nombre": "moneda",
+          "tipo": "character(3)",
+          "nulo": false
+        },
+        {
+          "nombre": "subtotal",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "descuentoTotal",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "impuestoTotal",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "total",
+          "tipo": "numeric(14,2)",
+          "nulo": false
+        },
+        {
+          "nombre": "observaciones",
+          "tipo": "character varying(2000)",
+          "nulo": true
+        },
+        {
+          "nombre": "fechaCreacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaActualizacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaConfirmacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": true
+        },
+        {
+          "nombre": "fechaAnulacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": true
+        },
+        {
+          "nombre": "motivoAnulacion",
+          "tipo": "character varying(1000)",
+          "nulo": true
+        },
+        {
+          "nombre": "claveIdempotenciaCreacion",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "huellaSolicitudCreacion",
+          "tipo": "character(64)",
+          "nulo": true
+        },
+        {
+          "nombre": "claveIdempotenciaConfirmacion",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "huellaSolicitudConfirmacion",
+          "tipo": "character(64)",
+          "nulo": true
+        },
+        {
+          "nombre": "snapshotFacturacion",
+          "tipo": "jsonb",
+          "nulo": true
+        },
+        {
+          "nombre": "condicionPago",
+          "tipo": "\"CondicionPagoVenta\"",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaAutorizacionCredito",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": true
+        },
+        {
+          "nombre": "creditoAutorizadoPorId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "plazoCreditoDias",
+          "tipo": "integer",
+          "nulo": true
+        },
+        {
+          "nombre": "fechaVencimiento",
+          "tipo": "date",
+          "nulo": true
+        }
+      ],
+      "indices": [
+        "Venta_claveIdempotenciaConfirmacion_key",
+        "Venta_claveIdempotenciaCreacion_key",
+        "Venta_clienteId_fechaCreacion_idx",
+        "Venta_condicionPago_fechaVencimiento_idx",
+        "Venta_estado_fechaConfirmacion_idx",
+        "Venta_estado_fechaCreacion_idx",
+        "Venta_estado_fechaVencimiento_idx",
+        "Venta_numeroVenta_key",
+        "Venta_ordenTrabajoId_key",
+        "Venta_pkey",
+        "Venta_tipoVenta_fechaCreacion_idx",
+        "Venta_usuarioRegistroId_fechaCreacion_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "clienteId",
+          "referencia": "Customer.id"
+        },
+        {
+          "columna": "creditoAutorizadoPorId",
+          "referencia": "StaffProfile.userId"
+        },
+        {
+          "columna": "ordenTrabajoId",
+          "referencia": "WorkOrder.id"
+        },
+        {
+          "columna": "usuarioRegistroId",
+          "referencia": "StaffProfile.userId"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "VentaClienteAudit",
+      "filas": 0,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "ventaId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "clienteId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "usuarioId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "motivo",
+          "tipo": "character varying(500)",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCambio",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "VentaClienteAudit_clienteId_fechaCambio_idx",
+        "VentaClienteAudit_pkey",
+        "VentaClienteAudit_ventaId_fechaCambio_id_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "clienteId",
+          "referencia": "Customer.id"
+        },
+        {
+          "columna": "usuarioId",
+          "referencia": "StaffProfile.userId"
+        },
+        {
+          "columna": "ventaId",
+          "referencia": "Venta.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "VentaCreditoAudit",
+      "filas": 0,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "ventaId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "usuarioId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "accion",
+          "tipo": "\"AccionCreditoVenta\"",
+          "nulo": false
+        },
+        {
+          "nombre": "condicionAnterior",
+          "tipo": "\"CondicionPagoVenta\"",
+          "nulo": true
+        },
+        {
+          "nombre": "condicionNueva",
+          "tipo": "\"CondicionPagoVenta\"",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaVencimientoAnterior",
+          "tipo": "date",
+          "nulo": true
+        },
+        {
+          "nombre": "fechaVencimientoNueva",
+          "tipo": "date",
+          "nulo": false
+        },
+        {
+          "nombre": "motivo",
+          "tipo": "character varying(500)",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCambio",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "VentaCreditoAudit_pkey",
+        "VentaCreditoAudit_usuarioId_fechaCambio_idx",
+        "VentaCreditoAudit_ventaId_fechaCambio_id_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "usuarioId",
+          "referencia": "StaffProfile.userId"
+        },
+        {
+          "columna": "ventaId",
+          "referencia": "Venta.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "WorkOrder",
+      "filas": 3,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "numeroOrden",
+          "tipo": "character varying(30)",
+          "nulo": false
+        },
+        {
+          "nombre": "clienteId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "vehiculoId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "citaId",
+          "tipo": "uuid",
+          "nulo": true
+        },
+        {
+          "nombre": "descripcionProblema",
+          "tipo": "character varying(2000)",
+          "nulo": false
+        },
+        {
+          "nombre": "observaciones",
+          "tipo": "character varying(2000)",
+          "nulo": true
+        },
+        {
+          "nombre": "mecanicoResponsable",
+          "tipo": "character varying(150)",
+          "nulo": true
+        },
+        {
+          "nombre": "estado",
+          "tipo": "\"WorkOrderStatus\"",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaIngreso",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCreacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaActualizacion",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "kilometraje",
+          "tipo": "integer",
+          "nulo": true
+        },
+        {
+          "nombre": "idempotencyKey",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "requestHash",
+          "tipo": "character(64)",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "WorkOrder_citaId_key",
+        "WorkOrder_clienteId_fechaIngreso_idx",
+        "WorkOrder_estado_fechaIngreso_idx",
+        "WorkOrder_idempotencyKey_key",
+        "WorkOrder_numeroOrden_key",
+        "WorkOrder_pkey",
+        "WorkOrder_vehiculoId_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "citaId",
+          "referencia": "Appointment.id"
+        },
+        {
+          "columna": "clienteId",
+          "referencia": "Customer.id"
+        },
+        {
+          "columna": "vehiculoId",
+          "referencia": "Vehicle.id"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "WorkOrderRecordHistory",
+      "filas": 5,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "ordenTrabajoId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "tipo",
+          "tipo": "\"WorkOrderRecordType\"",
+          "nulo": false
+        },
+        {
+          "nombre": "accion",
+          "tipo": "\"WorkOrderRecordAction\"",
+          "nulo": false
+        },
+        {
+          "nombre": "registroId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "usuarioId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "snapshot",
+          "tipo": "jsonb",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCambio",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "WorkOrderRecordHistory_ordenTrabajoId_fechaCambio_idx",
+        "WorkOrderRecordHistory_pkey",
+        "WorkOrderRecordHistory_tipo_registroId_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "ordenTrabajoId",
+          "referencia": "WorkOrder.id"
+        },
+        {
+          "columna": "usuarioId",
+          "referencia": "StaffProfile.userId"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "WorkOrderStatusHistory",
+      "filas": 6,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "uuid",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "ordenTrabajoId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "estadoAnterior",
+          "tipo": "\"WorkOrderStatus\"",
+          "nulo": false
+        },
+        {
+          "nombre": "estadoNuevo",
+          "tipo": "\"WorkOrderStatus\"",
+          "nulo": false
+        },
+        {
+          "nombre": "observaciones",
+          "tipo": "character varying(2000)",
+          "nulo": true
+        },
+        {
+          "nombre": "usuarioId",
+          "tipo": "uuid",
+          "nulo": false
+        },
+        {
+          "nombre": "fechaCambio",
+          "tipo": "timestamp(3) with time zone",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "WorkOrderStatusHistory_ordenTrabajoId_fechaCambio_idx",
+        "WorkOrderStatusHistory_pkey",
+        "WorkOrderStatusHistory_usuarioId_idx"
+      ],
+      "relaciones": [
+        {
+          "columna": "ordenTrabajoId",
+          "referencia": "WorkOrder.id"
+        },
+        {
+          "columna": "usuarioId",
+          "referencia": "StaffProfile.userId"
+        }
+      ],
+      "politicas_rls": []
+    },
+    {
+      "nombre": "_prisma_migrations",
+      "filas": 32,
+      "columnas": [
+        {
+          "nombre": "id",
+          "tipo": "character varying(36)",
+          "pk": true,
+          "nulo": false
+        },
+        {
+          "nombre": "checksum",
+          "tipo": "character varying(64)",
+          "nulo": false
+        },
+        {
+          "nombre": "finished_at",
+          "tipo": "timestamp with time zone",
+          "nulo": true
+        },
+        {
+          "nombre": "migration_name",
+          "tipo": "character varying(255)",
+          "nulo": false
+        },
+        {
+          "nombre": "logs",
+          "tipo": "text",
+          "nulo": true
+        },
+        {
+          "nombre": "rolled_back_at",
+          "tipo": "timestamp with time zone",
+          "nulo": true
+        },
+        {
+          "nombre": "started_at",
+          "tipo": "timestamp with time zone",
+          "nulo": false
+        },
+        {
+          "nombre": "applied_steps_count",
+          "tipo": "integer",
+          "nulo": false
+        }
+      ],
+      "indices": [
+        "_prisma_migrations_pkey"
+      ],
+      "relaciones": [],
+      "politicas_rls": []
+    }
+  ]
+}
