@@ -72,7 +72,7 @@ Usa credenciales propias fuera del control de versiones. Para proveedores admini
 
 Configura también `frontend/.env` a partir de `frontend/.env.example` y sustituye los marcadores de la plantilla. El frontend usa `/api` como ruta de desarrollo y el proxy de Vite la reenvía al backend.
 
-La clave anon/publishable es pública y puede estar en el bundle del navegador; nunca uses `service_role` en el frontend. `SUPABASE_ANON_KEY` en el backend es la misma clave pública para llamar a Auth. No compartas `DATABASE_URL` ni contraseñas.
+La clave publicable de Supabase puede estar en el navegador; la clave con privilegios de administración solo se configura en el servidor. El backend utiliza la clave publicable para consultar Auth. Mantén la conexión de base de datos y las contraseñas fuera de Git.
 
 ## Base de datos y migraciones
 
@@ -180,7 +180,7 @@ Responde `201 Created` con la cita y un `lookupToken` aleatorio que se muestra u
 
 ### `GET /api/citas/:id`
 
-Devuelve estado, fechas y servicio; no incluye nombre, teléfono ni correo del cliente. Requiere el token privado en `Authorization: Bearer <lookupToken>`. Las respuestas de citas usan `Cache-Control: no-store`. No hay endpoint público para listar citas.
+Devuelve estado, fechas y servicio; no incluye nombre, teléfono ni correo del cliente. Requiere el token privado de consulta en la cabecera de autorización con esquema Bearer. Las respuestas de citas usan `Cache-Control: no-store`. No hay endpoint público para listar citas.
 
 El endpoint público de creación tiene un límite de 10 solicitudes cada 15 minutos por origen de red. Configura los orígenes web en `CORS_ORIGIN`, separados por coma.
 
