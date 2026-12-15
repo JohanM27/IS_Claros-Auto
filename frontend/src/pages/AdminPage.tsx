@@ -1,6 +1,6 @@
 import { Permission } from '../auth/PermissionGuard'
 import { AdminAvailability } from '../components/AdminAvailability'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminNavigation } from '../components/AdminNavigation'
@@ -16,11 +16,12 @@ import { PageMetadata } from '../components/PageMetadata'
 import { supabase } from '../auth/supabaseClient'
 
 const appointmentCache = new Map<string, AdminAppointment[]>()
-type AppointmentFilter = 'TODAS' | 'PENDIENTE' | 'CONFIRMADA' | 'COMPLETADA' | 'CANCELADA'
+type AppointmentFilter = 'TODAS' | 'PENDIENTE' | 'PENDIENTE_CLIENTE' | 'CONFIRMADA' | 'COMPLETADA' | 'CANCELADA'
 
 const appointmentFilters: Array<{ value: AppointmentFilter; label: string }> = [
   { value: 'TODAS', label: 'Todas' },
   { value: 'PENDIENTE', label: 'Pendientes' },
+  { value: 'PENDIENTE_CLIENTE', label: 'Esperando al cliente' },
   { value: 'CONFIRMADA', label: 'Confirmadas' },
   { value: 'COMPLETADA', label: 'Completadas' },
   { value: 'CANCELADA', label: 'Canceladas' },
@@ -29,6 +30,7 @@ const appointmentFilters: Array<{ value: AppointmentFilter; label: string }> = [
 const statusLabel: Record<AppointmentFilter, string> = {
   TODAS: 'Todas',
   PENDIENTE: 'Pendiente',
+  PENDIENTE_CLIENTE: 'Esperando al cliente',
   CONFIRMADA: 'Confirmada',
   COMPLETADA: 'Completada',
   CANCELADA: 'Cancelada',
@@ -43,6 +45,20 @@ function saveAppointmentsToCache(employeeId: string, appointments: AdminAppointm
   }
 }
 
+function customerWhatsApp(appointment: AdminAppointment, kind: 'cancelled' | 'rescheduled') {
+  const digits = appointment.customer.phone.replace(/\D/g, '')
+  const phone = digits.length === 8 ? `504${digits}` : digits.startsWith('504') && digits.length === 11 ? digits : null
+  if (!phone) return null
+  const date = new Intl.DateTimeFormat('es-HN', {
+    timeZone: 'America/Tegucigalpa', dateStyle: 'long', timeStyle: 'short',
+  }).format(new Date(appointment.requestedAt))
+  const message = kind === 'cancelled'
+    ? `Hola ${appointment.customer.name}. Te escribimos de Claros Auto para avisarte que la cita de ${appointment.service.name} fue cancelada. Si deseas otra fecha, respóndenos por aquí y con gusto revisamos la disponibilidad.`
+    : `Hola ${appointment.customer.name}. Claros Auto te propone reprogramar tu cita de ${appointment.service.name} para el ${date} (hora de Honduras). Para confirmar el nuevo horario, abre este enlace y pulsa «Aceptar nueva fecha»:\n${new URL(`/citas/confirmar?id=${encodeURIComponent(appointment.id)}&token=${encodeURIComponent(appointment.confirmationToken ?? '')}`, import.meta.env.VITE_PUBLIC_SITE_URL ?? 'https://claros-auto.onrender.com').toString()}\nSi no puedes asistir, responde a este mensaje y buscaremos otra fecha.`
+  if (kind === 'rescheduled' && !appointment.confirmationToken) return null
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
+}
+
 export function AdminPage() {
   const { session, employee, employeeLoading, loading: authLoading, signOut } = useAuth()
   const cachedAppointments = employee ? appointmentCache.get(employee.id) : undefined
@@ -55,6 +71,8 @@ export function AdminPage() {
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [showAvailability, setShowAvailability] = useState(false)
+  const [rescheduleId, setRescheduleId] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ id: string; kind: 'cancelled' | 'rescheduled' | 'accepted' | 'customerAccepted' } | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'live' | 'offline'>(() =>
     supabase ? 'connecting' : 'offline',
@@ -62,6 +80,8 @@ export function AdminPage() {
   const [receivableAlerts, setReceivableAlerts] = useState<Array<Receivable & { tipo: string }>>([])
   const [filter, setFilter] = useState<AppointmentFilter>('TODAS')
   const [search, setSearch] = useState('')
+  const mutationVersion = useRef(0)
+  const lastStatuses = useRef(new Map<string, AdminAppointment['status']>())
   const visibleAppointments = useMemo(() => employee
     ? appointmentsEmployeeId === employee.id
       ? appointments
@@ -74,6 +94,7 @@ export function AdminPage() {
     () => ({
       TODAS: visibleAppointments.length,
       PENDIENTE: visibleAppointments.filter((item) => item.status === 'PENDIENTE').length,
+      PENDIENTE_CLIENTE: visibleAppointments.filter((item) => item.status === 'PENDIENTE_CLIENTE').length,
       CONFIRMADA: visibleAppointments.filter((item) => item.status === 'CONFIRMADA').length,
       COMPLETADA: visibleAppointments.filter((item) => item.status === 'COMPLETADA').length,
       CANCELADA: visibleAppointments.filter((item) => item.status === 'CANCELADA').length,
@@ -102,30 +123,38 @@ export function AdminPage() {
       })
       .sort(
         (left, right) =>
-          new Date(left.requestedAt).getTime() - new Date(right.requestedAt).getTime(),
+          new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime() ||
+          right.id.localeCompare(left.id),
       )
   }, [filter, search, visibleAppointments])
 
-  const refreshAppointments = useCallback(async () => {
+  const refreshAppointments = useCallback(async (silent = false) => {
     if (!session) return
-    setRefreshing(true)
+    const version = mutationVersion.current
+    if (!silent) setRefreshing(true)
     try {
       const result = await getAdminAppointments(session.access_token)
+      if (version !== mutationVersion.current) return
+      const accepted = result.find((item) => lastStatuses.current.get(item.id) === 'PENDIENTE_CLIENTE' && item.status === 'CONFIRMADA')
+      lastStatuses.current = new Map(result.map((item) => [item.id, item.status]))
+      if (accepted) setNotice({ id: accepted.id, kind: 'customerAccepted' })
       if (employee) {
         saveAppointmentsToCache(employee.id, result)
         setAppointmentsEmployeeId(employee.id)
       }
       setAppointments(result)
-      setError('')
+      if (!silent) setError('')
     } catch (cause) {
+      if (version !== mutationVersion.current || silent) return
       setError(cause instanceof Error ? cause.message : 'No se pudieron actualizar las citas.')
     } finally {
-      setRefreshing(false)
+      if (!silent) setRefreshing(false)
     }
   }, [session, employee])
 
   useEffect(() => {
     if (!session || employeeLoading) return
+    const version = mutationVersion.current
     let active = true
     let refreshTimer: ReturnType<typeof setTimeout> | undefined
     let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null
@@ -154,8 +183,9 @@ export function AdminPage() {
         }
 
         const appointments = await getAdminAppointments(session.access_token)
-        if (!active) return
+        if (!active || version !== mutationVersion.current) return
         saveAppointmentsToCache(employee.id, appointments)
+        lastStatuses.current = new Map(appointments.map((item) => [item.id, item.status]))
         setAppointmentsEmployeeId(employee.id)
         setLoadedEmployeeId(employee.id)
         setError('')
@@ -185,6 +215,12 @@ export function AdminPage() {
   }, [session, employee, employeeLoading, refreshAppointments])
 
   useEffect(() => {
+    if (!session || !employee) return
+    const timer = setInterval(() => { void refreshAppointments(true) }, 15_000)
+    return () => clearInterval(timer)
+  }, [session, employee, refreshAppointments])
+
+  useEffect(() => {
     if (!session || employee?.role !== 'ADMINISTRADOR') return
     let active = true
     void getReceivablesAlerts(session.access_token)
@@ -204,10 +240,14 @@ export function AdminPage() {
 
   async function updateStatus(appointment: AdminAppointment, status: 'CONFIRMADA' | 'CANCELADA') {
     if (!session) return
+    const clienteAcepto = appointment.status === 'PENDIENTE_CLIENTE' && status === 'CONFIRMADA'
+    if (clienteAcepto && !window.confirm('¿El cliente respondió que acepta este nuevo horario? La cita quedará confirmada.')) return
+    if (status === 'CANCELADA' && !window.confirm('¿Cancelar esta cita? Si solo cambia el horario, usa Reprogramar. El cliente no recibirá un aviso automático; después podrás avisarle por WhatsApp o teléfono.')) return
     setPendingId(appointment.id)
     setError('')
     try {
-      const updated = await setAppointmentStatus(session.access_token, appointment.id, status)
+      const updated = await setAppointmentStatus(session.access_token, appointment.id, status, clienteAcepto)
+      mutationVersion.current += 1
       const next = visibleAppointments.map((item) =>
         item.id === updated.id ? { ...item, status: updated.status } : item,
       )
@@ -216,11 +256,31 @@ export function AdminPage() {
         setAppointmentsEmployeeId(employee.id)
       }
       setAppointments(next)
+      if (status === 'CANCELADA') {
+        setNotice({ id: appointment.id, kind: 'cancelled' })
+        setRescheduleId(null)
+      } else if (clienteAcepto) {
+        setNotice({ id: appointment.id, kind: 'accepted' })
+        setRescheduleId(null)
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo actualizar la cita.')
     } finally {
       setPendingId(null)
     }
+  }
+
+  function applyRescheduled(id: string, requestedAt: string, status: AdminAppointment['status']) {
+    mutationVersion.current += 1
+    lastStatuses.current.set(id, status)
+    const next = visibleAppointments.map((item) => item.id === id ? { ...item, requestedAt, status } : item)
+    if (employee) {
+      saveAppointmentsToCache(employee.id, next)
+      setAppointmentsEmployeeId(employee.id)
+    }
+    setAppointments(next)
+    setNotice(status === 'PENDIENTE_CLIENTE' ? { id, kind: 'rescheduled' } : null)
+    void refreshAppointments()
   }
 
   return (
@@ -242,7 +302,7 @@ export function AdminPage() {
         <header className="admin-workspace-heading">
           <div>
             <h2>Solicitudes</h2>
-            <p>Revisa los datos y confirma cada visita con el cliente.</p>
+            <p>Si cambia la disponibilidad, reprograma la cita. Si debes cancelarla, avisa al cliente después de guardar.</p>
           </div>
           <div className="admin-workspace-actions">
             <span className={`admin-live-state admin-live-state--${realtimeStatus}`}>
@@ -304,7 +364,7 @@ export function AdminPage() {
               {showAvailability ? 'Cerrar disponibilidad' : 'Ver disponibilidad y reprogramar'}
             </button>
           </div>
-          {session && showAvailability && <AdminAvailability token={session.access_token} />}
+          {session && showAvailability && <AdminAvailability token={session.access_token} onRescheduled={applyRescheduled} />}
           {employee?.role === 'ADMINISTRADOR' && receivableAlerts.length > 0 && (
             <div className="admin-receivables-notice">
               <div>
@@ -323,6 +383,7 @@ export function AdminPage() {
               {error}
             </p>
           )}
+          {notice?.kind === 'customerAccepted' && <p role="status" className="mb-4 rounded-md border border-green-300 bg-green-50 p-3 font-semibold text-green-900">El cliente aceptó el nuevo horario. La cita ya está confirmada.</p>}
           <div className="admin-appointment-column-headings" aria-hidden="true">
             <span>Cliente y vehículo</span>
             <span>Servicio</span>
@@ -390,9 +451,9 @@ export function AdminPage() {
                     {statusLabel[appointment.status]}
                   </span>
                   <div className="admin-appointment-actions">
-                    {appointment.status === 'PENDIENTE' ? (
+                    {appointment.status === 'PENDIENTE' || appointment.status === 'PENDIENTE_CLIENTE' || appointment.status === 'CONFIRMADA' ? (
                       <>
-                        <Permission code="citas.editar">
+                        {appointment.status === 'PENDIENTE' && <Permission code="citas.editar">
                           <button
                             disabled={pendingId === appointment.id}
                             onClick={() => void updateStatus(appointment, 'CONFIRMADA')}
@@ -400,7 +461,15 @@ export function AdminPage() {
                           >
                             {pendingId === appointment.id ? 'Guardando…' : 'Confirmar'}
                           </button>
+                        </Permission>}
+                        <Permission code="citas.editar">
+                          <button type="button" disabled={pendingId === appointment.id} onClick={() => setRescheduleId(rescheduleId === appointment.id ? null : appointment.id)} className="admin-cancel-button" aria-expanded={rescheduleId === appointment.id}>
+                            Reprogramar
+                          </button>
                         </Permission>
+                        {appointment.status === 'PENDIENTE_CLIENTE' && <Permission code="citas.editar">{customerWhatsApp(appointment, 'rescheduled') ? (
+                          <a href={customerWhatsApp(appointment, 'rescheduled') ?? undefined} target="_blank" rel="noopener noreferrer" className="admin-cancel-button inline-flex items-center">Enviar propuesta</a>
+                        ) : <span className="text-sm text-slate-600">Preparando enlace de confirmación…</span>}</Permission>}
                         <Permission code="citas.cancelar">
                           <button
                             disabled={pendingId === appointment.id}
@@ -411,10 +480,38 @@ export function AdminPage() {
                           </button>
                         </Permission>
                       </>
+                    ) : appointment.status === 'CANCELADA' ? (
+                      customerWhatsApp(appointment, 'cancelled') ? (
+                        <a href={customerWhatsApp(appointment, 'cancelled') ?? undefined} target="_blank" rel="noopener noreferrer" className="admin-cancel-button inline-flex items-center">Avisar al cliente</a>
+                      ) : (
+                        <a href={`tel:${appointment.customer.phone.replace(/[^\d+]/g, '')}`} className="admin-cancel-button inline-flex items-center">Llamar al cliente</a>
+                      )
                     ) : (
                       <span className="admin-action-complete">Sin acciones</span>
                     )}
                   </div>
+                  {rescheduleId === appointment.id && session && (
+                    <div className="admin-appointment-followup">
+                      <AdminAvailability
+                        key={appointment.id}
+                        token={session.access_token}
+                        appointment={appointment}
+                        onRescheduled={applyRescheduled}
+                      />
+                    </div>
+                  )}
+                  {notice?.id === appointment.id && (
+                    <div className="admin-appointment-followup admin-appointment-followup--notice" role="status">
+                      <strong>{notice.kind === 'cancelled' ? 'Cita cancelada.' : notice.kind === 'accepted' || notice.kind === 'customerAccepted' ? 'Cita confirmada.' : 'Nuevo horario reservado.'}</strong>{' '}
+                      {notice.kind === 'accepted'
+                        ? 'Registraste la aceptación del cliente.'
+                        : notice.kind === 'customerAccepted'
+                          ? 'El cliente aceptó el nuevo horario desde su enlace.'
+                        : notice.kind === 'rescheduled'
+                          ? 'Envía la propuesta por WhatsApp. La cita se confirmará cuando el cliente acepte desde el enlace.'
+                          : 'Avisa al cliente; el sistema no envía mensajes automáticamente.'}
+                    </div>
+                  )}
                 </article>
               ))}
             </div>

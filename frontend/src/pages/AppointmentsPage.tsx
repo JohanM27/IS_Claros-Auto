@@ -1,8 +1,12 @@
 import { Link } from 'react-router-dom'
+import { useState } from 'react'
 import { AppointmentForm } from '../components/AppointmentForm'
+import { AppointmentStatusLookup } from '../components/AppointmentStatusLookup'
 import { PageMetadata } from '../components/PageMetadata'
+import type { AppointmentSubmission } from '../types/appointment'
 
 export function AppointmentsPage() {
+  const [submission, setSubmission] = useState<AppointmentSubmission | null>(null)
   return (
     <div className="appointment-page">
       <PageMetadata
@@ -35,8 +39,9 @@ export function AppointmentsPage() {
               <span aria-hidden="true">*</span> Obligatorio
             </span>
           </header>
-          <AppointmentForm />
+          <AppointmentForm onSubmitted={setSubmission} />
         </section>
+        <AppointmentStatusLookup key={submission?.id ?? 'consulta'} credentials={submission ?? undefined} />
       </div>
     </div>
   )

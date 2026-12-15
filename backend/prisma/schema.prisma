@@ -230,6 +230,7 @@ model Service {
 
 enum AppointmentStatus {
   PENDIENTE
+  PENDIENTE_CLIENTE
   CONFIRMADA
   CANCELADA
   COMPLETADA

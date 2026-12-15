@@ -6,6 +6,10 @@ const migration = readFileSync(
   new URL('../prisma/migrations/20261116000000_modelo_taller/migration.sql', import.meta.url),
   'utf8',
 )
+const appointmentReplyMigration = readFileSync(
+  new URL('../prisma/migrations/20261214120000_confirmacion_reprogramacion_citas/migration.sql', import.meta.url),
+  'utf8',
+)
 const statusHistoryMigration = readFileSync(
   new URL(
     '../prisma/migrations/20261122100000_historial_estados_orden/migration.sql',
@@ -130,6 +134,7 @@ describe('modelo Prisma documentado', () => {
       .map((line) => line.trim())
       .filter(Boolean)
     expect(modelData.enums.AppointmentStatus).toEqual(enumValues)
+    expect(appointmentReplyMigration).toContain("ADD VALUE IF NOT EXISTS 'PENDIENTE_CLIENTE'")
 
     expect(migration).toContain('Vehicle_customerId_fkey')
     expect(migration).toContain('Appointment_customerId_fkey')

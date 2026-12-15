@@ -41,7 +41,7 @@
       "RETIRADO"
     ],
     "TipoOperacionInventarioOrden": ["CONFIRMAR", "DEVOLVER"],
-    "AppointmentStatus": ["PENDIENTE", "CONFIRMADA", "CANCELADA", "COMPLETADA"],
+    "AppointmentStatus": ["PENDIENTE", "PENDIENTE_CLIENTE", "CONFIRMADA", "CANCELADA", "COMPLETADA"],
     "WorkOrderStatus": ["ABIERTA", "EN_DIAGNOSTICO", "EN_PROCESO", "FINALIZADA", "CANCELADA"],
     "WorkOrderRecordType": ["DIAGNOSTICO", "TRABAJO", "REPUESTO"],
     "WorkOrderRecordAction": ["CREADO", "ACTUALIZADO", "RETIRADO"],

@@ -29,7 +29,7 @@ export async function crearRegistroCita(input: CrearCitaInput, lookupTokenHash: 
       }
       const config=await readAgenda(transaction)
       const durationMinutes=config.datos.duracionesServicio[input.serviceId]??config.datos.duracionPredeterminadaCita
-      const reservations=await transaction.appointment.findMany({where:{status:{in:['PENDIENTE','CONFIRMADA']},requestedAt:{gte:new Date(input.requestedAt.getTime()-86400000),lt:new Date(input.requestedAt.getTime()+86400000)}},select:{requestedAt:true,durationMinutes:true}})
+      const reservations=await transaction.appointment.findMany({where:{status:{in:['PENDIENTE','PENDIENTE_CLIENTE','CONFIRMADA']},requestedAt:{gte:new Date(input.requestedAt.getTime()-86400000),lt:new Date(input.requestedAt.getTime()+86400000)}},select:{requestedAt:true,durationMinutes:true}})
       const reason=conflicto(config.datos,input.requestedAt,durationMinutes,reservations,new Date(),publicBooking)
       if(reason) throw new HttpError(409,'SLOT_UNAVAILABLE',reason)
 

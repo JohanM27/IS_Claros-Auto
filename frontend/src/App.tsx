@@ -4,6 +4,7 @@ import { StaffAccessPage } from './pages/StaffAccessPage'
 import { Route, Routes } from 'react-router-dom'
 import { PublicLayout } from './layouts/PublicLayout'
 import { AppointmentsPage } from './pages/AppointmentsPage'
+import { AppointmentProposalPage } from './pages/AppointmentProposalPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -78,6 +79,7 @@ export function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/servicios" element={<ServicesPage />} />
         <Route path="/citas" element={<AppointmentsPage />} />
+        <Route path="/citas/confirmar" element={<AppointmentProposalPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes></Suspense></PermissionGuard>
