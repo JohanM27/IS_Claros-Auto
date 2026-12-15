@@ -6,7 +6,7 @@ import { prisma } from '../../config/database.js'
 import { requireRoles } from '../auth/auth.middleware.js'
 import { HttpError } from '../../utils/httpError.js'
 import { assertAccountChange, personSchema, staffRole, userSchema } from './usuarios.validation.js'
-import { canRetryStaffInvitation, checkAuthError, staffAuthProvider } from './usuarios.provider.js'
+import { canRetryStaffInvitation, checkAuthError, staffAuthProvider, staffInvitationReady } from './usuarios.provider.js'
 
 const selection={userId:true,firstName:true,lastName:true,displayName:true,email:true,phone:true,role:true,active:true,invitationStatus:true,createdAt:true,updatedAt:true} as const
 const accountLock=async(tx:Prisma.TransactionClient)=>{await tx.$queryRaw`WITH account_lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(81910083)) SELECT 1 FROM account_lock`}
@@ -47,7 +47,7 @@ export function usuariosRouter(auth:RequestHandler){
   const q=z.object({q:z.string().trim().max(150).optional(),role:staffRole.optional(),active:z.enum(['true','false']).optional(),page:z.coerce.number().int().min(1).default(1),pageSize:z.coerce.number().refine(x=>[10,25,50].includes(x)).default(25)}).parse(req.query)
   const where={role:q.role??{in:['ADMINISTRADOR','RECEPCIONISTA'] as ('ADMINISTRADOR'|'RECEPCIONISTA')[]},...(q.active?{active:q.active==='true'}:{}),...(q.q?{OR:['displayName','email','phone'].map(field=>({[field]:{contains:q.q,mode:'insensitive' as const}}))}:{})}
   const [rows,total,counts,pending]=await Promise.all([prisma.staffProfile.findMany({where,select:selection,skip:(q.page-1)*q.pageSize,take:q.pageSize,orderBy:[{createdAt:'desc'},{userId:'asc'}]}),prisma.staffProfile.count({where}),prisma.staffProfile.groupBy({by:['role','active'],_count:{_all:true},where:{role:{in:['ADMINISTRADOR','RECEPCIONISTA']}}}),prisma.provisionCuenta.findMany({where:{estado:{not:'COMPLETADA'}},select:{id:true,email:true,estado:true,authUserId:true,updatedAt:true},take:50,orderBy:{updatedAt:'desc'}})])
-  res.set('Cache-Control','no-store').json({data:{rows,pagination:{page:q.page,pageSize:q.pageSize,total,totalPages:Math.max(1,Math.ceil(total/q.pageSize))},counts,pending}})
+  res.set('Cache-Control','no-store').json({data:{rows,pagination:{page:q.page,pageSize:q.pageSize,total,totalPages:Math.max(1,Math.ceil(total/q.pageSize))},counts,pending,invitationReady:staffInvitationReady()}})
  }catch(e){next(e)}})
  r.post('/',async(req,res,next)=>{try{
   const {claveIdempotencia,...input}=userSchema.extend({claveIdempotencia:z.uuid()}).parse(req.body)
