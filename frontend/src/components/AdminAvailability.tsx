@@ -28,7 +28,7 @@ export function AdminAvailability({ token, appointment, onRescheduled }: Props) 
   const { can } = usePermissions()
   const today = hondurasDate(new Date().toISOString())
   const [date, setDate] = useState(appointment
-    ? [today, hondurasDate(appointment.requestedAt)].sort().at(-1) ?? today
+    ? [today, hondurasDate(appointment.requestedAt)].sort((a, b) => a.localeCompare(b)).at(-1) ?? today
     : '')
   const [service, setService] = useState(appointment?.service.id ?? '')
   const [services, setServices] = useState<Service[]>([])
