@@ -1,5 +1,19 @@
 import { createClient } from '@supabase/supabase-js'
 import { HttpError } from '../../utils/httpError.js'
+export function staffInvitationReady(config: {
+  SUPABASE_URL?: string
+  SUPABASE_SERVICE_ROLE_KEY?: string
+  STAFF_AUTH_REDIRECT_URL?: string
+} = process.env, nodeEnv = process.env.NODE_ENV) {
+  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, STAFF_AUTH_REDIRECT_URL } = config
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !STAFF_AUTH_REDIRECT_URL) return false
+  try {
+    validateStaffAuthRedirect(STAFF_AUTH_REDIRECT_URL, nodeEnv)
+    return true
+  } catch {
+    return false
+  }
+}
 export function staffAuthProvider() {
   const url = process.env.SUPABASE_URL,
     key = process.env.SUPABASE_SERVICE_ROLE_KEY,

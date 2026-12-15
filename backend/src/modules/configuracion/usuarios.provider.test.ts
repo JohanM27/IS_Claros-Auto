@@ -2,11 +2,22 @@ import { describe, expect, it } from 'vitest'
 import {
   canRetryStaffInvitation,
   checkAuthError,
+  staffInvitationReady,
   validateStaffAuthRedirect,
 } from './usuarios.provider.js'
 import { HttpError } from '../../utils/httpError.js'
 
 describe('redirección de activación del personal', () => {
+  it('indica si el envío tiene la configuración mínima sin exponer credenciales', () => {
+    const config = {
+      SUPABASE_URL: 'https://example.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'private-test-value',
+      STAFF_AUTH_REDIRECT_URL: 'https://example.test/acceso-personal',
+    }
+    expect(staffInvitationReady(config, 'production')).toBe(true)
+    expect(staffInvitationReady({ ...config, SUPABASE_SERVICE_ROLE_KEY: '' }, 'production')).toBe(false)
+    expect(staffInvitationReady({ ...config, STAFF_AUTH_REDIRECT_URL: 'http://example.test/acceso-personal' }, 'production')).toBe(false)
+  })
   it.each([
     'http://localhost:5173/acceso-personal',
     'http://127.0.0.1:5173/acceso-personal',
