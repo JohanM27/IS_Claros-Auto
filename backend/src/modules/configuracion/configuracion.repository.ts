@@ -54,6 +54,6 @@ export async function reschedule(id:string,requestedAt:Date) {
   const reservas=await tx.appointment.findMany({where:{id:{not:id},status:{in:['PENDIENTE','PENDIENTE_CLIENTE','CONFIRMADA']},requestedAt:{gte:new Date(requestedAt.getTime()-86400000),lt:new Date(requestedAt.getTime()+86400000)}},select:{requestedAt:true,durationMinutes:true}})
   const reason=conflicto(config.datos,requestedAt,duration,reservas,new Date(),false)
   if(reason)throw new HttpError(409,'SLOT_UNAVAILABLE',reason)
-  return tx.appointment.update({where:{id},data:{requestedAt,durationMinutes:duration,status:'PENDIENTE_CLIENTE'},select:{id:true,requestedAt:true,status:true,durationMinutes:true}})
+  return tx.appointment.update({where:{id},data:{requestedAt,durationMinutes:duration,status:'PENDIENTE_CLIENTE'},select:{id:true,requestedAt:true,updatedAt:true,status:true,durationMinutes:true}})
  })
 }

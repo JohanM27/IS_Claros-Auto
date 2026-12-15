@@ -540,6 +540,7 @@ export type AdminAppointment = {
   status: 'PENDIENTE' | 'PENDIENTE_CLIENTE' | 'CONFIRMADA' | 'CANCELADA' | 'COMPLETADA'
   requestedAt: string
   createdAt: string
+  updatedAt: string
   notes: string | null
   customer: { name: string; phone: string; email: string | null }
   vehicle: { make: string; model: string; year: number }
@@ -1810,7 +1811,7 @@ export function setAppointmentStatus(
   clienteAcepto = false,
 ) {
   return authenticatedRequest<
-    Pick<AdminAppointment, 'id' | 'status' | 'requestedAt' | 'createdAt'>
+    Pick<AdminAppointment, 'id' | 'status' | 'requestedAt' | 'createdAt' | 'updatedAt'>
   >(`/admin/citas/${id}/estado`, accessToken, { method: 'PATCH', body: JSON.stringify({ status, ...(clienteAcepto ? { clienteAcepto: true } : {}) }) })
 }
 

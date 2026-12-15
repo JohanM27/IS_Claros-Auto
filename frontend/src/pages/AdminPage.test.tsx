@@ -41,8 +41,8 @@ vi.mock('../services/api', () => ({
 }))
 vi.mock('../auth/supabaseClient', () => ({ supabase: null }))
 vi.mock('../components/AdminAvailability', () => ({
-  AdminAvailability: ({ onRescheduled }: { onRescheduled?: (id: string, requestedAt: string, status: string) => void }) => (
-    <button onClick={() => onRescheduled?.('appointment-4', '2030-01-03T16:00:00.000Z', 'PENDIENTE_CLIENTE')}>
+  AdminAvailability: ({ onRescheduled }: { onRescheduled?: (id: string, requestedAt: string, updatedAt: string, status: string) => void }) => (
+    <button onClick={() => onRescheduled?.('appointment-4', '2030-01-03T16:00:00.000Z', '2029-12-03T12:00:00.000Z', 'PENDIENTE_CLIENTE')}>
       Elegir nuevo horario
     </button>
   ),
@@ -109,6 +109,36 @@ describe('panel administrativo', () => {
     await screen.findByText('Solicitud nueva')
     const names = Array.from(document.querySelectorAll('.admin-appointment-customer h4')).map((node) => node.textContent)
     expect(names).toEqual(['Solicitud nueva', 'Solicitud anterior'])
+  })
+
+  it('sube una cita reprogramada al principio y conserva el orden tras actualizar', async () => {
+    const user = userEvent.setup()
+    mocks.employee = { ...mocks.employee!, id: 'employee-reorder' }
+    const older = {
+      id: 'appointment-4', status: 'CONFIRMADA', requestedAt: '2030-01-10T16:00:00.000Z',
+      createdAt: '2029-12-01T12:00:00.000Z', updatedAt: '2029-12-01T12:00:00.000Z', notes: null,
+      customer: { name: 'Cita reprogramada', phone: '97050420', email: null },
+      vehicle: { make: 'Toyota', model: 'Corolla', year: 2020 },
+      service: { id: 'diagnostico', name: 'Diagnóstico' },
+    }
+    const newer = {
+      ...older, id: 'appointment-6', status: 'CANCELADA',
+      createdAt: '2029-12-02T12:00:00.000Z', updatedAt: '2029-12-02T12:00:00.000Z',
+      customer: { ...older.customer, name: 'Solicitud reciente' },
+    }
+    mocks.list.mockResolvedValueOnce([newer, older]).mockResolvedValue([
+      { ...older, status: 'PENDIENTE_CLIENTE', updatedAt: '2029-12-03T12:00:00.000Z', confirmationToken: 'a'.repeat(64) },
+      newer,
+    ])
+    renderAdmin()
+    await screen.findByText('Cita reprogramada')
+    const names = () => Array.from(document.querySelectorAll('.admin-appointment-customer h4')).map((node) => node.textContent)
+    expect(names()).toEqual(['Solicitud reciente', 'Cita reprogramada'])
+    await user.click(screen.getByRole('button', { name: 'Reprogramar' }))
+    await user.click(screen.getByRole('button', { name: 'Elegir nuevo horario' }))
+    expect(names()).toEqual(['Cita reprogramada', 'Solicitud reciente'])
+    await user.click(screen.getByRole('button', { name: 'Actualizar' }))
+    expect(names()).toEqual(['Cita reprogramada', 'Solicitud reciente'])
   })
 
   it('carga las citas usando el perfil de empleado ya conservado en autenticación', () => {

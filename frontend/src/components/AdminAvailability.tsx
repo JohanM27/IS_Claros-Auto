@@ -21,7 +21,7 @@ function hondurasDate(value: string) {
 type Props = {
   token: string
   appointment?: AdminAppointment
-  onRescheduled?: (id: string, requestedAt: string, status: AdminAppointment['status']) => void
+  onRescheduled?: (id: string, requestedAt: string, updatedAt: string, status: AdminAppointment['status']) => void
 }
 
 export function AdminAvailability({ token, appointment, onRescheduled }: Props) {
@@ -61,7 +61,7 @@ export function AdminAvailability({ token, appointment, onRescheduled }: Props) 
     setError('')
     setMessage('')
     try {
-      const updated = await adminSettingsRequest<{ id: string; requestedAt: string; status: AdminAppointment['status'] }>(
+      const updated = await adminSettingsRequest<{ id: string; requestedAt: string; updatedAt: string; status: AdminAppointment['status'] }>(
         `/configuracion/citas/${selected}/reprogramar`, token, 'PATCH', { requestedAt },
       )
       setCompleted(true)
@@ -70,7 +70,7 @@ export function AdminAvailability({ token, appointment, onRescheduled }: Props) 
       } else {
         setError('El horario cambió, pero la cita no quedó pendiente de aceptación. Actualiza la lista y revisa su estado antes de avisar al cliente.')
       }
-      onRescheduled?.(updated.id, updated.requestedAt, updated.status)
+      onRescheduled?.(updated.id, updated.requestedAt, updated.updatedAt, updated.status)
       if (!appointment) {
         void getAdminAppointments(token).then(setAppointments).catch(() => {})
       }

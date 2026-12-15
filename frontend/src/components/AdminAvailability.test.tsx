@@ -37,7 +37,7 @@ describe('reprogramación de citas', () => {
       horarios: [{ inicio: '2030-01-03T15:00:00.000Z', disponible: true, motivo: null }],
     })
     mocks.adminSettingsRequest.mockResolvedValue({
-      id: 'appointment-1', requestedAt: '2030-01-03T15:00:00.000Z', status: 'PENDIENTE_CLIENTE',
+      id: 'appointment-1', requestedAt: '2030-01-03T15:00:00.000Z', updatedAt: '2029-12-03T12:00:00.000Z', status: 'PENDIENTE_CLIENTE',
     })
 
     render(<AdminAvailability token="token" appointment={{
@@ -54,7 +54,7 @@ describe('reprogramación de citas', () => {
       '/configuracion/citas/appointment-1/reprogramar', 'token', 'PATCH',
       { requestedAt: '2030-01-03T15:00:00.000Z' },
     )
-    expect(onRescheduled).toHaveBeenCalledWith('appointment-1', '2030-01-03T15:00:00.000Z', 'PENDIENTE_CLIENTE')
+    expect(onRescheduled).toHaveBeenCalledWith('appointment-1', '2030-01-03T15:00:00.000Z', '2029-12-03T12:00:00.000Z', 'PENDIENTE_CLIENTE')
     expect((await screen.findByRole('status')).textContent).toContain('aceptarla desde el enlace')
   })
 })
