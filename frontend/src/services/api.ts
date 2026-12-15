@@ -56,7 +56,7 @@ export async function getServices(): Promise<Service[]> {
 
 export type CreateAppointmentResponse = {
   id: string
-  status: 'PENDIENTE'
+  status: 'PENDIENTE' | 'CONFIRMADA'
   requestedAt: string
   createdAt: string
   service: { id: string; name: string }
@@ -83,6 +83,32 @@ export async function createAppointment(
       requestedAt,
       notes: values.notes,
     }),
+  })
+}
+
+export type PublicAppointmentStatus = {
+  id: string
+  status: 'PENDIENTE' | 'PENDIENTE_CLIENTE' | 'CONFIRMADA' | 'CANCELADA' | 'COMPLETADA'
+  requestedAt: string
+  service: { name: string }
+}
+
+export function getAppointmentStatus(id: string, lookupToken: string) {
+  return request<PublicAppointmentStatus>(`/citas/${encodeURIComponent(id)}`, {
+    headers: { Authorization: `Bearer ${lookupToken}` },
+    cache: 'no-store',
+  })
+}
+
+export function getAppointmentProposal(id: string, token: string) {
+  return request<PublicAppointmentStatus>(`/citas/${encodeURIComponent(id)}/propuesta`, {
+    headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
+  })
+}
+
+export function acceptAppointmentProposal(id: string, token: string) {
+  return request<PublicAppointmentStatus>(`/citas/${encodeURIComponent(id)}/propuesta/aceptar`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
   })
 }
 
@@ -510,13 +536,14 @@ export function createInventoryExit(accessToken: string, input: InventoryMovemen
 }
 export type AdminAppointment = {
   id: string
-  status: 'PENDIENTE' | 'CONFIRMADA' | 'CANCELADA' | 'COMPLETADA'
+  confirmationToken?: string | null
+  status: 'PENDIENTE' | 'PENDIENTE_CLIENTE' | 'CONFIRMADA' | 'CANCELADA' | 'COMPLETADA'
   requestedAt: string
   createdAt: string
   notes: string | null
   customer: { name: string; phone: string; email: string | null }
   vehicle: { make: string; model: string; year: number }
-  service: { name: string }
+  service: { id: string; name: string }
 }
 
 export type WorkOrderStatus =
@@ -569,7 +596,7 @@ export type AdminWorkOrderDetails = Omit<AdminWorkOrder, 'cliente' | 'vehiculo'>
   cita: {
     id: string
     requestedAt: string
-    status: 'PENDIENTE' | 'CONFIRMADA' | 'CANCELADA' | 'COMPLETADA'
+    status: 'PENDIENTE' | 'PENDIENTE_CLIENTE' | 'CONFIRMADA' | 'CANCELADA' | 'COMPLETADA'
     service: { name: string }
   } | null
 }
@@ -1780,10 +1807,11 @@ export function setAppointmentStatus(
   accessToken: string,
   id: string,
   status: 'CONFIRMADA' | 'CANCELADA',
+  clienteAcepto = false,
 ) {
   return authenticatedRequest<
     Pick<AdminAppointment, 'id' | 'status' | 'requestedAt' | 'createdAt'>
-  >(`/admin/citas/${id}/estado`, accessToken, { method: 'PATCH', body: JSON.stringify({ status }) })
+  >(`/admin/citas/${id}/estado`, accessToken, { method: 'PATCH', body: JSON.stringify({ status, ...(clienteAcepto ? { clienteAcepto: true } : {}) }) })
 }
 
 export type Availability = { fecha:string; duracion:number; zonaHoraria:string; citasEnLineaActivas:boolean; mensaje:string|null; horarios:{inicio:string;disponible:boolean;motivo:string|null}[] }

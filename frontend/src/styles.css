@@ -1166,6 +1166,10 @@ main table td {
   background: #fff2d6;
   color: #74500d;
 }
+.admin-status-pill--pendiente_cliente {
+  background: #e9f0fa;
+  color: #244b78;
+}
 .admin-status-pill--confirmada {
   background: #e8f3eb;
   color: #245d37;
@@ -1178,6 +1182,24 @@ main table td {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+.admin-appointment-followup {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+.admin-appointment-followup--notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  border-top: 1px solid #e3e4e1;
+  padding-top: 12px;
+  font-size: 12px;
+}
+.admin-appointment-followup--notice a {
+  color: #185585;
+  font-weight: 700;
+  text-decoration: underline;
 }
 .admin-confirm-button,
 .admin-cancel-button {

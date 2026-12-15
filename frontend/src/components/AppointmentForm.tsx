@@ -74,7 +74,7 @@ const backendFieldToForm: Record<string, AppointmentField> = {
   notes: 'notes',
 }
 
-export function AppointmentForm() {
+export function AppointmentForm({ onSubmitted }: { onSubmitted?: (submission: AppointmentSubmission) => void } = {}) {
   const [searchParams] = useSearchParams()
   const requestedServiceSlug = searchParams.get('servicio') ?? ''
   const reservationKey = useRef(crypto.randomUUID())
@@ -175,6 +175,7 @@ export function AppointmentForm() {
     try {
       const result = await createAppointment(values, reservationKey.current)
       setSubmission(result)
+      onSubmitted?.(result)
       setValues(initialValues)
       setErrors({})
       setHasSubmitted(false)
@@ -502,9 +503,14 @@ export function AppointmentForm() {
             Tu solicitud quedó registrada con estado <strong>{submission.status}</strong>.
           </p>
           <p>Guarda este token privado para consultar el estado. No se volverá a mostrar:</p>
+          <p>Número de solicitud: <code className="select-all">{submission.id}</code></p>
           <code className="block break-all rounded bg-white p-2 text-sm">
             {submission.lookupToken}
           </code>
+          <button type="button" className="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-semibold" onClick={() => void navigator.clipboard.writeText(`Número de solicitud: ${submission.id}\nToken privado: ${submission.lookupToken}`)}>
+            Copiar datos de consulta
+          </button>
+          <a href="#consultar-cita" className="inline-block font-semibold underline">Consultar estado de la cita</a>
         </div>
       )}
     </form>
