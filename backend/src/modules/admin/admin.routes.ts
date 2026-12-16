@@ -24,12 +24,13 @@ export function assertAppointmentTransition(current: string, next: 'CONFIRMADA' 
 
 async function listAppointments() {
   return prisma.appointment.findMany({
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
     select: {
       id: true,
       status: true,
       requestedAt: true,
       createdAt: true,
+      updatedAt: true,
       notes: true,
       lookupTokenHash: true,
       customer: { select: { name: true, phone: true, email: true } },
@@ -56,7 +57,7 @@ async function updateAppointmentStatus(id: string, status: 'CONFIRMADA' | 'CANCE
   }
   return prisma.appointment.findUniqueOrThrow({
     where: { id },
-    select: { id: true, status: true, requestedAt: true, createdAt: true },
+    select: { id: true, status: true, requestedAt: true, createdAt: true, updatedAt: true },
   })
 }
 

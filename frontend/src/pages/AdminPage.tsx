@@ -123,7 +123,8 @@ export function AdminPage() {
       })
       .sort(
         (left, right) =>
-          new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime() ||
+          (right.updatedAt ?? right.createdAt).localeCompare(left.updatedAt ?? left.createdAt) ||
+          right.createdAt.localeCompare(left.createdAt) ||
           right.id.localeCompare(left.id),
       )
   }, [filter, search, visibleAppointments])
@@ -249,7 +250,7 @@ export function AdminPage() {
       const updated = await setAppointmentStatus(session.access_token, appointment.id, status, clienteAcepto)
       mutationVersion.current += 1
       const next = visibleAppointments.map((item) =>
-        item.id === updated.id ? { ...item, status: updated.status } : item,
+        item.id === updated.id ? { ...item, status: updated.status, updatedAt: updated.updatedAt } : item,
       )
       if (employee) {
         saveAppointmentsToCache(employee.id, next)
@@ -270,10 +271,10 @@ export function AdminPage() {
     }
   }
 
-  function applyRescheduled(id: string, requestedAt: string, status: AdminAppointment['status']) {
+  function applyRescheduled(id: string, requestedAt: string, updatedAt: string, status: AdminAppointment['status']) {
     mutationVersion.current += 1
     lastStatuses.current.set(id, status)
-    const next = visibleAppointments.map((item) => item.id === id ? { ...item, requestedAt, status } : item)
+    const next = visibleAppointments.map((item) => item.id === id ? { ...item, requestedAt, updatedAt, status } : item)
     if (employee) {
       saveAppointmentsToCache(employee.id, next)
       setAppointmentsEmployeeId(employee.id)

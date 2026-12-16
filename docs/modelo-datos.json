@@ -832,6 +832,12 @@
           "default": "now()"
         },
         {
+          "name": "updatedAt",
+          "type": "DateTime",
+          "databaseType": "TIMESTAMPTZ(3)",
+          "default": "now()"
+        },
+        {
           "name": "durationMinutes",
           "type": "Int"
         },
@@ -881,7 +887,7 @@
           "onUpdate": "CASCADE"
         }
       ],
-      "indexes": [["customerId"], ["vehicleId"], ["serviceId"], ["status", "requestedAt"]]
+      "indexes": [["customerId"], ["vehicleId"], ["serviceId"], ["status", "requestedAt"], ["updatedAt", "createdAt", "id"]]
     },
     {
       "name": "WorkOrder",
